@@ -159,15 +159,13 @@ export class DrizzleStorage implements IStorage {
   }
 
   async findMatchingTalent(requiredSkills: string[], requiredExperience?: number): Promise<any[]> {
-    // This would be a complex query joining profiles, talentData, etc.
-    // For now, implementing a basic version
+    // Query joining profiles and talentData to find matching talent
     const query = db.select({
       profile: profiles,
       talent: talentData,
     })
     .from(profiles)
-    .leftJoin(talentData, eq(profiles.id, talentData.profileId))
-    .where(eq(profiles.userId, users.id));
+    .leftJoin(talentData, eq(profiles.id, talentData.profileId));
 
     const results = await query;
     

@@ -205,6 +205,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const candidates = await storage.findMatchingTalent(requiredSkills, requiredExperience);
       res.json(candidates.slice(0, 5)); // Return top 5 matches
     } catch (error) {
+      console.error("Candidate matching error:", error);
       res.status(500).json({ error: "Failed to find matching candidates" });
     }
   });
