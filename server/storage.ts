@@ -1,0 +1,201 @@
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import { 
+  users, profiles, talentData, employerData, assessmentSessions, jobPostings,
+  type User, type InsertUser, type Profile, type TalentData, type EmployerData,
+  type AssessmentSession, type JobPosting
+} from "@shared/schema";
+import { eq, and } from "drizzle-orm";
+import bcrypt from "bcrypt";
+
+const connection = postgres(process.env.DATABASE_URL!);
+const db = drizzle(connection);
+
+export interface IStorage {
+  // User management
+  createUser(user: InsertUser): Promise<User>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  verifyPassword(email: string, password: string): Promise<User | null>;
+
+  // Profile management
+  createProfile(profile: { userId: string; fullName?: string; location?: string; email?: string }): Promise<Profile>;
+  getProfileByUserId(userId: string): Promise<Profile | undefined>;
+  updateProfile(profileId: string, updates: Partial<Profile>): Promise<Profile>;
+
+  // Talent data
+  createTalentData(data: { profileId: string; yearsExperience?: number; skills?: string[]; portfolioUrl?: string }): Promise<TalentData>;
+  getTalentDataByProfileId(profileId: string): Promise<TalentData | undefined>;
+  updateTalentData(profileId: string, updates: Partial<TalentData>): Promise<TalentData>;
+
+  // Employer data
+  createEmployerData(data: { profileId: string; companyName?: string; industry?: string; companySize?: string }): Promise<EmployerData>;
+  getEmployerDataByProfileId(profileId: string): Promise<EmployerData | undefined>;
+  updateEmployerData(profileId: string, updates: Partial<EmployerData>): Promise<EmployerData>;
+
+  // Assessment sessions
+  createAssessmentSession(session: { userId: string; assessmentType: string; downloadUrl?: string }): Promise<AssessmentSession>;
+  getAssessmentSession(sessionId: string): Promise<AssessmentSession | undefined>;
+  updateAssessmentSession(sessionId: string, updates: Partial<AssessmentSession>): Promise<AssessmentSession>;
+
+  // Job postings
+  createJobPosting(job: { employerId: string; title: string; requiredExperience?: number; requiredSkills?: string[] }): Promise<JobPosting>;
+  getJobPostingsByEmployer(employerId: string): Promise<JobPosting[]>;
+  updateJobPosting(jobId: string, updates: Partial<JobPosting>): Promise<JobPosting>;
+
+  // Matching
+  findMatchingTalent(requiredSkills: string[], requiredExperience?: number): Promise<any[]>;
+}
+
+export class DrizzleStorage implements IStorage {
+  async createUser(userData: InsertUser): Promise<User> {
+    const hashedPassword = await bcrypt.hash(userData.password, 10);
+    const [user] = await db.insert(users).values({
+      ...userData,
+      password: hashedPassword,
+    }).returning();
+    return user;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async verifyPassword(email: string, password: string): Promise<User | null> {
+    const user = await this.getUserByEmail(email);
+    if (!user) return null;
+    
+    const isValid = await bcrypt.compare(password, user.password);
+    return isValid ? user : null;
+  }
+
+  async createProfile(profileData: { userId: string; fullName?: string; location?: string; email?: string }): Promise<Profile> {
+    const [profile] = await db.insert(profiles).values(profileData).returning();
+    return profile;
+  }
+
+  async getProfileByUserId(userId: string): Promise<Profile | undefined> {
+    const [profile] = await db.select().from(profiles).where(eq(profiles.userId, userId));
+    return profile;
+  }
+
+  async updateProfile(profileId: string, updates: Partial<Profile>): Promise<Profile> {
+    const [profile] = await db.update(profiles)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(profiles.id, profileId))
+      .returning();
+    return profile;
+  }
+
+  async createTalentData(data: { profileId: string; yearsExperience?: number; skills?: string[]; portfolioUrl?: string }): Promise<TalentData> {
+    const [talent] = await db.insert(talentData).values(data).returning();
+    return talent;
+  }
+
+  async getTalentDataByProfileId(profileId: string): Promise<TalentData | undefined> {
+    const [talent] = await db.select().from(talentData).where(eq(talentData.profileId, profileId));
+    return talent;
+  }
+
+  async updateTalentData(profileId: string, updates: Partial<TalentData>): Promise<TalentData> {
+    const [talent] = await db.update(talentData)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(talentData.profileId, profileId))
+      .returning();
+    return talent;
+  }
+
+  async createEmployerData(data: { profileId: string; companyName?: string; industry?: string; companySize?: string }): Promise<EmployerData> {
+    const [employer] = await db.insert(employerData).values(data).returning();
+    return employer;
+  }
+
+  async getEmployerDataByProfileId(profileId: string): Promise<EmployerData | undefined> {
+    const [employer] = await db.select().from(employerData).where(eq(employerData.profileId, profileId));
+    return employer;
+  }
+
+  async updateEmployerData(profileId: string, updates: Partial<EmployerData>): Promise<EmployerData> {
+    const [employer] = await db.update(employerData)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(employerData.profileId, profileId))
+      .returning();
+    return employer;
+  }
+
+  async createAssessmentSession(sessionData: { userId: string; assessmentType: string; downloadUrl?: string }): Promise<AssessmentSession> {
+    const [session] = await db.insert(assessmentSessions).values(sessionData).returning();
+    return session;
+  }
+
+  async getAssessmentSession(sessionId: string): Promise<AssessmentSession | undefined> {
+    const [session] = await db.select().from(assessmentSessions).where(eq(assessmentSessions.id, sessionId));
+    return session;
+  }
+
+  async updateAssessmentSession(sessionId: string, updates: Partial<AssessmentSession>): Promise<AssessmentSession> {
+    const [session] = await db.update(assessmentSessions)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(assessmentSessions.id, sessionId))
+      .returning();
+    return session;
+  }
+
+  async createJobPosting(jobData: { employerId: string; title: string; requiredExperience?: number; requiredSkills?: string[] }): Promise<JobPosting> {
+    const [job] = await db.insert(jobPostings).values(jobData).returning();
+    return job;
+  }
+
+  async getJobPostingsByEmployer(employerId: string): Promise<JobPosting[]> {
+    return await db.select().from(jobPostings).where(eq(jobPostings.employerId, employerId));
+  }
+
+  async updateJobPosting(jobId: string, updates: Partial<JobPosting>): Promise<JobPosting> {
+    const [job] = await db.update(jobPostings)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(jobPostings.id, jobId))
+      .returning();
+    return job;
+  }
+
+  async findMatchingTalent(requiredSkills: string[], requiredExperience?: number): Promise<any[]> {
+    // This would be a complex query joining profiles, talentData, etc.
+    // For now, implementing a basic version
+    const query = db.select({
+      profile: profiles,
+      talent: talentData,
+    })
+    .from(profiles)
+    .leftJoin(talentData, eq(profiles.id, talentData.profileId))
+    .where(eq(profiles.userId, users.id));
+
+    const results = await query;
+    
+    return results.map(result => {
+      if (!result.talent) return null;
+      
+      const skillMatches = requiredSkills.filter(skill => 
+        result.talent.skills?.some(s => s.toLowerCase().includes(skill.toLowerCase()))
+      ).length;
+      
+      const experienceMatch = requiredExperience ? 
+        (result.talent.yearsExperience || 0) >= requiredExperience : true;
+      
+      const verifiedSkillBonus = result.talent.verifiedSkills?.['revit_L1']?.status === 'verified' ? 0.2 : 0;
+      
+      const score = Math.min(100, Math.round(
+        ((experienceMatch ? 1 : 0.5) + 
+         (skillMatches / requiredSkills.length) + 
+         verifiedSkillBonus) * 33.33
+      ));
+
+      return {
+        ...result.profile,
+        ...result.talent,
+        matchScore: score,
+      };
+    }).filter(Boolean).sort((a, b) => b.matchScore - a.matchScore);
+  }
+}
+
+export const storage = new DrizzleStorage();

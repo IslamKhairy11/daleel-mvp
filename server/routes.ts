@@ -1,0 +1,225 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { insertUserSchema, insertProfileSchema, insertTalentDataSchema, insertEmployerDataSchema } from "@shared/schema";
+import { z } from "zod";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  
+  // Authentication routes
+  app.post("/api/auth/signup", async (req, res) => {
+    try {
+      const userData = insertUserSchema.parse(req.body);
+      const user = await storage.createUser(userData);
+      
+      // Create initial profile
+      const profile = await storage.createProfile({
+        userId: user.id,
+        email: user.email,
+      });
+
+      res.json({ user: { id: user.id, email: user.email, role: user.role }, profile });
+    } catch (error) {
+      console.error("Signup error:", error);
+      res.status(400).json({ error: "Failed to create user" });
+    }
+  });
+
+  app.post("/api/auth/signin", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      const user = await storage.verifyPassword(email, password);
+      
+      if (!user) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      const profile = await storage.getProfileByUserId(user.id);
+      res.json({ user: { id: user.id, email: user.email, role: user.role }, profile });
+    } catch (error) {
+      console.error("Signin error:", error);
+      res.status(500).json({ error: "Authentication failed" });
+    }
+  });
+
+  // Profile routes
+  app.get("/api/profile/:userId", async (req, res) => {
+    try {
+      const profile = await storage.getProfileByUserId(req.params.userId);
+      if (!profile) {
+        return res.status(404).json({ error: "Profile not found" });
+      }
+      res.json(profile);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch profile" });
+    }
+  });
+
+  app.put("/api/profile/:profileId", async (req, res) => {
+    try {
+      const updates = req.body;
+      const profile = await storage.updateProfile(req.params.profileId, updates);
+      res.json(profile);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update profile" });
+    }
+  });
+
+  // Talent data routes
+  app.post("/api/talent", async (req, res) => {
+    try {
+      const talentData = await storage.createTalentData(req.body);
+      res.json(talentData);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create talent data" });
+    }
+  });
+
+  app.get("/api/talent/profile/:profileId", async (req, res) => {
+    try {
+      const talent = await storage.getTalentDataByProfileId(req.params.profileId);
+      res.json(talent || {});
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch talent data" });
+    }
+  });
+
+  app.put("/api/talent/profile/:profileId", async (req, res) => {
+    try {
+      const talent = await storage.updateTalentData(req.params.profileId, req.body);
+      res.json(talent);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update talent data" });
+    }
+  });
+
+  // Employer data routes
+  app.post("/api/employer", async (req, res) => {
+    try {
+      const employerData = await storage.createEmployerData(req.body);
+      res.json(employerData);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create employer data" });
+    }
+  });
+
+  app.get("/api/employer/profile/:profileId", async (req, res) => {
+    try {
+      const employer = await storage.getEmployerDataByProfileId(req.params.profileId);
+      res.json(employer || {});
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch employer data" });
+    }
+  });
+
+  app.put("/api/employer/profile/:profileId", async (req, res) => {
+    try {
+      const employer = await storage.updateEmployerData(req.params.profileId, req.body);
+      res.json(employer);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update employer data" });
+    }
+  });
+
+  // Assessment routes
+  app.post("/api/assessments", async (req, res) => {
+    try {
+      const { userId, assessmentType } = req.body;
+      
+      // Generate a placeholder download URL (in production, this would be a presigned URL)
+      const downloadUrl = `data:application/zip;base64,UEsDBBQAAAAIAJuN4lQAAAAAAAAAAAAAAAAJAAAAcmV2aXQudHh0UEsBAhQAFAAAAAgAm43iVAAAAAAAAAAAAAAAAAlAAAAAAAAAAAAgAAAAAAAAAHJldml0LnR4dFBLBQYAAAAAAQABAC8AAAAfAAAAAAA=`;
+      
+      const session = await storage.createAssessmentSession({
+        userId,
+        assessmentType,
+        downloadUrl,
+      });
+      
+      res.json(session);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create assessment session" });
+    }
+  });
+
+  app.get("/api/assessments/:sessionId", async (req, res) => {
+    try {
+      const session = await storage.getAssessmentSession(req.params.sessionId);
+      if (!session) {
+        return res.status(404).json({ error: "Assessment session not found" });
+      }
+      res.json(session);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch assessment session" });
+    }
+  });
+
+  app.put("/api/assessments/:sessionId", async (req, res) => {
+    try {
+      const session = await storage.updateAssessmentSession(req.params.sessionId, req.body);
+      res.json(session);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update assessment session" });
+    }
+  });
+
+  // Simulate file upload
+  app.post("/api/assessments/:sessionId/upload", async (req, res) => {
+    try {
+      // In production, this would handle actual file upload to Supabase Storage
+      const submissionUrl = `/uploads/${req.params.sessionId}/submission.rvt`;
+      
+      const session = await storage.updateAssessmentSession(req.params.sessionId, {
+        status: "submitted_for_review",
+        submissionUrl,
+      });
+      
+      res.json({ success: true, submissionUrl });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to upload file" });
+    }
+  });
+
+  // Job posting routes
+  app.post("/api/jobs", async (req, res) => {
+    try {
+      const job = await storage.createJobPosting(req.body);
+      res.json(job);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create job posting" });
+    }
+  });
+
+  app.get("/api/jobs/employer/:employerId", async (req, res) => {
+    try {
+      const jobs = await storage.getJobPostingsByEmployer(req.params.employerId);
+      res.json(jobs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch job postings" });
+    }
+  });
+
+  // Candidate matching
+  app.post("/api/jobs/:jobId/candidates", async (req, res) => {
+    try {
+      const { requiredSkills, requiredExperience } = req.body;
+      const candidates = await storage.findMatchingTalent(requiredSkills, requiredExperience);
+      res.json(candidates.slice(0, 5)); // Return top 5 matches
+    } catch (error) {
+      res.status(500).json({ error: "Failed to find matching candidates" });
+    }
+  });
+
+  app.put("/api/jobs/:jobId/reveal", async (req, res) => {
+    try {
+      const job = await storage.updateJobPosting(req.params.jobId, {
+        candidatesRevealed: true,
+      });
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to reveal candidates" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
