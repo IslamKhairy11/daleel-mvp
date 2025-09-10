@@ -171,8 +171,7 @@ export class DrizzleStorage implements IStorage {
 
     const results = await query;
     
-    return results.map(result => {
-      if (!result.talent) return null;
+    return results.filter(result => result.talent !== null).map(result => {
       
       const skillMatches = requiredSkills.filter(skill => 
         result.talent.skills?.some(s => s.toLowerCase().includes(skill.toLowerCase()))
@@ -194,7 +193,7 @@ export class DrizzleStorage implements IStorage {
         ...result.talent,
         matchScore: score,
       };
-    }).filter(Boolean).sort((a, b) => b.matchScore - a.matchScore);
+    }).sort((a, b) => b.matchScore - a.matchScore);
   }
 }
 
