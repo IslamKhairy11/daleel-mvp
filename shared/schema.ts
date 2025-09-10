@@ -112,6 +112,20 @@ export const insertJobPostingSchema = createInsertSchema(jobPostings).omit({
   updatedAt: true,
 });
 
+// Assessment endpoint validation schemas
+export const createAssessmentRequestSchema = z.object({
+  userId: z.string().uuid(),
+  assessmentType: z.string().min(1),
+});
+
+export const updateAssessmentStatusSchema = z.object({
+  status: z.enum(["in_progress", "submitted_for_review", "completed", "expired"]),
+});
+
+export const completeAssessmentRequestSchema = z.object({
+  score: z.number().min(0).max(100).optional(),
+});
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;

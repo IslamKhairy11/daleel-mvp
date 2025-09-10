@@ -15,6 +15,7 @@ interface SkillAssessmentProps {
 
 export default function SkillAssessment({ user, profile }: SkillAssessmentProps) {
   const [assessmentStatus, setAssessmentStatus] = useState<string>("not_started");
+  const [assessmentScore, setAssessmentScore] = useState<number | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentSession, setCurrentSession] = useState<any>(null);
   const [timeLeft, setTimeLeft] = useState(5400); // 90 minutes in seconds
@@ -35,8 +36,11 @@ export default function SkillAssessment({ user, profile }: SkillAssessmentProps)
       const talentData = await response.json();
       
       if (talentData.verifiedSkills?.['revit_L1']) {
-        const status = talentData.verifiedSkills['revit_L1'].status;
-        setAssessmentStatus(status);
+        const skillData = talentData.verifiedSkills['revit_L1'];
+        setAssessmentStatus(skillData.status);
+        if (skillData.score) {
+          setAssessmentScore(skillData.score);
+        }
       }
     } catch (error) {
       console.error("Failed to load assessment status:", error);
@@ -184,8 +188,9 @@ export default function SkillAssessment({ user, profile }: SkillAssessmentProps)
     if (!currentSession) return;
 
     try {
+      // First, update the session status to submitted_for_review in the database
       await apiRequest("PUT", `/api/assessments/${currentSession.id}`, {
-        status: "submitted_for_review",
+        status: "submitted_for_review"
       });
 
       setAssessmentStatus("submitted_for_review");
@@ -196,29 +201,30 @@ export default function SkillAssessment({ user, profile }: SkillAssessmentProps)
         description: "Your assessment has been submitted for review.",
       });
 
-      // Simulate review completion after 5 seconds
+      // Simulate AI review and scoring after 3 seconds
       setTimeout(async () => {
         try {
-          await apiRequest("PUT", `/api/talent/profile/${profile.id}`, {
-            verifiedSkills: {
-              revit_L1: {
-                status: "verified",
-                score: 88,
-                completedAt: new Date().toISOString(),
-              }
-            }
-          });
-
-          setAssessmentStatus("verified");
+          const response = await apiRequest("PUT", `/api/assessments/${currentSession.id}/complete`, {});
+          const result = await response.json() as { success: boolean; score: number };
           
-          toast({
-            title: "Assessment Completed",
-            description: "Your Revit L1 skill has been verified! Score: 88%",
-          });
+          if (result.success) {
+            setAssessmentStatus("verified");
+            setAssessmentScore(result.score);
+            
+            toast({
+              title: "Assessment Completed",
+              description: `Your Revit L1 skill has been verified! Score: ${result.score}%`,
+            });
+          }
         } catch (error) {
-          console.error("Failed to update verification status:", error);
+          console.error("Failed to complete assessment:", error);
+          toast({
+            title: "Assessment Failed",
+            description: "There was an issue completing your assessment. Please contact support.",
+            variant: "destructive",
+          });
         }
-      }, 5000);
+      }, 3000);
     } catch (error) {
       toast({
         title: "Error",
@@ -234,7 +240,7 @@ export default function SkillAssessment({ user, profile }: SkillAssessmentProps)
         return (
           <Badge className="bg-green-100 text-green-800 border-green-200">
             <Tag className="h-3 w-3 mr-1" />
-            Verified (88%)
+            Verified {assessmentScore ? `(${assessmentScore}%)` : ''}
           </Badge>
         );
       case "submitted_for_review":

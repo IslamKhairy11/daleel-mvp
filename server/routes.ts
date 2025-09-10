@@ -1,7 +1,10 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertUserSchema, insertProfileSchema, insertTalentDataSchema, insertEmployerDataSchema } from "@shared/schema";
+import { 
+  insertUserSchema, insertProfileSchema, insertTalentDataSchema, insertEmployerDataSchema,
+  createAssessmentRequestSchema, updateAssessmentStatusSchema, completeAssessmentRequestSchema
+} from "@shared/schema";
 import { z } from "zod";
 import multer from "multer";
 import path from "path";
@@ -146,7 +149,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Assessment routes
   app.post("/api/assessments", async (req, res) => {
     try {
-      const { userId, assessmentType } = req.body;
+      const { userId, assessmentType } = createAssessmentRequestSchema.parse(req.body);
       
       // Generate a placeholder download URL (in production, this would be a presigned URL)
       const downloadUrl = `data:application/zip;base64,UEsDBBQAAAAIAJuN4lQAAAAAAAAAAAAAAAAJAAAAcmV2aXQudHh0UEsBAhQAFAAAAAgAm43iVAAAAAAAAAAAAAAAAAlAAAAAAAAAAAAgAAAAAAAAAHJldml0LnR4dFBLBQYAAAAAAQABAC8AAAAfAAAAAAA=`;
@@ -177,9 +180,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/assessments/:sessionId", async (req, res) => {
     try {
-      const session = await storage.updateAssessmentSession(req.params.sessionId, req.body);
+      const updates = updateAssessmentStatusSchema.parse(req.body);
+      const session = await storage.updateAssessmentSession(req.params.sessionId, updates);
       res.json(session);
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
       res.status(500).json({ error: "Failed to update assessment session" });
     }
   });
@@ -265,8 +272,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const relativeFilePath = `uploads/${sessionId}/${file.originalname}`;
       
-      // For now, skip database update and just return success
-      // This avoids database schema issues while keeping file upload working
+      // Update assessment session with file metadata
+      const updatedSession = await storage.updateAssessmentSession(sessionId, {
+        submittedFile: relativeFilePath,
+        submissionUrl: relativeFilePath
+      });
+      
       res.json({ 
         success: true, 
         fileName: file.originalname,
@@ -282,6 +293,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       res.status(500).json({ error: "Failed to upload file" });
+    }
+  });
+
+  // Assessment scoring and completion endpoint
+  app.put("/api/assessments/:sessionId/complete", async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      
+      // Validate request body
+      const validatedRequest = completeAssessmentRequestSchema.parse(req.body);
+      const { score } = validatedRequest;
+      
+      // Validate that session exists
+      const session = await storage.getAssessmentSession(sessionId);
+      if (!session) {
+        return res.status(404).json({ error: "Assessment session not found" });
+      }
+      
+      // Check that session has a submitted file
+      if (!session.submittedFile) {
+        return res.status(400).json({ error: "No file has been uploaded for this assessment" });
+      }
+      
+      if (session.status !== 'submitted_for_review') {
+        return res.status(400).json({ error: "Assessment not ready for completion" });
+      }
+      
+      // Calculate score if not provided (simulating AI scoring)
+      const finalScore = score || Math.floor(Math.random() * 20) + 80; // 80-100 range
+      
+      // Update assessment session to completed
+      const completedSession = await storage.updateAssessmentSession(sessionId, {
+        status: 'completed',
+        score: finalScore
+      });
+      
+      // Update talent profile with verified skill
+      const profile = await storage.getProfileByUserId(session.userId);
+      if (profile) {
+        const talentData = await storage.getTalentDataByProfileId(profile.id);
+        if (talentData) {
+          const currentSkills = talentData.verifiedSkills || {};
+          const updatedSkills = {
+            ...currentSkills,
+            [session.assessmentType]: {
+              status: "verified" as const,
+              score: finalScore,
+              completedAt: new Date().toISOString(),
+            }
+          };
+          
+          await storage.updateTalentData(profile.id, {
+            verifiedSkills: updatedSkills
+          });
+        }
+      }
+      
+      res.json({ 
+        success: true, 
+        session: completedSession,
+        score: finalScore 
+      });
+    } catch (error) {
+      console.error("Failed to complete assessment:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to complete assessment" });
     }
   });
 
