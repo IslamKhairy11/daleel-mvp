@@ -172,15 +172,16 @@ export class DrizzleStorage implements IStorage {
     const results = await query;
     
     return results.filter(result => result.talent !== null).map(result => {
+      const talent = result.talent!; // Safe assertion after filter
       
       const skillMatches = requiredSkills.filter(skill => 
-        result.talent.skills?.some(s => s.toLowerCase().includes(skill.toLowerCase()))
+        talent.skills?.some(s => s.toLowerCase().includes(skill.toLowerCase()))
       ).length;
       
       const experienceMatch = requiredExperience ? 
-        (result.talent.yearsExperience || 0) >= requiredExperience : true;
+        (talent.yearsExperience || 0) >= requiredExperience : true;
       
-      const verifiedSkillBonus = result.talent.verifiedSkills?.['revit_L1']?.status === 'verified' ? 0.2 : 0;
+      const verifiedSkillBonus = talent.verifiedSkills?.['revit_L1']?.status === 'verified' ? 0.2 : 0;
       
       const score = Math.min(100, Math.round(
         ((experienceMatch ? 1 : 0.5) + 
@@ -190,7 +191,7 @@ export class DrizzleStorage implements IStorage {
 
       return {
         ...result.profile,
-        ...result.talent,
+        ...talent,
         matchScore: score,
       };
     }).sort((a, b) => b.matchScore - a.matchScore);
