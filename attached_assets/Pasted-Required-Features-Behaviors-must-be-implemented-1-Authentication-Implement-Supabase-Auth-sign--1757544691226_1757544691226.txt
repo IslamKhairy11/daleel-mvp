@@ -1,0 +1,78 @@
+Required Features & Behaviors (must be implemented)
+1) Authentication
+
+Implement Supabase Auth sign up / login for Talent and Employer roles.
+
+2) Role Toggle & Dashboards
+
+Provide a clear toggle or initial choice: I am Talent / I am Employer.
+
+After login, route to the appropriate dashboard view (Talent Dashboard or Employer Dashboard) within the single file.
+
+3) Talent Journey (Career digital twin)
+
+Profile form storing into profiles and talent_data:
+
+Full Name, Location (MENA dropdown), Years of Experience, Skills (tag input), Portfolio/LinkedIn.
+
+Skill Verification — Revit Practical L1:
+
+On Talent Dashboard show a card with "Revit: Practical Modelling L1" and "Start 90-Minute Assessment" button.
+
+When clicked:
+
+Create an assessment_sessions row in Supabase with start_time = now() and status = 'in_progress'.
+
+Request a presigned download URL for a placeholder zip hosted in Supabase Storage (or, if storage not possible in single-file, generate a data URL download for a tiny ZIP placeholder). The download URL must expire ~95 minutes — if presigned URL isn't possible from client safe-only keys, simulate expiry by storing start_time and enforcing timer on client.
+
+Start a visible countdown timer (90:00) in the assessment view.
+
+Enable a file uploader that obtains an upload URL (pre-signed) from the same creation flow. If pre-signed uploads are unavailable client-side, upload directly to Supabase Storage using supabase.storage.from('assessments').upload() with a path including session id and user id.
+
+Submit button only active while timer > 0. On upload, update assessment_sessions row: set status = 'submitted_for_review' and submission_url to file URL.
+
+Redirect back to Talent Dashboard where assessment status displays “Submitted for Review”.
+
+Implement a simulated review: a button on the dashboard for the user (or a delayed setTimeout) to mark as reviewed and set verified_skills.revit_L1 = { status: 'verified', score: 88 } in talent_data.
+
+After verified, show "Revit L1: Verified Practical" badge on profile.
+
+4) Cultural Fit Assessment (Talent & Employer)
+
+Provide a quiz. Based on answers map to 3 archetypes: Innovator, Collaborator, Analyst.
+
+Save culture_archetype to profiles.
+
+5) Employer Journey
+
+Employer signup & company form saved to employer_data.
+
+Talent Requirement Form: Title, Required Experience, Required Skill (for simplicity the employer can select all the tasks he needs for that role from a predefined job requirements standards).
+
+After posting, match candidates by checking talent_data.verified_skills?.revit_L1?.status === 'verified' and skill inclusion.
+
+Show top 5 matches ranked by simple score:
+
+Score calculation: (years_experience >= required_experience ? 1 : 0.5) + (skill_match_count / required_skill_count) + (verified_skill_bonus) and normalize to 0–100.
+
+Candidate list is blurred initially with a prominent Pay $150 to Reveal Candidates CTA. Clicking CTA simulates payment and un-blurs results (no actual payment integration required).
+
+Candidate card: Name, Experience Years, Verified Practical Badge, Cultural Fit % (simple match between archetypes), View profile button to open full digital twin.
+
+6) Matching Logic
+
+Implement the exact check in code:
+
+const isVerified = talent.verified_skills?.['revit_L1']?.status === 'verified'
+
+Use server-side filtering where possible; otherwise retrieve profiles and compute ranking on client.
+
+7) Assessment File Security / Presigned URLs
+
+If Supabase Storage + pre-signed URLs are feasible from client: use them with short expiry.
+
+If not feasible in single-file, implement a simulated pre-signed flow:
+
+When creating an assessment session, return a download link to a small placeholder ZIP stored in a public bucket or generated as blob.
+
+Enforce upload acceptance only when now() - start_time <= 90 minutes and block uploads after expiry.
