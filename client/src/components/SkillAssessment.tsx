@@ -106,48 +106,75 @@ export default function SkillAssessment({ user, profile }: SkillAssessmentProps)
     const file = event.target.files?.[0];
     if (!file) return;
 
+    // Check file size (50MB limit)
+    if (file.size > 50 * 1024 * 1024) {
+      toast({
+        title: "File Too Large",
+        description: "Maximum file size is 50MB. Please select a smaller file.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setSelectedFile(file);
     setIsUploading(true);
     setUploadProgress(0);
 
     try {
-      // Simulate upload progress
-      const interval = setInterval(() => {
-        setUploadProgress((prev) => {
-          if (prev >= 100) {
-            clearInterval(interval);
-            return 100;
-          }
-          return prev + Math.random() * 15;
-        });
-      }, 200);
+      // Create FormData for multipart upload
+      const formData = new FormData();
+      formData.append('file', file);
 
-      // Wait for progress to complete
-      await new Promise((resolve) => {
-        const checkProgress = () => {
-          if (uploadProgress >= 100) {
-            resolve(true);
+      // Upload with progress tracking
+      const xhr = new XMLHttpRequest();
+      
+      // Track upload progress
+      xhr.upload.addEventListener('progress', (e) => {
+        if (e.lengthComputable) {
+          const progress = (e.loaded / e.total) * 100;
+          setUploadProgress(Math.round(progress));
+        }
+      });
+
+      // Handle completion
+      const uploadPromise = new Promise<void>((resolve, reject) => {
+        xhr.addEventListener('load', () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve();
           } else {
-            setTimeout(checkProgress, 100);
+            reject(new Error(`Upload failed with status ${xhr.status}`));
           }
-        };
-        checkProgress();
+        });
+
+        xhr.addEventListener('error', () => {
+          reject(new Error('Upload failed due to network error'));
+        });
+
+        xhr.addEventListener('timeout', () => {
+          reject(new Error('Upload timed out'));
+        });
       });
 
-      await apiRequest("POST", `/api/assessments/${currentSession.id}/upload`, {
-        fileName: file.name,
-      });
+      // Start the upload
+      xhr.open('POST', `/api/assessments/${currentSession.id}/upload`);
+      xhr.timeout = 10 * 60 * 1000; // 10 minute timeout
+      xhr.send(formData);
+
+      // Wait for completion
+      await uploadPromise;
 
       toast({
         title: "File Uploaded",
         description: "Your assessment file has been uploaded successfully.",
       });
     } catch (error) {
+      console.error("Upload error:", error);
       toast({
         title: "Upload Failed",
-        description: "Failed to upload file. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to upload file. Please try again.",
         variant: "destructive",
       });
+      setSelectedFile(null); // Reset file selection on error
     } finally {
       setIsUploading(false);
     }

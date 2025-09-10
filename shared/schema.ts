@@ -57,6 +57,7 @@ export const assessmentSessions = pgTable("assessment_sessions", {
   startTime: timestamp("start_time").defaultNow(),
   submissionUrl: text("submission_url"),
   downloadUrl: text("download_url"),
+  submittedFile: text("submitted_file"),
   score: integer("score"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
