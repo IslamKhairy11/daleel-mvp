@@ -9,6 +9,7 @@ import { z } from "zod";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { parseCVWithAI } from "./cvParser";
 
 // Configure multer for file uploads
 const storage_config = multer.memoryStorage(); // Store files in memory for simplicity
@@ -219,33 +220,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "No file uploaded" });
       }
 
-      const { profileId } = req.body;
+      const { profileId, parseWithAI } = req.body;
       
       if (!profileId) {
         return res.status(400).json({ error: "Profile ID is required" });
       }
 
       // File has been saved to disk by multer
-      // Generate accessible URL path
+      const filePath = req.file.path;
       const cvFileUrl = `/uploads/cv-files/${req.file.filename}`;
+      
+      // Parse CV with AI if requested
+      let parsedData = null;
+      if (parseWithAI === 'true' || parseWithAI === true) {
+        try {
+          parsedData = await parseCVWithAI(filePath);
+          console.log("CV parsed successfully with AI");
+        } catch (parseError: any) {
+          console.error("AI parsing failed, continuing without parsing:", parseError);
+          // Continue without parsed data if AI parsing fails
+        }
+      }
       
       // Check if talent data exists, create if not
       let talentRecord = await storage.getTalentDataByProfileId(profileId);
       
+      const updateData: any = { cvFileUrl };
+      
+      // If we have parsed data, include it
+      if (parsedData) {
+        updateData.careerDigitalTwin = parsedData;
+      }
+      
       if (!talentRecord) {
-        talentRecord = await storage.createTalentData({ profileId, cvFileUrl });
+        talentRecord = await storage.createTalentData({ profileId, ...updateData });
       } else {
-        talentRecord = await storage.updateTalentData(profileId, { cvFileUrl });
+        talentRecord = await storage.updateTalentData(profileId, updateData);
       }
       
       res.json({ 
         success: true, 
         cvFileUrl,
-        message: "CV uploaded successfully" 
+        parsedData,
+        message: parsedData ? "CV uploaded and parsed successfully" : "CV uploaded successfully" 
       });
     } catch (error: any) {
       console.error("CV upload error:", error);
       res.status(500).json({ error: "Failed to upload CV", details: error.message });
+    }
+  });
+
+  // Parse existing CV route
+  app.post("/api/talent/parse-cv/:profileId", async (req, res) => {
+    try {
+      const { profileId } = req.params;
+      
+      // Get talent data to find CV file
+      const talentData = await storage.getTalentDataByProfileId(profileId);
+      
+      if (!talentData || !talentData.cvFileUrl) {
+        return res.status(404).json({ error: "No CV file found for this profile" });
+      }
+      
+      // Convert URL to file path
+      const filename = talentData.cvFileUrl.split('/').pop();
+      const filePath = path.join(process.cwd(), 'uploads', 'cv-files', filename || '');
+      
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ error: "CV file not found on server" });
+      }
+      
+      // Parse the CV
+      const parsedData = await parseCVWithAI(filePath);
+      
+      // Update talent data with parsed information
+      await storage.updateTalentData(profileId, {
+        careerDigitalTwin: parsedData,
+      });
+      
+      res.json({ 
+        success: true, 
+        parsedData,
+        message: "CV parsed successfully" 
+      });
+    } catch (error: any) {
+      console.error("CV parsing error:", error);
+      res.status(500).json({ error: "Failed to parse CV", details: error.message });
     }
   });
 
