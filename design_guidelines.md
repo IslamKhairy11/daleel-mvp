@@ -1,157 +1,242 @@
 # Daleel.ai Design Guidelines
 
 ## Design Approach
-**System**: Linear-inspired design system adapted for AEC industry with dark theme emphasis. Professional, data-forward interface with clean geometry reflecting architectural precision.
+**System**: Modern, clean design system with purple branding and professional white theme. Contemporary interface with strong visual hierarchy reflecting professionalism for the AEC industry.
 
 **Key Principles**: 
-- Architectural precision in layouts and spacing
-- Trust through clarity and professionalism
-- Industry-specific visual language
-- Dark theme sophistication
+- Clean, modern aesthetics with purple accent
+- Professional white background with excellent contrast
+- Strong typography hierarchy
+- User-centric, accessible design
+
+---
+
+## Color Palette
+
+**Primary Purple**: `#8c52ff` (hsl(262, 100%, 66%))
+- Main brand color for CTAs, interactive elements, and accents
+- Variations: 500-900 for depth and hierarchy
+
+**Neutrals (Gray and Black)**:
+- Background: White `#FFFFFF`
+- Text Primary: Near-black `hsl(240, 10%, 15%)`
+- Text Secondary: Gray `hsl(240, 4%, 46%)`
+- Borders: Light gray `hsl(240, 6%, 90%)`
+- Muted backgrounds: `hsl(240, 5%, 96%)`
+
+**Usage**:
+- Primary buttons: Purple background with white text
+- Hover states: Lighter purple or purple glow
+- Focus rings: Purple outline
+- Links and interactive elements: Purple
+- Success states: Can use green variations
+- Destructive actions: Red `hsl(0, 84%, 60%)`
 
 ---
 
 ## Typography System
 
-**Primary Font**: Poppins (via Google Fonts)
-- Modern, geometric sans-serif with excellent readability
-- Friendly yet professional character
-- Body: 400-500 weight
-- Semi-bold UI: 500-600 weight
+**Primary Font**: Poppins
+- Clean, modern, geometric sans-serif
+- Body text: Regular (400) and Medium (500)
+- UI elements: Medium (500) and SemiBold (600)
 
-**Heading Font**: Space Grotesk
-- Contemporary, technical aesthetic perfect for AEC industry
-- Strong, distinctive character for brand identity
-- Headings: 600-700 weight
-- Display titles: 700-800 weight
+**Heading Font**: DM Sans
+- Professional, contemporary sans-serif
+- Headings: SemiBold (600) and Bold (700)
 
-**Type Scale**:
-- Hero H1: text-5xl to text-6xl (Desktop) / text-4xl (Mobile)
-- Section H2: text-4xl / text-3xl  
-- Card H3: text-2xl / text-xl
-- Body: text-base to text-lg
-- Small/Meta: text-sm
+**Type Scale** (matching design spec):
+- **Display**: Bold 64px/72px (4rem/4.5rem) - Hero sections
+- **H1**: SemiBold 48px/56px (3rem/3.5rem) - Main page titles
+- **H2**: SemiBold 36px/44px (2.25rem/2.75rem) - Section headers
+- **H3**: SemiBold 32px/40px (2rem/2.5rem) - Subsection titles
+- **H4**: SemiBold 28px/36px (1.75rem/2.25rem) - Card headers
+- **H5**: SemiBold 24px/32px (1.5rem/2rem) - Small headers
+- **H6**: SemiBold 20px/30px (1.25rem/1.875rem) - Tiny headers
+- **Paragraph-1**: Regular 20px/32px - Large body text
+- **Paragraph-2**: Regular 20px/30px - Standard body
+- **Paragraph-3**: Regular 16px/24px - Small text, captions
 
-**Letter Spacing**:
-- Headings: -0.025em to -0.035em (tighter for impact)
-- Body text: -0.011em (subtle tightening for modern feel)
-- Buttons/UI: -0.011em
-
-**Line Height**: 
-- Body: 1.7 (generous for readability)
-- Headings: leading-tight (1.25)
-- UI elements: leading-normal
+**Responsive Behavior**:
+- Desktop (1024px+): Full scale
+- Mobile (<1024px): Scale down by ~20-25%
 
 ---
 
 ## Layout System
 
-**Spacing Units**: Use Tailwind's 4, 6, 8, 12, 16, 20, 24, 32 units consistently
+**Spacing Units**: Use consistent 4px/8px/12px/16px/24px/32px/48px/64px grid
 
 **Container Strategy**:
-- Max-width: max-w-7xl for main content
-- Section padding: py-20 lg:py-32
-- Responsive gaps: gap-8 lg:gap-12
+- Max-width: 1280px (max-w-7xl) for main content
+- Section padding: py-16 lg:py-24
+- Card padding: p-6 lg:p-8
+- Responsive gaps: gap-6 lg:gap-8
 
 **Grid Patterns**:
-- Features: 3-column desktop (lg:grid-cols-3), 1-column mobile
-- Process/Steps: 4-column desktop (lg:grid-cols-4), 2-column tablet
-- Testimonials: 2-column desktop (lg:grid-cols-2)
+- 3-column layout for features (lg:grid-cols-3)
+- 2-column for detailed content (lg:grid-cols-2)
+- Single column mobile-first approach
 
 ---
 
-## Page Structure (7 Core Sections)
+## Components
 
-### 1. Navigation
-Sticky header with dark background (#1E1E24), height h-20
-- Logo left, navigation center, "Get Started" button (#48BF84) right
-- Border bottom with subtle divider
+### Buttons
+**Primary Button**:
+- Background: Purple `#8c52ff`
+- Text: White
+- Padding: px-8 py-3 (lg: px-10 py-4)
+- Border radius: 0.5rem
+- Font: Poppins Medium
+- Hover: Lighter purple + subtle shadow
 
-### 2. Hero Section (100vh)
-**Large background image**: Construction site/modern architecture project with professional team overlay
-- Full-viewport height with gradient overlay (from #1E1E24/80 to transparent)
-- Centered content with max-w-4xl
-- H1 headline + subheadline (text-xl opacity-90)
-- Two CTAs: Primary (#48BF84 with blur backdrop), Secondary (outline)
-- Trust badge strip below: "Trusted by 500+ AEC firms" with company logos
+**Secondary Button**:
+- Background: Transparent
+- Border: 2px solid purple
+- Text: Purple
+- Same padding and radius as primary
+- Hover: Light purple background
 
-### 3. Value Proposition
-Three-column grid with icon + metric + description cards
-- Dark cards (#1E1E24 with subtle border)
-- Green accent numbers (#48BF84, text-4xl)
-- Icons from Heroicons (outline style)
+**Ghost Button**:
+- Background: Transparent
+- Text: Purple
+- Hover: Light purple background
 
-### 4. Features Showcase
-Alternating layout (image-text, text-image pattern)
-- 2-column desktop grid for each feature
-- Feature images: Dashboard screenshots, AI matching interface, candidate profiles
-- 4 key features minimum with detailed descriptions
+### Cards
+- Background: White
+- Border: 1px solid `hsl(240, 6%, 90%)`
+- Border radius: 0.5rem
+- Padding: p-6 (24px)
+- Shadow: subtle on hover
+- Hover: Border changes to purple with glow effect
 
-### 5. How It Works (Process)
-4-column step cards with numbers
-- Sequential numbering with connecting lines
-- Each card: Number (green accent) + Icon + Title + Description
-- Background: slightly lighter than main (#262630 approx)
+### Form Inputs
+- Background: White
+- Border: 1px solid `hsl(240, 6%, 90%)`
+- Border radius: 0.5rem
+- Padding: px-4 py-3
+- Focus: Purple ring, purple border
+- Font: Poppins Regular 16px
 
-### 6. Social Proof
-2-column testimonial grid
-- Company logo + Quote + Name/Title/Company
-- Avatar images for testimonial authors
-- Star ratings (green)
-
-### 7. CTA Section + Footer
-**CTA Section**: Centered, contained with green accent background
-- Compelling headline + subheadline
-- Single prominent CTA button (white on green)
-
-**Footer**: 4-column layout
-- Company info + Product links + Resources + Contact
-- Newsletter signup form (inline)
-- Social icons + Legal links at bottom
-
----
-
-## Component Library
-
-**Cards**: Rounded-xl, subtle border (#FCFCFC/10), p-6 to p-8, hover:border-[#48BF84]/50 transition
-
-**Buttons**:
-- Primary: bg-[#48BF84], text-white, px-8 py-4, rounded-lg, font-medium
-- Secondary: border-2 border-[#FCFCFC]/20, backdrop-blur-sm for image overlays
-- Size: Consistent height h-12 to h-14
-
-**Form Inputs**: Dark bg (#262630), border (#FCFCFC/10), focus:border-[#48BF84], px-4 py-3, rounded-lg
-
-**Icons**: Heroicons outline, size-6 default, green accent for active states
-
-**Badges/Tags**: Small pills with green accent, rounded-full, px-3 py-1, text-sm
-
----
-
-## Images Section
-
-**Hero Image**: Wide-angle construction site or modern architectural project with team collaboration, professional photography, bright natural lighting to contrast dark overlay
-
-**Feature Screenshots**: 
-- AI matching dashboard interface
-- Candidate pipeline view
-- Job posting builder
-- Analytics dashboard
-
-**Testimonial Photos**: Professional headshots of hiring managers, architects, construction executives
-
-**Company Logos**: Well-known AEC firms in monochrome/white treatment for trust indicators
-
-**Process Icons**: Use Heroicons for Upload, AI Match, Review, Hire workflow
+### Badges/Tags
+- Background: Light purple `hsl(262, 90%, 95%)`
+- Text: Purple
+- Padding: px-3 py-1
+- Border radius: 9999px (fully rounded)
+- Font: Poppins Medium 14px
 
 ---
 
 ## Visual Enhancements
 
-**Subtle Gradients**: Use sparingly on card hovers (green accent glow effect)
+**Shadows**:
+- Card default: subtle `0 1px 3px rgba(0,0,0,0.1)`
+- Card hover: medium `0 4px 6px rgba(0,0,0,0.1)`
+- Elevated elements: `0 10px 15px rgba(0,0,0,0.1)`
+- Purple glow: `0 4px 20px rgba(140, 82, 255, 0.15)`
 
-**Borders**: Consistently use #FCFCFC at 10% opacity
+**Borders**:
+- Default: `hsl(240, 6%, 90%)`
+- Hover/Active: Purple `#8c52ff`
+- Focus: Purple with thicker weight
 
-**Backdrop Blur**: Apply to buttons on images (backdrop-blur-md)
+**Gradients**:
+- Use sparingly for hero sections or special CTAs
+- Purple gradient: `linear-gradient(135deg, #8c52ff 0%, #a475ff 100%)`
 
-**Shadows**: Minimal, use for elevation on interactive elements only
+**Animations**:
+- Smooth transitions: 200ms ease-in-out
+- Fade in on load: 300ms
+- Hover states: 150ms
+
+---
+
+## Page Sections
+
+### Navigation
+- White background with subtle bottom border
+- Logo on left, nav items center, CTA button right
+- Sticky header
+- Height: 80px (h-20)
+- Purple CTA button
+
+### Hero Section
+- Large heading with purple accent words
+- Subtitle with generous line height
+- Primary and secondary CTAs
+- Clean, spacious layout
+- Optional: Light purple background gradient
+
+### Feature Cards
+- 3-column grid on desktop
+- Icon + Title + Description format
+- Purple icons or purple accent elements
+- White cards with borders
+- Hover effect with purple glow
+
+### Forms
+- Clear labels above inputs
+- Purple focus states
+- Validation messages
+- Submit button: Primary purple
+
+### Footer
+- Light gray background `hsl(240, 5%, 96%)`
+- 4-column layout
+- Social links in purple
+- Copyright and legal in small gray text
+
+---
+
+## Accessibility
+
+**Contrast Ratios**:
+- Body text on white: >7:1 (AAA)
+- Purple on white: >4.5:1 (AA)
+- All interactive elements meet WCAG AA standards
+
+**Focus States**:
+- Visible purple ring on all interactive elements
+- 2px outline with offset
+
+**Typography**:
+- Minimum 16px for body text
+- Clear hierarchy with size and weight
+- Generous line heights (1.5-2)
+
+---
+
+## Responsive Design
+
+**Breakpoints**:
+- Mobile: <640px
+- Tablet: 640px - 1024px
+- Desktop: >1024px
+
+**Mobile Adjustments**:
+- Reduce heading sizes by 20-25%
+- Stack columns to single column
+- Increase touch target sizes (min 44px)
+- Adjust padding for smaller screens
+
+---
+
+## Brand Applications
+
+**Logo Usage**:
+- Primary: Purple version on white
+- Maintain clear space around logo
+- Minimum size: 120px width
+
+**Iconography**:
+- Use outline style icons (Lucide)
+- Purple for active/interactive states
+- Gray for inactive states
+- Size: 20px-24px standard
+
+**Photography**:
+- Professional AEC industry images
+- Construction sites, architecture, teamwork
+- Light, bright, optimistic mood
+- High quality, well-composed

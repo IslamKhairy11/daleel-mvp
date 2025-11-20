@@ -1,107 +1,101 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --background: hsl(240, 9%, 13%);
-  --foreground: hsl(0, 0%, 99%);
-  --card: hsl(240, 8%, 16%);
-  --card-foreground: hsl(0, 0%, 99%);
-  --popover: hsl(240, 8%, 16%);
-  --popover-foreground: hsl(0, 0%, 99%);
-  --primary: hsl(150, 45%, 52%);
-  --primary-foreground: hsl(240, 9%, 13%);
-  --secondary: hsl(240, 8%, 20%);
-  --secondary-foreground: hsl(0, 0%, 99%);
-  --muted: hsl(240, 8%, 18%);
-  --muted-foreground: hsl(0, 0%, 70%);
-  --accent: hsl(150, 45%, 52%);
-  --accent-foreground: hsl(240, 9%, 13%);
+  --background: hsl(0, 0%, 100%);
+  --foreground: hsl(240, 10%, 15%);
+  --card: hsl(0, 0%, 100%);
+  --card-foreground: hsl(240, 10%, 15%);
+  --popover: hsl(0, 0%, 100%);
+  --popover-foreground: hsl(240, 10%, 15%);
+  --primary: hsl(262, 100%, 66%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(240, 5%, 96%);
+  --secondary-foreground: hsl(240, 10%, 15%);
+  --muted: hsl(240, 5%, 96%);
+  --muted-foreground: hsl(240, 4%, 46%);
+  --accent: hsl(262, 100%, 66%);
+  --accent-foreground: hsl(0, 0%, 100%);
   --destructive: hsl(0, 84%, 60%);
-  --destructive-foreground: hsl(0, 0%, 99%);
-  --border: hsl(0, 0%, 99%, 0.1);
-  --input: hsl(240, 8%, 18%);
-  --ring: hsl(150, 45%, 52%);
-  --chart-1: hsl(150, 45%, 52%);
-  --chart-2: hsl(150, 60%, 45%);
-  --chart-3: hsl(150, 35%, 55%);
-  --chart-4: hsl(150, 50%, 48%);
-  --chart-5: hsl(150, 40%, 50%);
-  --sidebar: hsl(240, 9%, 13%);
-  --sidebar-foreground: hsl(0, 0%, 99%);
-  --sidebar-primary: hsl(150, 45%, 52%);
-  --sidebar-primary-foreground: hsl(240, 9%, 13%);
-  --sidebar-accent: hsl(240, 8%, 18%);
-  --sidebar-accent-foreground: hsl(150, 45%, 52%);
-  --sidebar-border: hsl(0, 0%, 99%, 0.1);
-  --sidebar-ring: hsl(150, 45%, 52%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --border: hsl(240, 6%, 90%);
+  --input: hsl(240, 6%, 90%);
+  --ring: hsl(262, 100%, 66%);
+  --chart-1: hsl(262, 100%, 66%);
+  --chart-2: hsl(262, 90%, 60%);
+  --chart-3: hsl(262, 80%, 70%);
+  --chart-4: hsl(262, 70%, 75%);
+  --chart-5: hsl(262, 60%, 80%);
+  --sidebar: hsl(0, 0%, 100%);
+  --sidebar-foreground: hsl(240, 10%, 15%);
+  --sidebar-primary: hsl(262, 100%, 66%);
+  --sidebar-primary-foreground: hsl(0, 0%, 100%);
+  --sidebar-accent: hsl(240, 5%, 96%);
+  --sidebar-accent-foreground: hsl(262, 100%, 66%);
+  --sidebar-border: hsl(240, 6%, 90%);
+  --sidebar-ring: hsl(262, 100%, 66%);
   --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-heading: 'Space Grotesk', 'Poppins', sans-serif;
+  --font-heading: 'DM Sans', 'Poppins', sans-serif;
   --font-mono: 'SF Mono', 'Consolas', 'Monaco', monospace;
-  --radius: 0.75rem;
-  --shadow-2xs: 0px 2px 0px 0px hsl(0, 0%, 0%, 0.05);
-  --shadow-xs: 0px 2px 0px 0px hsl(0, 0%, 0%, 0.05);
-  --shadow-sm: 0px 2px 0px 0px hsl(0, 0%, 0%, 0.05), 0px 1px 2px -1px hsl(0, 0%, 0%, 0.1);
-  --shadow: 0px 2px 0px 0px hsl(0, 0%, 0%, 0.05), 0px 1px 2px -1px hsl(0, 0%, 0%, 0.1);
-  --shadow-md: 0px 4px 6px -1px hsl(0, 0%, 0%, 0.1), 0px 2px 4px -2px hsl(0, 0%, 0%, 0.1);
-  --shadow-lg: 0px 10px 15px -3px hsl(0, 0%, 0%, 0.1), 0px 4px 6px -4px hsl(0, 0%, 0%, 0.1);
-  --shadow-xl: 0px 20px 25px -5px hsl(0, 0%, 0%, 0.1), 0px 8px 10px -6px hsl(0, 0%, 0%, 0.1);
-  --shadow-2xl: 0px 25px 50px -12px hsl(0, 0%, 0%, 0.25);
-  --tracking-tight: -0.025em;
-  --tracking-normal: 0em;
-  --tracking-wide: 0.025em;
+  --radius: 0.5rem;
+  --shadow-2xs: 0px 1px 2px 0px rgba(0, 0, 0, 0.05);
+  --shadow-xs: 0px 1px 2px 0px rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0px 1px 3px 0px rgba(0, 0, 0, 0.1), 0px 1px 2px -1px rgba(0, 0, 0, 0.1);
+  --shadow: 0px 1px 3px 0px rgba(0, 0, 0, 0.1), 0px 1px 2px -1px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0px 4px 6px -1px rgba(0, 0, 0, 0.1), 0px 2px 4px -2px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0px 10px 15px -3px rgba(0, 0, 0, 0.1), 0px 4px 6px -4px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0px 20px 25px -5px rgba(0, 0, 0, 0.1), 0px 8px 10px -6px rgba(0, 0, 0, 0.1);
+  --shadow-2xl: 0px 25px 50px -12px rgba(0, 0, 0, 0.25);
   --spacing: 0.25rem;
 }
 
 .dark {
-  --background: hsl(240, 9%, 13%);
-  --foreground: hsl(0, 0%, 99%);
-  --card: hsl(240, 8%, 16%);
-  --card-foreground: hsl(0, 0%, 99%);
-  --popover: hsl(240, 8%, 16%);
-  --popover-foreground: hsl(0, 0%, 99%);
-  --primary: hsl(150, 45%, 52%);
-  --primary-foreground: hsl(240, 9%, 13%);
-  --secondary: hsl(240, 8%, 20%);
-  --secondary-foreground: hsl(0, 0%, 99%);
-  --muted: hsl(240, 8%, 18%);
-  --muted-foreground: hsl(0, 0%, 70%);
-  --accent: hsl(150, 45%, 52%);
-  --accent-foreground: hsl(240, 9%, 13%);
+  --background: hsl(0, 0%, 100%);
+  --foreground: hsl(240, 10%, 15%);
+  --card: hsl(0, 0%, 100%);
+  --card-foreground: hsl(240, 10%, 15%);
+  --popover: hsl(0, 0%, 100%);
+  --popover-foreground: hsl(240, 10%, 15%);
+  --primary: hsl(262, 100%, 66%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(240, 5%, 96%);
+  --secondary-foreground: hsl(240, 10%, 15%);
+  --muted: hsl(240, 5%, 96%);
+  --muted-foreground: hsl(240, 4%, 46%);
+  --accent: hsl(262, 100%, 66%);
+  --accent-foreground: hsl(0, 0%, 100%);
   --destructive: hsl(0, 84%, 60%);
-  --destructive-foreground: hsl(0, 0%, 99%);
-  --border: hsl(0, 0%, 99%, 0.1);
-  --input: hsl(240, 8%, 18%);
-  --ring: hsl(150, 45%, 52%);
-  --chart-1: hsl(150, 45%, 52%);
-  --chart-2: hsl(150, 60%, 45%);
-  --chart-3: hsl(150, 35%, 55%);
-  --chart-4: hsl(150, 50%, 48%);
-  --chart-5: hsl(150, 40%, 50%);
-  --sidebar: hsl(240, 9%, 13%);
-  --sidebar-foreground: hsl(0, 0%, 99%);
-  --sidebar-primary: hsl(150, 45%, 52%);
-  --sidebar-primary-foreground: hsl(240, 9%, 13%);
-  --sidebar-accent: hsl(240, 8%, 18%);
-  --sidebar-accent-foreground: hsl(150, 45%, 52%);
-  --sidebar-border: hsl(0, 0%, 99%, 0.1);
-  --sidebar-ring: hsl(150, 45%, 52%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --border: hsl(240, 6%, 90%);
+  --input: hsl(240, 6%, 90%);
+  --ring: hsl(262, 100%, 66%);
+  --chart-1: hsl(262, 100%, 66%);
+  --chart-2: hsl(262, 90%, 60%);
+  --chart-3: hsl(262, 80%, 70%);
+  --chart-4: hsl(262, 70%, 75%);
+  --chart-5: hsl(262, 60%, 80%);
+  --sidebar: hsl(0, 0%, 100%);
+  --sidebar-foreground: hsl(240, 10%, 15%);
+  --sidebar-primary: hsl(262, 100%, 66%);
+  --sidebar-primary-foreground: hsl(0, 0%, 100%);
+  --sidebar-accent: hsl(240, 5%, 96%);
+  --sidebar-accent-foreground: hsl(262, 100%, 66%);
+  --sidebar-border: hsl(240, 6%, 90%);
+  --sidebar-ring: hsl(262, 100%, 66%);
   --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-heading: 'Space Grotesk', 'Poppins', sans-serif;
+  --font-heading: 'DM Sans', 'Poppins', sans-serif;
   --font-mono: 'SF Mono', 'Consolas', 'Monaco', monospace;
-  --radius: 0.75rem;
-  --shadow-2xs: 0px 2px 0px 0px hsl(0, 0%, 0%, 0.05);
-  --shadow-xs: 0px 2px 0px 0px hsl(0, 0%, 0%, 0.05);
-  --shadow-sm: 0px 2px 0px 0px hsl(0, 0%, 0%, 0.05), 0px 1px 2px -1px hsl(0, 0%, 0%, 0.1);
-  --shadow: 0px 2px 0px 0px hsl(0, 0%, 0%, 0.05), 0px 1px 2px -1px hsl(0, 0%, 0%, 0.1);
-  --shadow-md: 0px 4px 6px -1px hsl(0, 0%, 0%, 0.1), 0px 2px 4px -2px hsl(0, 0%, 0%, 0.1);
-  --shadow-lg: 0px 10px 15px -3px hsl(0, 0%, 0%, 0.1), 0px 4px 6px -4px hsl(0, 0%, 0%, 0.1);
-  --shadow-xl: 0px 20px 25px -5px hsl(0, 0%, 0%, 0.1), 0px 8px 10px -6px hsl(0, 0%, 0%, 0.1);
-  --shadow-2xl: 0px 25px 50px -12px hsl(0, 0%, 0%, 0.25);
-  --tracking-tight: -0.025em;
-  --tracking-normal: 0em;
-  --tracking-wide: 0.025em;
+  --radius: 0.5rem;
+  --shadow-2xs: 0px 1px 2px 0px rgba(0, 0, 0, 0.05);
+  --shadow-xs: 0px 1px 2px 0px rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0px 1px 3px 0px rgba(0, 0, 0, 0.1), 0px 1px 2px -1px rgba(0, 0, 0, 0.1);
+  --shadow: 0px 1px 3px 0px rgba(0, 0, 0, 0.1), 0px 1px 2px -1px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0px 4px 6px -1px rgba(0, 0, 0, 0.1), 0px 2px 4px -2px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0px 10px 15px -3px rgba(0, 0, 0, 0.1), 0px 4px 6px -4px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0px 20px 25px -5px rgba(0, 0, 0, 0.1), 0px 8px 10px -6px rgba(0, 0, 0, 0.1);
+  --shadow-2xl: 0px 25px 50px -12px rgba(0, 0, 0, 0.25);
 }
 
 @layer base {
@@ -111,49 +105,88 @@
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
-    letter-spacing: -0.011em;
-  }
-
-  h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-heading);
-    letter-spacing: -0.025em;
-    font-weight: 600;
   }
 
   h1 {
-    font-weight: 700;
-    letter-spacing: -0.035em;
+    font-family: var(--font-heading);
+    font-size: 3rem;
+    line-height: 3.5rem;
+    font-weight: 600;
+  }
+
+  h2 {
+    font-family: var(--font-heading);
+    font-size: 2.25rem;
+    line-height: 2.75rem;
+    font-weight: 600;
+  }
+
+  h3 {
+    font-family: var(--font-heading);
+    font-size: 2rem;
+    line-height: 2.5rem;
+    font-weight: 600;
+  }
+
+  h4 {
+    font-family: var(--font-heading);
+    font-size: 1.75rem;
+    line-height: 2.25rem;
+    font-weight: 600;
+  }
+
+  h5 {
+    font-family: var(--font-heading);
+    font-size: 1.5rem;
+    line-height: 2rem;
+    font-weight: 600;
+  }
+
+  h6 {
+    font-family: var(--font-heading);
+    font-size: 1.25rem;
+    line-height: 1.875rem;
+    font-weight: 600;
   }
 
   p {
-    letter-spacing: -0.011em;
-    line-height: 1.7;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 400;
   }
 
-  button {
-    letter-spacing: -0.011em;
+  @media (min-width: 1024px) {
+    h1 {
+      font-size: 4rem;
+      line-height: 4.5rem;
+    }
+
+    h2 {
+      font-size: 3rem;
+      line-height: 3.5rem;
+    }
   }
 }
 
 /* Custom styles for daleel.ai branding */
 .gradient-bg {
-  background: linear-gradient(135deg, hsl(150, 45%, 52%) 0%, hsl(150, 60%, 45%) 100%);
+  background: linear-gradient(135deg, hsl(262, 100%, 66%) 0%, hsl(262, 90%, 72%) 100%);
 }
 
 .glass-effect {
   backdrop-filter: blur(10px);
-  background-color: rgba(30, 30, 36, 0.8);
-  border: 1px solid rgba(252, 252, 252, 0.1);
+  background-color: rgba(255, 255, 255, 0.9);
+  border: 1px solid hsl(240, 6%, 90%);
 }
 
 .assessment-card {
   transition: all 0.2s ease-in-out;
-  border-color: rgba(252, 252, 252, 0.1);
+  border-color: hsl(240, 6%, 90%);
 }
 
 .assessment-card:hover {
-  border-color: hsl(150, 45%, 52%);
-  box-shadow: 0 4px 20px rgba(72, 191, 132, 0.2);
+  border-color: hsl(262, 100%, 66%);
+  box-shadow: 0 4px 20px rgba(140, 82, 255, 0.15);
 }
 
 .fade-in {
@@ -171,12 +204,12 @@
   }
 }
 
-/* Green accent glow effect */
-.glow-green {
-  box-shadow: 0 0 20px rgba(72, 191, 132, 0.3);
+/* Purple accent glow effect */
+.glow-purple {
+  box-shadow: 0 0 20px rgba(140, 82, 255, 0.3);
 }
 
-/* Subtle border styles for dark theme */
+/* Subtle border styles for light theme */
 .border-subtle {
-  border-color: rgba(252, 252, 252, 0.1);
+  border-color: hsl(240, 6%, 90%);
 }
