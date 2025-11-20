@@ -42,19 +42,43 @@ export default function AuthForm({ isOpen, onClose, onSuccess, initialRole }: Au
       const payload = isSignup ? { email, password, role } : { email, password };
       
       const response = await apiRequest("POST", endpoint, payload);
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        
+        // If it's a duplicate email error on signup, suggest switching to signin
+        if (response.status === 409 && isSignup) {
+          toast({
+            title: "Email already registered",
+            description: errorData.message || "This email is already in use. Try signing in instead.",
+            variant: "destructive",
+          });
+          // Auto-switch to signin mode
+          setIsSignup(false);
+          return;
+        }
+        
+        throw new Error(errorData.message || errorData.error || "Authentication failed");
+      }
+      
       const data = await response.json();
       
       onSuccess(data.user, data.profile);
       onClose();
       
+      // Reset form
+      setEmail("");
+      setPassword("");
+      setConfirmPassword("");
+      
       toast({
         title: "Success",
         description: isSignup ? "Account created successfully!" : "Welcome back!",
       });
-    } catch (error) {
+    } catch (error: any) {
       toast({
         title: "Error",
-        description: "Authentication failed. Please try again.",
+        description: error.message || "Authentication failed. Please try again.",
         variant: "destructive",
       });
     } finally {

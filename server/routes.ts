@@ -35,6 +35,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/signup", async (req, res) => {
     try {
       const userData = insertUserSchema.parse(req.body);
+      
+      // Check if user already exists
+      const existingUser = await storage.getUserByEmail(userData.email);
+      if (existingUser) {
+        return res.status(409).json({ 
+          error: "Email already registered",
+          message: "An account with this email already exists. Please sign in instead."
+        });
+      }
+      
       const user = await storage.createUser(userData);
       
       // Create initial profile
@@ -44,26 +54,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json({ user: { id: user.id, email: user.email, role: user.role }, profile });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Signup error:", error);
-      res.status(400).json({ error: "Failed to create user" });
+      
+      // Handle specific database errors
+      if (error.code === '23505') { // Unique constraint violation
+        return res.status(409).json({ 
+          error: "Email already registered",
+          message: "An account with this email already exists. Please sign in instead."
+        });
+      }
+      
+      res.status(400).json({ 
+        error: "Failed to create account",
+        message: "Please check your information and try again."
+      });
     }
   });
 
   app.post("/api/auth/signin", async (req, res) => {
     try {
       const { email, password } = req.body;
+      
+      if (!email || !password) {
+        return res.status(400).json({ 
+          error: "Missing credentials",
+          message: "Please provide both email and password."
+        });
+      }
+      
       const user = await storage.verifyPassword(email, password);
       
       if (!user) {
-        return res.status(401).json({ error: "Invalid credentials" });
+        return res.status(401).json({ 
+          error: "Invalid credentials",
+          message: "Email or password is incorrect. Please try again."
+        });
       }
 
       const profile = await storage.getProfileByUserId(user.id);
-      res.json({ user: { id: user.id, email: user.email, role: user.role }, profile });
+      
+      if (!profile) {
+        // Profile doesn't exist, create one
+        const newProfile = await storage.createProfile({
+          userId: user.id,
+          email: user.email,
+        });
+        res.json({ user: { id: user.id, email: user.email, role: user.role }, profile: newProfile });
+      } else {
+        res.json({ user: { id: user.id, email: user.email, role: user.role }, profile });
+      }
     } catch (error) {
       console.error("Signin error:", error);
-      res.status(500).json({ error: "Authentication failed" });
+      res.status(500).json({ 
+        error: "Authentication failed",
+        message: "Something went wrong. Please try again later."
+      });
     }
   });
 
