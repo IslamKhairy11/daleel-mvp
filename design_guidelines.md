@@ -13,19 +13,34 @@
 
 ## Typography System
 
-**Primary Font**: Inter (via Google Fonts)
-- Headings: 600-700 weight
+**Primary Font**: Poppins (via Google Fonts)
+- Modern, geometric sans-serif with excellent readability
+- Friendly yet professional character
 - Body: 400-500 weight
-- Accent/Numbers: 500-600 weight
+- Semi-bold UI: 500-600 weight
+
+**Heading Font**: Space Grotesk
+- Contemporary, technical aesthetic perfect for AEC industry
+- Strong, distinctive character for brand identity
+- Headings: 600-700 weight
+- Display titles: 700-800 weight
 
 **Type Scale**:
 - Hero H1: text-5xl to text-6xl (Desktop) / text-4xl (Mobile)
-- Section H2: text-4xl / text-3xl
+- Section H2: text-4xl / text-3xl  
 - Card H3: text-2xl / text-xl
 - Body: text-base to text-lg
 - Small/Meta: text-sm
 
-**Line Height**: Generous for readability (leading-relaxed for body, leading-tight for headings)
+**Letter Spacing**:
+- Headings: -0.025em to -0.035em (tighter for impact)
+- Body text: -0.011em (subtle tightening for modern feel)
+- Buttons/UI: -0.011em
+
+**Line Height**: 
+- Body: 1.7 (generous for readability)
+- Headings: leading-tight (1.25)
+- UI elements: leading-normal
 
 ---
 
