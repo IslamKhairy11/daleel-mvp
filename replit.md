@@ -76,6 +76,11 @@ Preferred communication style: Simple, everyday language.
 ### External Dependencies
 
 **Third-Party Services**:
+- **OpenAI API**: AI-powered CV parsing using GPT-4o model
+  - Configured with OPENAI_API_KEY environment variable
+  - CV text extraction via pdf-parse library for PDFs
+  - Structured data extraction and discipline classification
+  - Service layer: `server/cvParser.ts`
 - **Supabase**: Configured for authentication integration (currently set up but auth flow uses custom Express endpoints)
   - Client initialized in `shared/supabase.ts`
   - Storage helpers prepared for future file storage migration
@@ -100,15 +105,20 @@ Preferred communication style: Simple, everyday language.
 
 **Career Digital Twin Flow** (NEW):
 1. Talent uploads CV via drag-and-drop or button (PDF, DOC, DOCX up to 10MB)
-2. CV stored to local filesystem and URL saved to database
-3. Talent reviews and edits comprehensive digital twin form covering:
+2. **AI CV Parsing** (optional, enabled by default):
+   - Uses pdf-parse library to extract text from PDF files
+   - OpenAI GPT-4o analyzes extracted text and structures it into career digital twin format
+   - Auto-fills: personal info, contact, professional summary (with discipline classification), work experience, education, certifications, skills, projects, languages, and career preferences
+   - Discipline auto-classified as: mechanical/electrical/architectural/structural/other based on career field
+3. CV stored to local filesystem and URL saved to database
+4. Talent reviews and edits comprehensive digital twin form (pre-populated if AI parsing enabled):
    - Personal information and contact details
-   - Professional summary with discipline selection (mechanical/electrical/architectural/structural)
+   - Professional summary with discipline selection
    - Skills categorized by domain
    - Certifications and project history
    - Career preferences
-4. System checks completeness based on required fields (name, title, discipline)
-5. Discipline field determines eligibility for Revit skill assessments
+5. System checks completeness based on required fields (name, title, discipline)
+6. Discipline field determines eligibility for Revit skill assessments
 
 **Skill Assessment Flow**:
 1. Conditional on discipline: Only shown to talent with mechanical/electrical/architectural/structural designation

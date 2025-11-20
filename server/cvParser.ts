@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import fs from "fs";
 import path from "path";
+import * as pdf from "pdf-parse";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -40,8 +41,7 @@ export interface ParsedCVData {
   }>;
   certifications?: Array<{
     name: string;
-    issuing_organization?: string;
-    issue_date?: string;
+    year: number;
   }>;
   skills: {
     technical_skills?: Record<string, string[]>;
@@ -70,42 +70,25 @@ export async function parseCVWithAI(cvFilePath: string): Promise<ParsedCVData> {
     const fileBuffer = fs.readFileSync(cvFilePath);
     const fileExtension = path.extname(cvFilePath).toLowerCase();
     
-    // For PDF files, we'll use vision API to extract text
-    // For DOC/DOCX, we'll need to extract text first (simplified approach)
+    // Extract text from the file based on type
     let extractedText = "";
     
     if (fileExtension === ".pdf") {
-      // Convert PDF to base64 for vision API
-      const base64File = fileBuffer.toString("base64");
-      
-      // Use GPT-4 Vision to extract text from PDF
-      const visionResponse = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: "Extract all text content from this CV/Resume document. Return only the raw text, no formatting or interpretation.",
-              },
-              {
-                type: "image_url",
-                image_url: {
-                  url: `data:application/pdf;base64,${base64File}`,
-                },
-              },
-            ],
-          },
-        ],
-        max_tokens: 4000,
-      });
-      
-      extractedText = visionResponse.choices[0].message.content || "";
+      // Use pdf-parse to extract text from PDF
+      const pdfData = await pdf(fileBuffer);
+      extractedText = pdfData.text;
+    } else if (fileExtension === ".docx" || fileExtension === ".doc") {
+      // For DOC/DOCX, we'll do basic text extraction
+      // In production, you'd use a library like mammoth.js for proper DOCX parsing
+      // For now, we'll try to extract any readable text
+      extractedText = fileBuffer.toString("utf-8").replace(/[^\x20-\x7E\n]/g, " ");
     } else {
-      // For DOC/DOCX, we'll use a simplified text extraction
-      // In production, you'd use a library like mammoth.js
-      extractedText = fileBuffer.toString("utf-8");
+      throw new Error(`Unsupported file type: ${fileExtension}`);
+    }
+
+    // Ensure we have some text to parse
+    if (!extractedText || extractedText.trim().length < 50) {
+      throw new Error("Unable to extract sufficient text from CV file");
     }
 
     // Now parse the extracted text into structured data
@@ -170,8 +153,7 @@ Return valid JSON only, no markdown formatting or code blocks.`,
   "certifications": [
     {
       "name": "string",
-      "issuing_organization": "string",
-      "issue_date": "string"
+      "year": number (e.g., 2023)
     }
   ],
   "skills": {

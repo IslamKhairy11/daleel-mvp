@@ -1,17 +1,20 @@
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Upload, FileText, Loader2 } from "lucide-react";
+import { Upload, FileText, Loader2, Sparkles } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 
 interface CVUploadProps {
   profileId: string;
-  onUploadSuccess: (url: string) => void;
+  onUploadSuccess: (url: string, parsedData?: any) => void;
 }
 
 export function CVUpload({ profileId, onUploadSuccess }: CVUploadProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [enableAIParsing, setEnableAIParsing] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -53,6 +56,7 @@ export function CVUpload({ profileId, onUploadSuccess }: CVUploadProps) {
       const formData = new FormData();
       formData.append('cv', file);
       formData.append('profileId', profileId);
+      formData.append('parseWithAI', String(enableAIParsing));
 
       const response = await fetch('/api/talent/cv-upload', {
         method: 'POST',
@@ -67,11 +71,13 @@ export function CVUpload({ profileId, onUploadSuccess }: CVUploadProps) {
       const data = await response.json();
       
       toast({
-        title: "CV uploaded successfully!",
-        description: "Now let's build your career digital twin...",
+        title: data.message,
+        description: enableAIParsing && data.parsedData 
+          ? "AI has extracted your professional information. Please review and edit." 
+          : "Now let's build your career digital twin...",
       });
       
-      onUploadSuccess(data.cvFileUrl);
+      onUploadSuccess(data.cvFileUrl, data.parsedData);
     } catch (error: any) {
       toast({
         title: "Upload failed",
@@ -131,7 +137,9 @@ export function CVUpload({ profileId, onUploadSuccess }: CVUploadProps) {
         {isUploading ? (
           <div className="flex flex-col items-center gap-4">
             <Loader2 className="h-12 w-12 text-primary animate-spin" />
-            <p className="text-sm text-muted-foreground">Uploading your CV...</p>
+            <p className="text-sm text-muted-foreground">
+              {enableAIParsing ? "Uploading and parsing your CV with AI..." : "Uploading your CV..."}
+            </p>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-6">
@@ -144,6 +152,22 @@ export function CVUpload({ profileId, onUploadSuccess }: CVUploadProps) {
               <p className="text-sm text-muted-foreground mb-6">
                 Drag and drop your resume here, or click the button below
               </p>
+            </div>
+
+            <div className="flex items-center space-x-3 mb-2">
+              <Switch
+                id="ai-parsing"
+                checked={enableAIParsing}
+                onCheckedChange={setEnableAIParsing}
+                data-testid="switch-ai-parsing"
+              />
+              <Label 
+                htmlFor="ai-parsing" 
+                className="text-sm font-medium cursor-pointer flex items-center gap-2"
+              >
+                <Sparkles className="h-4 w-4 text-primary" />
+                Auto-extract information with AI
+              </Label>
             </div>
 
             <Button

@@ -55,7 +55,7 @@ export const talentData = pgTable("talent_data", {
       career_level?: string;
       employment_status?: string;
       availability?: string;
-      discipline?: "mechanical" | "electrical" | "architectural" | "structural";
+      discipline?: "mechanical" | "electrical" | "architectural" | "structural" | "other";
     };
     skills?: {
       technical_skills?: {

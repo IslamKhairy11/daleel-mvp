@@ -28,8 +28,9 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
     queryKey: [`/api/talent/profile/${profile.id}`],
   });
 
-  const handleCVUploadSuccess = async (url: string) => {
+  const handleCVUploadSuccess = async (url: string, parsedData?: any) => {
     // After CV upload, show editor to review/edit career twin
+    // If we have parsed data, it will be loaded from the query
     setShowEditor(true);
     await queryClient.invalidateQueries({ queryKey: [`/api/talent/profile/${profile.id}`] });
   };
