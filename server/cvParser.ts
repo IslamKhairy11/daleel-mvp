@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import fs from "fs";
 import path from "path";
-import * as pdf from "pdf-parse";
+import { PDFParse } from "pdf-parse";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -75,8 +75,10 @@ export async function parseCVWithAI(cvFilePath: string): Promise<ParsedCVData> {
     
     if (fileExtension === ".pdf") {
       // Use pdf-parse to extract text from PDF
-      const pdfData = await pdf(fileBuffer);
-      extractedText = pdfData.text;
+      const parser = new PDFParse({ data: fileBuffer });
+      const result = await parser.getText();
+      extractedText = result.text;
+      await parser.destroy(); // Clean up resources
     } else if (fileExtension === ".docx" || fileExtension === ".doc") {
       // For DOC/DOCX, we'll do basic text extraction
       // In production, you'd use a library like mammoth.js for proper DOCX parsing
