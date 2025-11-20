@@ -1,0 +1,104 @@
+career_digital_twin = {
+    "id": "DTW-2025-0001",
+    "personal_info": {
+        "full_name": "Islam Khairy",
+        "nationality": "Egyptian",
+        "location": "Cairo, Egypt",
+        "preferred_countries": ["UAE", "KSA", "Qatar"],
+        "contact": {
+            "email": "islam.khairy@email.com",
+            "linkedin": "https://linkedin.com/in/ikhairy11"
+        }
+    },
+
+    "professional_summary": {
+        "title": "Mechanical BIM Engineer",
+        "summary": "Mechanical BIM Engineer specialized in HVAC, Plumbing, and Firefighting systems with a strong focus on AI integration for automation and project optimization. Experienced in delivering LOD 350–400 models and coordinating multidisciplinary teams.",
+        "years_of_experience": 3,
+        "career_level": "Intermediate",
+        "employment_status": "Full-time",
+        "availability": "Immediately"
+    },
+
+    "skills": {
+        "technical_skills": {
+            "BIM": ["Revit", "Navisworks", "AutoCAD"],
+            "Mechanical_Design": ["HVAC Load Calculation", "Duct Sizing", "Pipe Routing"],
+            "Plumbing": ["Water Supply", "Drainage", "LPG Systems"],
+            "Firefighting": ["Sprinkler Design", "Pump Selection"],
+            "Analysis_Tools": ["HAP", "DIALux"],
+            "Programming": ["Python", "Prompt Engineering"],
+            "AI_Automation": ["ChatGPT API", "Revit Automation Scripts"]
+        },
+        "soft_skills": ["Team Collaboration", "Analytical Thinking", "Communication", "Adaptability"]
+    },
+
+    "certifications": [
+        {"name": "Autodesk Certified Professional - Revit MEP", "year": 2023},
+        {"name": "Kaitech MEP BIM Diploma", "year": 2024}
+    ],
+
+    "projects": [
+        {
+            "project_name": "Ramhan Island Villas, Abu Dhabi",
+            "role": "Mechanical BIM Engineer",
+            "scope": ["HVAC", "Firefighting", "Plumbing"],
+            "tools_used": ["Revit", "Navisworks"],
+            "project_size": "Luxury Villas",
+            "year": 2024,
+            "key_achievements": [
+                "Reviewed underground sewage design for cost efficiency",
+                "Coordinated with landscape and structural disciplines",
+                "Achieved zero clashes in final Navisworks model"
+            ]
+        },
+        {
+            "project_name": "Healthcare HVAC System Automation",
+            "role": "Mechanical Design Engineer",
+            "scope": ["HVAC", "Controls"],
+            "tools_used": ["HAP", "Revit", "Python"],
+            "year": 2023,
+            "key_achievements": [
+                "Automated air change rate calculations using Python",
+                "Reduced manual design time by 35%"
+            ]
+        }
+    ],
+
+    "assessment_scores": {
+        "technical_test": {
+            "Revit_Modeling": 92,
+            "HVAC_Design": 85,
+            "Firefighting": 78
+        },
+        "cultural_fit": {
+            "team_orientation": 0.87,
+            "innovation": 0.92,
+            "adaptability": 0.81,
+            "communication_style": "Collaborative"
+        },
+        "personality": {
+            "MBTI_type": "INTJ",
+            "work_style": "Analytical, Detail-Oriented"
+        }
+    },
+
+    "career_preferences": {
+        "desired_roles": ["Mechanical BIM Engineer", "BIM Coordinator", "ConTech Engineer"],
+        "industries": ["Construction", "Digital Construction", "Engineering Consulting"],
+        "salary_expectation_usd": [2500, 3500],
+        "work_mode": "Hybrid",
+        "preferred_team_culture": ["Innovative", "Collaborative", "AI-Driven"]
+    },
+
+    "digital_twin_metadata": {
+        "version": "1.0.3",
+        "last_updated": "2025-10-26",
+        "embedding_vector_id": "emb_76ahd92x",
+        "llm_summary_prompt": "Generate candidate summary for hiring recommendation",
+        "match_history": [
+            {"employer_id": "EMP-0001", "match_score": 0.91},
+            {"employer_id": "EMP-0002", "match_score": 0.78}
+        ]
+    }
+}

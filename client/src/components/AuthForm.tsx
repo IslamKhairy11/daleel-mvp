@@ -41,23 +41,30 @@ export default function AuthForm({ isOpen, onClose, onSuccess, initialRole }: Au
       const endpoint = isSignup ? "/api/auth/signup" : "/api/auth/signin";
       const payload = isSignup ? { email, password, role } : { email, password };
       
-      const response = await apiRequest("POST", endpoint, payload);
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      
+      // Handle duplicate email error on signup
+      if (response.status === 409 && isSignup) {
+        const errorData = await response.json();
+        toast({
+          title: "Email already registered",
+          description: errorData.message || "This email is already in use. Please sign in instead.",
+          variant: "destructive",
+        });
+        // Auto-switch to signin mode and keep email
+        setIsSignup(false);
+        setPassword(""); // Clear password for security
+        setConfirmPassword(""); // Clear confirm password
+        setIsLoading(false);
+        return;
+      }
       
       if (!response.ok) {
         const errorData = await response.json();
-        
-        // If it's a duplicate email error on signup, suggest switching to signin
-        if (response.status === 409 && isSignup) {
-          toast({
-            title: "Email already registered",
-            description: errorData.message || "This email is already in use. Try signing in instead.",
-            variant: "destructive",
-          });
-          // Auto-switch to signin mode
-          setIsSignup(false);
-          return;
-        }
-        
         throw new Error(errorData.message || errorData.error || "Authentication failed");
       }
       
