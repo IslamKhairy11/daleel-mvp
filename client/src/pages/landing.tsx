@@ -10,54 +10,57 @@ export default function LandingPage({ onRoleSelect }: LandingPageProps) {
   return (
     <div className="min-h-screen">
       {/* Hero Section */}
-      <section className="bg-gradient-to-br from-primary to-secondary py-20 text-white">
+      <section className="py-20 bg-background">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center">
-            <h1 className="text-4xl md:text-6xl font-bold mb-6">
-              Revolutionize AEC Hiring with{" "}
-              <span className="text-accent">Career Digital Twins</span>
-            </h1>
-            <p className="text-xl md:text-2xl mb-8 text-blue-100 max-w-3xl mx-auto">
-              Beyond static resumes. Verify skills, assess culture fit, and find the perfect match
-              in Architecture, Engineering & Construction.
-            </p>
+          {/* Rounded rectangular container with light grey background */}
+          <div className="bg-muted/50 rounded-3xl px-8 py-16 md:px-16 md:py-20">
+            <div className="text-center">
+              <h1 className="text-4xl md:text-6xl font-bold mb-6 text-foreground">
+                Revolutionize AEC Hiring with{" "}
+                <span className="text-primary">Career Digital Twins</span>
+              </h1>
+              <p className="text-xl md:text-2xl mb-12 text-muted-foreground max-w-3xl mx-auto">
+                Beyond static resumes. Verify skills, assess culture fit, and find the perfect match
+                in Architecture, Engineering & Construction.
+              </p>
 
-            {/* Role Selection Cards */}
-            <div className="flex flex-col md:flex-row gap-6 justify-center items-center mt-12">
-              <Card className="bg-white/10 backdrop-blur-sm border-white/20 max-w-sm w-full">
-                <CardContent className="p-8 text-center">
-                  <div className="text-6xl mb-4">👨‍💼</div>
-                  <h3 className="text-2xl font-semibold mb-4 text-white">I'm a Talent</h3>
-                  <p className="text-blue-100 mb-6">
-                    Create your career digital twin, verify your skills, and get discovered by top
-                    AEC companies.
-                  </p>
-                  <Button
-                    onClick={() => onRoleSelect("talent")}
-                    className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
-                    data-testid="button-talent-signup"
-                  >
-                    Get Started as Talent
-                  </Button>
-                </CardContent>
-              </Card>
+              {/* Role Selection Cards */}
+              <div className="flex flex-col md:flex-row gap-6 justify-center items-center mt-12">
+                <Card className="bg-background border-border max-w-sm w-full hover:border-primary transition-colors">
+                  <CardContent className="p-8 text-center">
+                    <div className="text-6xl mb-4">👨‍💼</div>
+                    <h3 className="text-2xl font-semibold mb-4 text-foreground">I'm a Talent</h3>
+                    <p className="text-muted-foreground mb-6">
+                      Create your career digital twin, verify your skills, and get discovered by top
+                      AEC companies.
+                    </p>
+                    <Button
+                      onClick={() => onRoleSelect("talent")}
+                      className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
+                      data-testid="button-talent-signup"
+                    >
+                      Get Started as Talent
+                    </Button>
+                  </CardContent>
+                </Card>
 
-              <Card className="bg-white/10 backdrop-blur-sm border-white/20 max-w-sm w-full">
-                <CardContent className="p-8 text-center">
-                  <div className="text-6xl mb-4">🏢</div>
-                  <h3 className="text-2xl font-semibold mb-4 text-white">I'm an Employer</h3>
-                  <p className="text-blue-100 mb-6">
-                    Find verified talent with proven skills and cultural fit for your AEC projects.
-                  </p>
-                  <Button
-                    onClick={() => onRoleSelect("employer")}
-                    className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
-                    data-testid="button-employer-signup"
-                  >
-                    Get Started as Employer
-                  </Button>
-                </CardContent>
-              </Card>
+                <Card className="bg-background border-border max-w-sm w-full hover:border-primary transition-colors">
+                  <CardContent className="p-8 text-center">
+                    <div className="text-6xl mb-4">🏢</div>
+                    <h3 className="text-2xl font-semibold mb-4 text-foreground">I'm an Employer</h3>
+                    <p className="text-muted-foreground mb-6">
+                      Find verified talent with proven skills and cultural fit for your AEC projects.
+                    </p>
+                    <Button
+                      onClick={() => onRoleSelect("employer")}
+                      className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
+                      data-testid="button-employer-signup"
+                    >
+                      Get Started as Employer
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
             </div>
           </div>
         </div>
