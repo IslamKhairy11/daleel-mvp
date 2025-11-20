@@ -135,46 +135,43 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
         </Card>
       </div>
 
-      {/* Existing Dashboard Sections */}
-      <div className="grid lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-6">
-          <TalentProfile 
-            user={user} 
-            profile={profile} 
-            onProfileUpdate={onProfileUpdate} 
-          />
-          
-          <CulturalAssessment 
-            user={user} 
-            profile={profile} 
-            onArchetypeUpdate={handleArchetypeUpdate} 
-          />
-        </div>
-
-        <div className="space-y-6">
-          {shouldShowSkillAssessment ? (
-            <SkillAssessment 
+      {/* Assessments Section - Only show when career twin is complete */}
+      {hasCareerTwin && (
+        <div className="grid lg:grid-cols-2 gap-8">
+          <div className="space-y-6">
+            <CulturalAssessment 
               user={user} 
               profile={profile} 
-              discipline={discipline}
+              onArchetypeUpdate={handleArchetypeUpdate} 
             />
-          ) : hasCareerTwin ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Skill Verification</CardTitle>
-                <CardDescription>
-                  Complete your career digital twin to unlock skill assessments
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">
-                  Skill assessments will be available once you've added your discipline in your career digital twin.
-                </p>
-              </CardContent>
-            </Card>
-          ) : null}
+          </div>
+
+          <div className="space-y-6">
+            {shouldShowSkillAssessment ? (
+              <SkillAssessment 
+                user={user} 
+                profile={profile} 
+                discipline={discipline}
+              />
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Skill Verification</CardTitle>
+                  <CardDescription>
+                    Select a discipline to unlock skill assessments
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">
+                    Skill assessments are available for mechanical, electrical, architectural, and structural disciplines. 
+                    Update your discipline in the career digital twin above to access relevant assessments.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
