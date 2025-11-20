@@ -29,6 +29,54 @@ const upload = multer({
   }
 });
 
+// Configure multer for CV uploads - store in local filesystem
+const cvStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadDir = path.join(process.cwd(), 'uploads', 'cv-files');
+    // Create directory if it doesn't exist
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, `${uniqueSuffix}-${file.originalname}`);
+  }
+});
+
+const cvUpload = multer({
+  storage: cvStorage,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedMimeTypes = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ];
+    
+    if (allowedMimeTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only PDF, DOC, and DOCX files are allowed.'));
+    }
+  }
+});
+
+// Helper function to check if career digital twin is complete
+function isCareerTwinComplete(careerTwin: any): boolean {
+  if (!careerTwin) return false;
+  
+  // Check required fields
+  const hasPersonalInfo = careerTwin.personal_info?.full_name;
+  const hasProfessionalSummary = careerTwin.professional_summary?.title;
+  const hasDiscipline = careerTwin.professional_summary?.discipline;
+  
+  return !!(hasPersonalInfo && hasProfessionalSummary && hasDiscipline);
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   
   // Authentication routes
@@ -161,6 +209,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(talent);
     } catch (error) {
       res.status(500).json({ error: "Failed to update talent data" });
+    }
+  });
+
+  // CV Upload route
+  app.post("/api/talent/cv-upload", cvUpload.single('cv'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      const { profileId } = req.body;
+      
+      if (!profileId) {
+        return res.status(400).json({ error: "Profile ID is required" });
+      }
+
+      // File has been saved to disk by multer
+      // Generate accessible URL path
+      const cvFileUrl = `/uploads/cv-files/${req.file.filename}`;
+      
+      // Check if talent data exists, create if not
+      let talentRecord = await storage.getTalentDataByProfileId(profileId);
+      
+      if (!talentRecord) {
+        talentRecord = await storage.createTalentData({ profileId, cvFileUrl });
+      } else {
+        talentRecord = await storage.updateTalentData(profileId, { cvFileUrl });
+      }
+      
+      res.json({ 
+        success: true, 
+        cvFileUrl,
+        message: "CV uploaded successfully" 
+      });
+    } catch (error: any) {
+      console.error("CV upload error:", error);
+      res.status(500).json({ error: "Failed to upload CV", details: error.message });
+    }
+  });
+
+  // Career Digital Twin routes
+  app.put("/api/talent/career-twin/:profileId", async (req, res) => {
+    try {
+      const { profileId } = req.params;
+      const careerTwinData = req.body;
+      
+      // Add metadata
+      const enrichedData = {
+        ...careerTwinData,
+        digital_twin_metadata: {
+          ...careerTwinData.digital_twin_metadata,
+          version: "1.0.0",
+          last_updated: new Date().toISOString(),
+          is_complete: isCareerTwinComplete(careerTwinData),
+        }
+      };
+      
+      // Check if talent data exists, create if not
+      let talentRecord = await storage.getTalentDataByProfileId(profileId);
+      
+      if (!talentRecord) {
+        talentRecord = await storage.createTalentData({ 
+          profileId, 
+          careerDigitalTwin: enrichedData 
+        });
+      } else {
+        talentRecord = await storage.updateTalentData(profileId, {
+          careerDigitalTwin: enrichedData,
+        });
+      }
+      
+      res.json({ 
+        success: true, 
+        careerDigitalTwin: talentRecord?.careerDigitalTwin,
+        isComplete: enrichedData.digital_twin_metadata.is_complete 
+      });
+    } catch (error: any) {
+      console.error("Career twin update error:", error);
+      res.status(500).json({ error: "Failed to update career digital twin", details: error.message });
     }
   });
 

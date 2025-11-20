@@ -11,9 +11,10 @@ import { useToast } from "@/hooks/use-toast";
 interface SkillAssessmentProps {
   user: any;
   profile: any;
+  discipline?: string;
 }
 
-export default function SkillAssessment({ user, profile }: SkillAssessmentProps) {
+export default function SkillAssessment({ user, profile, discipline }: SkillAssessmentProps) {
   const [assessmentStatus, setAssessmentStatus] = useState<string>("not_started");
   const [assessmentScore, setAssessmentScore] = useState<number | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);

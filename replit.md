@@ -54,14 +54,22 @@ Preferred communication style: Simple, everyday language.
 **Schema Design** (shared/schema.ts):
 - `users`: Authentication and role information (talent/employer)
 - `profiles`: Common profile data with cultural archetype
-- `talent_data`: Talent-specific data including verified skills (JSONB), experience, skills array, portfolio
+- `talent_data`: Talent-specific data including:
+  - `verifiedSkills` (JSONB): Skill verification status and scores
+  - `cvFileUrl`: URL to uploaded CV file
+  - `careerDigitalTwin` (JSONB): Comprehensive professional profile including:
+    - personal_info (name, nationality, location, contact)
+    - professional_summary (title, discipline, experience, availability)
+    - skills (technical_skills by category, soft_skills)
+    - certifications, projects, career_preferences
+    - digital_twin_metadata (version, last_updated, is_complete)
 - `employer_data`: Company information for employer profiles
 - `assessment_sessions`: Tracks skill assessment attempts with status, timing, and file submissions
 - `job_postings`: Employer requirements with skill matching capability
 
 **Data Patterns**:
 - UUID primary keys with PostgreSQL's gen_random_uuid()
-- JSONB for flexible skill verification data structure
+- JSONB for flexible skill verification and career digital twin data structures
 - Array fields for skills lists
 - Timestamp tracking for created/updated records
 
@@ -86,15 +94,29 @@ Preferred communication style: Simple, everyday language.
 - **tsx**: TypeScript execution for development
 
 **File Storage**: 
-- Current: In-memory with Multer (development approach)
-- Prepared: Supabase Storage bucket integration for assessment files (ASSESSMENT_BUCKET constant defined)
+- **CV Files**: Multer disk storage to `uploads/cv-files/` directory, served via Express static middleware
+- **Assessment Files**: Multer memory storage for Revit files (.rvt, .rfa)
+- **Future**: Supabase Storage bucket integration prepared for both CV and assessment files
 
-**Assessment Flow**:
-1. Talent initiates 90-minute timed assessment
-2. Downloads Revit project file (placeholder ZIP in current implementation)
-3. Uploads completed .rvt/.rfa file before timer expires
-4. Submission stored with session tracking
-5. Review process updates verified_skills JSONB with score and status
+**Career Digital Twin Flow** (NEW):
+1. Talent uploads CV via drag-and-drop or button (PDF, DOC, DOCX up to 10MB)
+2. CV stored to local filesystem and URL saved to database
+3. Talent reviews and edits comprehensive digital twin form covering:
+   - Personal information and contact details
+   - Professional summary with discipline selection (mechanical/electrical/architectural/structural)
+   - Skills categorized by domain
+   - Certifications and project history
+   - Career preferences
+4. System checks completeness based on required fields (name, title, discipline)
+5. Discipline field determines eligibility for Revit skill assessments
+
+**Skill Assessment Flow**:
+1. Conditional on discipline: Only shown to talent with mechanical/electrical/architectural/structural designation
+2. Talent initiates 90-minute timed assessment
+3. Downloads Revit project file (placeholder ZIP in current implementation)
+4. Uploads completed .rvt/.rfa file before timer expires
+5. Submission stored with session tracking
+6. Review process updates verified_skills JSONB with score and status
 
 **Matching Algorithm**:
 - Skills-based matching comparing required skills arrays

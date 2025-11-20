@@ -35,6 +35,75 @@ export const talentData = pgTable("talent_data", {
       completedAt?: string;
     };
   }>(),
+  cvFileUrl: text("cv_file_url"),
+  careerDigitalTwin: jsonb("career_digital_twin").$type<{
+    id?: string;
+    personal_info?: {
+      full_name?: string;
+      nationality?: string;
+      location?: string;
+      preferred_countries?: string[];
+      contact?: {
+        email?: string;
+        linkedin?: string;
+      };
+    };
+    professional_summary?: {
+      title?: string;
+      summary?: string;
+      years_of_experience?: number;
+      career_level?: string;
+      employment_status?: string;
+      availability?: string;
+      discipline?: "mechanical" | "electrical" | "architectural" | "structural";
+    };
+    skills?: {
+      technical_skills?: {
+        [category: string]: string[];
+      };
+      soft_skills?: string[];
+    };
+    certifications?: Array<{
+      name: string;
+      year: number;
+    }>;
+    projects?: Array<{
+      project_name: string;
+      role: string;
+      scope?: string[];
+      tools_used?: string[];
+      project_size?: string;
+      year: number;
+      key_achievements?: string[];
+    }>;
+    assessment_scores?: {
+      technical_test?: {
+        [key: string]: number;
+      };
+      cultural_fit?: {
+        team_orientation?: number;
+        innovation?: number;
+        adaptability?: number;
+        communication_style?: string;
+      };
+      personality?: {
+        MBTI_type?: string;
+        work_style?: string;
+      };
+    };
+    career_preferences?: {
+      desired_roles?: string[];
+      industries?: string[];
+      salary_expectation_usd?: [number, number];
+      work_mode?: string;
+      preferred_team_culture?: string[];
+    };
+    digital_twin_metadata?: {
+      version?: string;
+      last_updated?: string;
+      is_complete?: boolean;
+    };
+  }>(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

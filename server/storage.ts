@@ -23,7 +23,7 @@ export interface IStorage {
   updateProfile(profileId: string, updates: Partial<Profile>): Promise<Profile>;
 
   // Talent data
-  createTalentData(data: { profileId: string; yearsExperience?: number; skills?: string[]; portfolioUrl?: string }): Promise<TalentData>;
+  createTalentData(data: { profileId: string; yearsExperience?: number; skills?: string[]; portfolioUrl?: string; cvFileUrl?: string; careerDigitalTwin?: any }): Promise<TalentData>;
   getTalentDataByProfileId(profileId: string): Promise<TalentData | undefined>;
   updateTalentData(profileId: string, updates: Partial<TalentData>): Promise<TalentData>;
 
@@ -87,7 +87,7 @@ export class DrizzleStorage implements IStorage {
     return profile;
   }
 
-  async createTalentData(data: { profileId: string; yearsExperience?: number; skills?: string[]; portfolioUrl?: string }): Promise<TalentData> {
+  async createTalentData(data: { profileId: string; yearsExperience?: number; skills?: string[]; portfolioUrl?: string; cvFileUrl?: string; careerDigitalTwin?: any }): Promise<TalentData> {
     const [talent] = await db.insert(talentData).values(data).returning();
     return talent;
   }
