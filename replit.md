@@ -13,6 +13,33 @@ The application enables:
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Updates (Nov 22, 2025)
+
+### Role-Based Navigation and User Journeys
+Implemented complete user journey separation with role-based navigation:
+
+**Public Pages (Pre-Authentication):**
+- Landing page with role selection
+- About page with pitch deck content (problem, solution, target market, founder)
+- Contact page with contact form and company information
+
+**Talent Journey (Post-Authentication):**
+- Dashboard: Career digital twin management, CV upload, skill assessments
+- Courses: Professional development catalog with badges and certifications
+- Matched Positions: AI-powered job matching with compatibility scores
+- Challenges & Competitions: Industry challenges for skill verification and badges
+
+**Employer Journey (Post-Authentication):**
+- Open Positions: Job posting management and applicant tracking
+- Team Management: Current team profiles for cultural fit matching
+- Talent Pool: Browse verified digital twins with search and filtering
+
+**Navigation Logic:**
+- Header dynamically shows role-appropriate menu items
+- Public users see: Home, About, Contact
+- Talent users see: Dashboard, Courses, Matched Positions, Challenges
+- Employer users see: Open Positions, Team, Talent Pool
+
 ## System Architecture
 
 ### Frontend Architecture
