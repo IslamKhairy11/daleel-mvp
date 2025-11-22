@@ -99,28 +99,6 @@ export default function About() {
           </div>
         </section>
 
-        <section className="mb-16 bg-white rounded-lg shadow-lg p-8">
-          <h2 className="text-3xl font-bold mb-8 text-center">Target Market</h2>
-          <div className="grid md:grid-cols-2 gap-8">
-            <div>
-              <h3 className="text-xl font-semibold mb-4 text-purple-700">Focus Areas</h3>
-              <ul className="space-y-2 text-gray-700">
-                <li>• AEC firms in UAE, KSA, and Egypt</li>
-                <li>• Mid-sized companies seeking digital transformation</li>
-                <li>• Early adopters: digitally forward, talent-hungry firms</li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="text-xl font-semibold mb-4 text-purple-700">Market Size</h3>
-              <ul className="space-y-2 text-gray-700">
-                <li>• TAM: $8.2 - $12.5 Billion</li>
-                <li>• SAM: $420 - $630 Million</li>
-                <li>• SOM (3-5 years): $2.1 - $6.3 Million</li>
-              </ul>
-            </div>
-          </div>
-        </section>
-
         <section className="mb-16">
           <h2 className="text-3xl font-bold mb-8 text-center">Meet the Founder</h2>
           <Card className="max-w-2xl mx-auto" data-testid="card-founder">
