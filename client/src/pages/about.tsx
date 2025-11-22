@@ -1,5 +1,6 @@
-import { Building2, Target, Award, Users } from "lucide-react";
+import { Building2, Target, Award } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import founderImage from "@assets/image_1763852026065.png";
 
 export default function About() {
   return (
@@ -103,7 +104,12 @@ export default function About() {
           <h2 className="text-3xl font-bold mb-8 text-center">Meet the Founder</h2>
           <Card className="max-w-2xl mx-auto" data-testid="card-founder">
             <CardHeader className="text-center">
-              <Users className="w-16 h-16 text-purple-600 mx-auto mb-4" />
+              <img 
+                src={founderImage} 
+                alt="Islam El Zaghal - CEO & Founder" 
+                className="w-32 h-32 rounded-full mx-auto mb-4 object-cover border-4 border-purple-200"
+                data-testid="img-founder"
+              />
               <CardTitle className="text-2xl">Islam El Zaghal</CardTitle>
               <CardDescription className="text-lg">CEO & Founder</CardDescription>
             </CardHeader>
