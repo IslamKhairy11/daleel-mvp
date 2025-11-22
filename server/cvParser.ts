@@ -1,11 +1,10 @@
-import OpenAI from "openai";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import fs from "fs";
 import path from "path";
 import { PDFParse } from "pdf-parse";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || "");
+const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash-exp" });
 
 export interface ParsedCVData {
   personal_info: {
@@ -93,13 +92,8 @@ export async function parseCVWithAI(cvFilePath: string): Promise<ParsedCVData> {
       throw new Error("Unable to extract sufficient text from CV file");
     }
 
-    // Now parse the extracted text into structured data
-    const parsingResponse = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [
-        {
-          role: "system",
-          content: `You are an expert CV parser for the AEC (Architecture, Engineering, Construction) industry. 
+    // Now parse the extracted text into structured data using Gemini
+    const systemPrompt = `You are an expert CV parser for the AEC (Architecture, Engineering, Construction) industry. 
 Extract structured information from CVs and format it as JSON matching the provided schema.
 
 For the discipline field, classify based on the candidate's primary field:
@@ -110,11 +104,9 @@ For the discipline field, classify based on the candidate's primary field:
 - "other" for any other fields
 
 Be thorough but conservative - only include information you can confidently extract.
-Return valid JSON only, no markdown formatting or code blocks.`,
-        },
-        {
-          role: "user",
-          content: `Parse this CV and extract information in the following JSON structure:
+Return valid JSON only, no markdown formatting or code blocks.`;
+
+    const userPrompt = `Parse this CV and extract information in the following JSON structure:
 
 {
   "personal_info": {
@@ -188,14 +180,23 @@ Return valid JSON only, no markdown formatting or code blocks.`,
 }
 
 CV Content:
-${extractedText}`,
-        },
-      ],
-      response_format: { type: "json_object" },
-      temperature: 0.3,
-    });
+${extractedText}`;
 
-    const parsedData = JSON.parse(parsingResponse.choices[0].message.content || "{}");
+    const fullPrompt = `${systemPrompt}\n\n${userPrompt}`;
+    
+    const result = await model.generateContent(fullPrompt);
+    const response = result.response;
+    const responseText = response.text();
+    
+    // Clean up the response in case it has markdown code blocks
+    let cleanedText = responseText.trim();
+    if (cleanedText.startsWith("```json")) {
+      cleanedText = cleanedText.replace(/```json\n?/g, "").replace(/```\n?$/g, "");
+    } else if (cleanedText.startsWith("```")) {
+      cleanedText = cleanedText.replace(/```\n?/g, "");
+    }
+    
+    const parsedData = JSON.parse(cleanedText);
     
     // Add metadata
     return {
@@ -203,7 +204,7 @@ ${extractedText}`,
       digital_twin_metadata: {
         version: "1.0",
         last_updated: new Date().toISOString(),
-        is_complete: false, // User needs to review
+        is_complete: false,
         parsed_by_ai: true,
       },
     };

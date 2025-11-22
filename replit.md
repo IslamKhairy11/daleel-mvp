@@ -76,8 +76,8 @@ Preferred communication style: Simple, everyday language.
 ### External Dependencies
 
 **Third-Party Services**:
-- **OpenAI API**: AI-powered CV parsing using GPT-4o model
-  - Configured with OPENAI_API_KEY environment variable
+- **Google Gemini AI**: AI-powered CV parsing using Gemini 2.0 Flash model
+  - Configured with GOOGLE_API_KEY environment variable
   - CV text extraction via pdf-parse library for PDFs
   - Structured data extraction and discipline classification
   - Service layer: `server/cvParser.ts`
@@ -107,7 +107,7 @@ Preferred communication style: Simple, everyday language.
 1. Talent uploads CV via drag-and-drop or button (PDF, DOC, DOCX up to 10MB)
 2. **AI CV Parsing** (optional, enabled by default):
    - Uses pdf-parse library to extract text from PDF files
-   - OpenAI GPT-4o analyzes extracted text and structures it into career digital twin format
+   - Google Gemini 2.0 Flash analyzes extracted text and structures it into career digital twin format
    - Auto-fills: personal info, contact, professional summary (with discipline classification), work experience, education, certifications, skills, projects, languages, and career preferences
    - Discipline auto-classified as: mechanical/electrical/architectural/structural/other based on career field
 3. CV stored to local filesystem and URL saved to database
