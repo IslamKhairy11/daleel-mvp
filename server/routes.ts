@@ -80,36 +80,69 @@ function isCareerTwinComplete(careerTwin: any): boolean {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   
+  // Health check endpoint
+  app.get("/api/health", async (req, res) => {
+    try {
+      // Test database connection
+      const testUser = await storage.getUserByEmail("health-check@test.com");
+      res.json({ 
+        status: "ok", 
+        database: "connected",
+        timestamp: new Date().toISOString(),
+        env: process.env.NODE_ENV
+      });
+    } catch (error: any) {
+      console.error("[HEALTH CHECK] Database error:", error);
+      res.status(500).json({ 
+        status: "error", 
+        database: "disconnected",
+        error: error.message,
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+  
   // Authentication routes
   app.post("/api/auth/signup", async (req, res) => {
     try {
+      console.log("[SIGNUP] Starting signup process...");
       const userData = insertUserSchema.parse(req.body);
+      console.log("[SIGNUP] User data validated:", { email: userData.email, role: userData.role });
       
       // Check if user already exists
       const existingUser = await storage.getUserByEmail(userData.email);
       if (existingUser) {
+        console.log("[SIGNUP] User already exists:", userData.email);
         return res.status(409).json({ 
           error: "Email already registered",
           message: "An account with this email already exists. Please sign in instead."
         });
       }
       
+      console.log("[SIGNUP] Creating user...");
       const user = await storage.createUser(userData);
+      console.log("[SIGNUP] User created:", user.id);
       
       // Create initial profile
+      console.log("[SIGNUP] Creating profile...");
       const profile = await storage.createProfile({
         userId: user.id,
         email: user.email,
       });
+      console.log("[SIGNUP] Profile created:", profile.id);
 
       // Store user in session
       (req.session as any).userId = user.id;
       (req.session as any).userEmail = user.email;
       (req.session as any).userRole = user.role;
+      console.log("[SIGNUP] Session data stored");
 
       res.json({ user: { id: user.id, email: user.email, role: user.role }, profile });
     } catch (error: any) {
-      console.error("Signup error:", error);
+      console.error("[SIGNUP ERROR] Full error:", error);
+      console.error("[SIGNUP ERROR] Error stack:", error.stack);
+      console.error("[SIGNUP ERROR] Error code:", error.code);
+      console.error("[SIGNUP ERROR] Error message:", error.message);
       
       // Handle specific database errors
       if (error.code === '23505') { // Unique constraint violation
@@ -119,57 +152,81 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
+      // Return more detailed error in development
+      const errorDetails = process.env.NODE_ENV === 'development' ? { 
+        details: error.message,
+        stack: error.stack 
+      } : {};
+      
       res.status(400).json({ 
         error: "Failed to create account",
-        message: "Please check your information and try again."
+        message: "Please check your information and try again.",
+        ...errorDetails
       });
     }
   });
 
   app.post("/api/auth/signin", async (req, res) => {
     try {
+      console.log("[SIGNIN] Starting signin process...");
       const { email, password } = req.body;
       
       if (!email || !password) {
+        console.log("[SIGNIN] Missing credentials");
         return res.status(400).json({ 
           error: "Missing credentials",
           message: "Please provide both email and password."
         });
       }
       
+      console.log("[SIGNIN] Verifying password for:", email);
       const user = await storage.verifyPassword(email, password);
       
       if (!user) {
+        console.log("[SIGNIN] Invalid credentials for:", email);
         return res.status(401).json({ 
           error: "Invalid credentials",
           message: "Email or password is incorrect. Please try again."
         });
       }
+      console.log("[SIGNIN] User verified:", user.id);
 
+      console.log("[SIGNIN] Fetching profile...");
       const profile = await storage.getProfileByUserId(user.id);
       
       let responseProfile;
       if (!profile) {
-        // Profile doesn't exist, create one
+        console.log("[SIGNIN] Profile not found, creating...");
         responseProfile = await storage.createProfile({
           userId: user.id,
           email: user.email,
         });
+        console.log("[SIGNIN] Profile created:", responseProfile.id);
       } else {
         responseProfile = profile;
+        console.log("[SIGNIN] Profile found:", profile.id);
       }
 
       // Store user in session
       (req.session as any).userId = user.id;
       (req.session as any).userEmail = user.email;
       (req.session as any).userRole = user.role;
+      console.log("[SIGNIN] Session data stored");
 
       res.json({ user: { id: user.id, email: user.email, role: user.role }, profile: responseProfile });
-    } catch (error) {
-      console.error("Signin error:", error);
+    } catch (error: any) {
+      console.error("[SIGNIN ERROR] Full error:", error);
+      console.error("[SIGNIN ERROR] Error stack:", error.stack);
+      console.error("[SIGNIN ERROR] Error message:", error.message);
+      
+      const errorDetails = process.env.NODE_ENV === 'development' ? { 
+        details: error.message 
+      } : {};
+      
       res.status(500).json({ 
         error: "Authentication failed",
-        message: "Something went wrong. Please try again later."
+        message: "Something went wrong. Please try again later.",
+        ...errorDetails
       });
     }
   });
