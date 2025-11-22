@@ -14,6 +14,7 @@ const db = drizzle(connection);
 export interface IStorage {
   // User management
   createUser(user: InsertUser): Promise<User>;
+  getUserById(userId: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   verifyPassword(email: string, password: string): Promise<User | null>;
 
@@ -53,6 +54,11 @@ export class DrizzleStorage implements IStorage {
       ...userData,
       password: hashedPassword,
     }).returning();
+    return user;
+  }
+
+  async getUserById(userId: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, userId));
     return user;
   }
 

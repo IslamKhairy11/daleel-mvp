@@ -102,6 +102,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         email: user.email,
       });
 
+      // Store user in session
+      (req.session as any).userId = user.id;
+      (req.session as any).userEmail = user.email;
+      (req.session as any).userRole = user.role;
+
       res.json({ user: { id: user.id, email: user.email, role: user.role }, profile });
     } catch (error: any) {
       console.error("Signup error:", error);
@@ -143,16 +148,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const profile = await storage.getProfileByUserId(user.id);
       
+      let responseProfile;
       if (!profile) {
         // Profile doesn't exist, create one
-        const newProfile = await storage.createProfile({
+        responseProfile = await storage.createProfile({
           userId: user.id,
           email: user.email,
         });
-        res.json({ user: { id: user.id, email: user.email, role: user.role }, profile: newProfile });
       } else {
-        res.json({ user: { id: user.id, email: user.email, role: user.role }, profile });
+        responseProfile = profile;
       }
+
+      // Store user in session
+      (req.session as any).userId = user.id;
+      (req.session as any).userEmail = user.email;
+      (req.session as any).userRole = user.role;
+
+      res.json({ user: { id: user.id, email: user.email, role: user.role }, profile: responseProfile });
     } catch (error) {
       console.error("Signin error:", error);
       res.status(500).json({ 
@@ -160,6 +172,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: "Something went wrong. Please try again later."
       });
     }
+  });
+
+  // Check current session
+  app.get("/api/auth/me", async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUserById(userId);
+      if (!user) {
+        // Clear invalid session
+        req.session.destroy(() => {});
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const profile = await storage.getProfileByUserId(user.id);
+      res.json({ 
+        user: { id: user.id, email: user.email, role: user.role }, 
+        profile 
+      });
+    } catch (error) {
+      console.error("Session check error:", error);
+      res.status(500).json({ error: "Failed to check authentication" });
+    }
+  });
+
+  // Logout
+  app.post("/api/auth/logout", async (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ error: "Failed to logout" });
+      }
+      res.json({ message: "Logged out successfully" });
+    });
   });
 
   // Profile routes

@@ -46,21 +46,21 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           <Link href="/">
-            <a className="flex items-center space-x-3 cursor-pointer">
+            <div className="flex items-center space-x-3 cursor-pointer">
               <img 
                 src={daleel_logo_white} 
                 alt="daleel.ai" 
                 className="h-8 w-auto"
                 data-testid="img-logo"
               />
-            </a>
+            </div>
           </Link>
           
           <nav className="hidden md:flex space-x-8">
             {navItems.map((item) => (
               <Link key={item.path} href={item.path}>
-                <a 
-                  className={`font-medium transition ${
+                <span 
+                  className={`font-medium transition cursor-pointer ${
                     location === item.path 
                       ? "text-purple-600" 
                       : "text-muted-foreground hover:text-purple-600"
@@ -68,7 +68,7 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
                   data-testid={`nav-link-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
                 >
                   {item.label}
-                </a>
+                </span>
               </Link>
             ))}
           </nav>

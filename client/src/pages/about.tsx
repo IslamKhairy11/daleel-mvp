@@ -1,4 +1,4 @@
-import { Building2, Target, Award } from "lucide-react";
+import { Building2, Target, Award, User } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import founderImage from "@assets/image_1763852026065.png";
 

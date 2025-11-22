@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -24,6 +24,30 @@ function Router() {
   const [profile, setProfile] = useState<any>(null);
   const [showAuth, setShowAuth] = useState(false);
   const [authRole, setAuthRole] = useState<"talent" | "employer" | undefined>();
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+
+  // Check for existing session on mount
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const response = await fetch('/api/auth/me', {
+          credentials: 'include'
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          setUser(data.user);
+          setProfile(data.profile);
+        }
+      } catch (error) {
+        console.error('Failed to check authentication:', error);
+      } finally {
+        setIsCheckingAuth(false);
+      }
+    };
+
+    checkAuth();
+  }, []);
 
   const handleAuthSuccess = (userData: any, profileData: any) => {
     setUser(userData);
@@ -31,9 +55,18 @@ function Router() {
     setShowAuth(false);
   };
 
-  const handleSignOut = () => {
-    setUser(null);
-    setProfile(null);
+  const handleSignOut = async () => {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include'
+      });
+    } catch (error) {
+      console.error('Logout error:', error);
+    } finally {
+      setUser(null);
+      setProfile(null);
+    }
   };
 
   const handleRoleSelect = (role: "talent" | "employer") => {
@@ -73,6 +106,17 @@ function Router() {
 
     return <LandingPage onRoleSelect={handleRoleSelect} />;
   };
+
+  if (isCheckingAuth) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto"></div>
+          <p className="mt-4 text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
