@@ -7,8 +7,16 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Header from "@/components/Header";
 import AuthForm from "@/components/AuthForm";
 import LandingPage from "@/pages/landing";
+import About from "@/pages/about";
+import Contact from "@/pages/contact";
 import TalentDashboard from "@/pages/talent-dashboard";
 import EmployerDashboard from "@/pages/employer-dashboard";
+import Courses from "@/pages/courses";
+import MatchedPositions from "@/pages/matched-positions";
+import Challenges from "@/pages/challenges";
+import EmployerHome from "@/pages/employer-home";
+import TeamManagement from "@/pages/team-management";
+import TalentPool from "@/pages/talent-pool";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -70,6 +78,7 @@ function Router() {
     <div className="min-h-screen bg-background">
       <Header 
         user={user} 
+        profile={profile}
         onSignOut={handleSignOut} 
         onShowAuth={handleShowAuth} 
       />
@@ -77,6 +86,19 @@ function Router() {
       <main>
         <Switch>
           <Route path="/" component={() => getDashboardComponent()} />
+          <Route path="/about" component={About} />
+          <Route path="/contact" component={Contact} />
+          
+          {/* Talent Routes */}
+          <Route path="/talent/courses" component={Courses} />
+          <Route path="/talent/matched-positions" component={MatchedPositions} />
+          <Route path="/talent/challenges" component={Challenges} />
+          
+          {/* Employer Routes */}
+          <Route path="/employer/home" component={EmployerHome} />
+          <Route path="/employer/team" component={TeamManagement} />
+          <Route path="/employer/talent-pool" component={TalentPool} />
+          
           <Route component={NotFound} />
         </Switch>
       </main>

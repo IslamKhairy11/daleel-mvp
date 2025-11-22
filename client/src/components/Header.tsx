@@ -1,31 +1,76 @@
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
+import { Link, useLocation } from "wouter";
 import daleel_logo_white from "@assets/white logo with tagline_1757544749495.png";
 
 interface HeaderProps {
   user: any;
+  profile: any;
   onSignOut: () => void;
   onShowAuth: () => void;
 }
 
-export default function Header({ user, onSignOut, onShowAuth }: HeaderProps) {
+export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderProps) {
+  const [location] = useLocation();
+
+  const talentNavItems = [
+    { path: "/", label: "Dashboard" },
+    { path: "/talent/courses", label: "Courses" },
+    { path: "/talent/matched-positions", label: "Matched Positions" },
+    { path: "/talent/challenges", label: "Challenges" },
+  ];
+
+  const employerNavItems = [
+    { path: "/employer/home", label: "Open Positions" },
+    { path: "/employer/team", label: "Team" },
+    { path: "/employer/talent-pool", label: "Talent Pool" },
+  ];
+
+  const publicNavItems = [
+    { path: "/", label: "Home" },
+    { path: "/about", label: "About" },
+    { path: "/contact", label: "Contact" },
+  ];
+
+  const getNavItems = () => {
+    if (!user) return publicNavItems;
+    if (user.role === "talent") return talentNavItems;
+    if (user.role === "employer") return employerNavItems;
+    return publicNavItems;
+  };
+
+  const navItems = getNavItems();
+
   return (
     <header className="border-b border-border bg-card shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
-          <div className="flex items-center space-x-3">
-            <img 
-              src={daleel_logo_white} 
-              alt="daleel.ai" 
-              className="h-8 w-auto"
-              data-testid="img-logo"
-            />
-          </div>
+          <Link href="/">
+            <a className="flex items-center space-x-3 cursor-pointer">
+              <img 
+                src={daleel_logo_white} 
+                alt="daleel.ai" 
+                className="h-8 w-auto"
+                data-testid="img-logo"
+              />
+            </a>
+          </Link>
           
           <nav className="hidden md:flex space-x-8">
-            <a href="#" className="text-foreground hover:text-primary font-medium">Home</a>
-            <a href="#" className="text-muted-foreground hover:text-primary">About</a>
-            <a href="#" className="text-muted-foreground hover:text-primary">Contact</a>
+            {navItems.map((item) => (
+              <Link key={item.path} href={item.path}>
+                <a 
+                  className={`font-medium transition ${
+                    location === item.path 
+                      ? "text-purple-600" 
+                      : "text-muted-foreground hover:text-purple-600"
+                  }`}
+                  data-testid={`nav-link-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
+                >
+                  {item.label}
+                </a>
+              </Link>
+            ))}
           </nav>
           
           <div className="flex items-center space-x-4">
@@ -56,6 +101,7 @@ export default function Header({ user, onSignOut, onShowAuth }: HeaderProps) {
                 <Button 
                   onClick={onShowAuth}
                   data-testid="button-signup"
+                  className="bg-purple-600 hover:bg-purple-700"
                 >
                   Sign Up
                 </Button>
