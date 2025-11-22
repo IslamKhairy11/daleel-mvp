@@ -5,6 +5,11 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
 const app = express();
+
+// Trust proxy - CRITICAL for production deployments behind load balancers/reverse proxies
+// This allows Express to properly detect HTTPS and set secure cookies
+app.set('trust proxy', 1);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
@@ -24,7 +29,8 @@ app.use(session({
     httpOnly: true,
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
     sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-  }
+  },
+  proxy: true, // Required when trust proxy is enabled
 }));
 
 // Serve uploaded files

@@ -15,6 +15,23 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Updates (Nov 22, 2025)
 
+### Session-Based Authentication (PRODUCTION FIX)
+Fixed authentication persistence in published/production deployments:
+
+**Problem:** Authentication worked in development preview but failed in published version due to missing proxy trust configuration.
+
+**Solution:**
+- Added `app.set('trust proxy', 1)` - Critical for production deployments behind load balancers/reverse proxies
+- Configured PostgreSQL session storage with connect-pg-simple
+- Sessions persist for 30 days with secure, httpOnly cookies
+- Frontend checks session on mount and handles logout properly
+
+**Technical Details:**
+- Production deployments run behind reverse proxies that forward requests
+- Without `trust proxy`, Express can't detect HTTPS correctly
+- This causes secure cookies to be rejected by browsers
+- Session data stored in PostgreSQL `session` table for persistence across server restarts
+
 ### Role-Based Navigation and User Journeys
 Implemented complete user journey separation with role-based navigation:
 

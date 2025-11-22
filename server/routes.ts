@@ -342,9 +342,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Parse the CV
       const parsedData = await parseCVWithAI(filePath);
       
-      // Update talent data with parsed information
+      // Update talent data with parsed information (cast to any to handle AI parser schema variations)
       await storage.updateTalentData(profileId, {
-        careerDigitalTwin: parsedData,
+        careerDigitalTwin: parsedData as any,
       });
       
       res.json({ 
