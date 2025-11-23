@@ -152,16 +152,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // Return more detailed error in development
-      const errorDetails = process.env.NODE_ENV === 'development' ? { 
-        details: error.message,
-        stack: error.stack 
-      } : {};
-      
+      // Return detailed error for debugging (temporarily enabled for production)
       res.status(400).json({ 
         error: "Failed to create account",
         message: "Please check your information and try again.",
-        ...errorDetails
+        details: error.message,
+        code: error.code,
+        // Include more info for debugging
+        dbUrl: process.env.DATABASE_URL ? 'present' : 'missing',
+        nodeEnv: process.env.NODE_ENV
       });
     }
   });
@@ -219,14 +218,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("[SIGNIN ERROR] Error stack:", error.stack);
       console.error("[SIGNIN ERROR] Error message:", error.message);
       
-      const errorDetails = process.env.NODE_ENV === 'development' ? { 
-        details: error.message 
-      } : {};
-      
+      // Return detailed error for debugging (temporarily enabled for production)
       res.status(500).json({ 
         error: "Authentication failed",
         message: "Something went wrong. Please try again later.",
-        ...errorDetails
+        details: error.message,
+        code: error.code,
+        dbUrl: process.env.DATABASE_URL ? 'present' : 'missing',
+        nodeEnv: process.env.NODE_ENV
       });
     }
   });
