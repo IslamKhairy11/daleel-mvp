@@ -10,28 +10,55 @@ const app = express();
 // This allows Express to properly detect HTTPS and set secure cookies
 app.set('trust proxy', 1);
 
+// Health check endpoint - MUST be before any middleware to respond quickly
+app.get('/health', (_req, res) => {
+  res.status(200).json({ 
+    status: 'ok',
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Root health check for deployment verification
+app.get('/', (req, res, next) => {
+  // Only respond with health check if this is not a browser request
+  if (req.headers['user-agent']?.includes('health') || 
+      req.headers['x-replit-deployment-health-check']) {
+    return res.status(200).send('OK');
+  }
+  next();
+});
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-// Configure PostgreSQL session store
+// Configure PostgreSQL session store with timeout protection
 const PgSession = connectPg(session);
-app.use(session({
-  store: new PgSession({
-    conString: process.env.DATABASE_URL,
-    tableName: 'session',
-    createTableIfMissing: true,
-  }),
-  secret: process.env.SESSION_SECRET || 'daleel-ai-secret-key-change-in-production',
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    secure: process.env.NODE_ENV === 'production',
-    httpOnly: true,
-    maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-  },
-  proxy: true, // Required when trust proxy is enabled
-}));
+try {
+  app.use(session({
+    store: new PgSession({
+      conString: process.env.DATABASE_URL,
+      tableName: 'session',
+      createTableIfMissing: true,
+      errorLog: (...args) => {
+        console.error('[SESSION STORE ERROR]', ...args);
+      },
+    }),
+    secret: process.env.SESSION_SECRET || 'daleel-ai-secret-key-change-in-production',
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      secure: process.env.NODE_ENV === 'production',
+      httpOnly: true,
+      maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    },
+    proxy: true, // Required when trust proxy is enabled
+  }));
+  console.log('[SESSION] Session store configured successfully');
+} catch (error) {
+  console.error('[SESSION] Failed to configure session store:', error);
+  // Continue anyway - app will work without sessions but user won't stay logged in
+}
 
 // Serve uploaded files
 app.use('/uploads', express.static('uploads'));
