@@ -91,7 +91,7 @@ export interface ParsedCVData {
   };
 }
 
-export async function parseCVWithAI(cvFilePath: string): Promise<ParsedCVData> {
+export async function parseCVWithAI(cvFilePath: string): Promise<any> {
   try {
     // Read the CV file
     const fileBuffer = fs.readFileSync(cvFilePath);
@@ -227,6 +227,21 @@ ${extractedText}`;
     
     const parsedData = JSON.parse(cleanedText);
     
+    // Helper function to safely parse numbers
+    const safeParseNumber = (value: any, defaultValue: number = 0): number => {
+      if (typeof value === 'number' && !isNaN(value)) return value;
+      if (typeof value === 'string') {
+        const parsed = parseInt(value, 10);
+        return isNaN(parsed) ? defaultValue : parsed;
+      }
+      return defaultValue;
+    };
+    
+    // Validate discipline against allowed values
+    const validDisciplines = ["mechanical", "electrical", "architectural", "structural"];
+    const rawDiscipline = parsedData.professional_summary?.discipline?.toLowerCase?.() || "";
+    const discipline = validDisciplines.includes(rawDiscipline) ? rawDiscipline : undefined;
+    
     // Transform AI output to match the form's expected structure
     const transformedData = {
       personal_info: {
@@ -242,11 +257,11 @@ ${extractedText}`;
       professional_summary: {
         title: parsedData.professional_summary?.title || "",
         summary: parsedData.professional_summary?.summary || "",
-        years_of_experience: parsedData.professional_summary?.years_of_experience || 0,
+        years_of_experience: safeParseNumber(parsedData.professional_summary?.years_of_experience, 0),
         career_level: "",
         employment_status: "",
         availability: parsedData.professional_summary?.availability || "",
-        discipline: parsedData.professional_summary?.discipline || undefined,
+        discipline: discipline,
       },
       skills: {
         technical_skills: parsedData.skills?.technical_skills || {},
@@ -254,7 +269,7 @@ ${extractedText}`;
       },
       certifications: (parsedData.certifications || []).map((cert: any) => ({
         name: cert.name || "",
-        year: cert.year || new Date().getFullYear(),
+        year: safeParseNumber(cert.year, new Date().getFullYear()),
       })),
       projects: (parsedData.projects || []).map((proj: any) => ({
         project_name: proj.name || proj.project_name || "",
@@ -262,7 +277,7 @@ ${extractedText}`;
         scope: [],
         tools_used: proj.technologies || [],
         project_size: "",
-        year: new Date().getFullYear(),
+        year: safeParseNumber(proj.year, new Date().getFullYear()),
         key_achievements: proj.description ? [proj.description] : [],
       })),
       work_experience: parsedData.work_experience || [],

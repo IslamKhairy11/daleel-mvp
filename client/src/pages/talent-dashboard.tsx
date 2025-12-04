@@ -5,6 +5,7 @@ import SkillAssessment from "@/components/SkillAssessment";
 import CulturalAssessment from "@/components/CulturalAssessment";
 import { CVUpload } from "@/components/CVUpload";
 import { CareerDigitalTwinEditor } from "@/components/CareerDigitalTwinEditor";
+import { CareerDigitalTwinProgress } from "@/components/CareerDigitalTwinProgress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, Upload, Edit3 } from "lucide-react";
@@ -66,6 +67,13 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
           Build your career digital twin, verify your skills, and get matched with opportunities
         </p>
       </div>
+
+      {/* Progress Indicator */}
+      {(hasCareerTwin || showEditor) && (
+        <div className="mb-6">
+          <CareerDigitalTwinProgress careerDigitalTwin={talentData?.careerDigitalTwin} />
+        </div>
+      )}
 
       {/* Career Digital Twin Section */}
       <div className="mb-8">
