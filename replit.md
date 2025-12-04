@@ -13,7 +13,50 @@ The application enables:
 
 Preferred communication style: Simple, everyday language.
 
-## Recent Updates (Nov 22, 2025)
+## Recent Updates (Dec 4, 2025)
+
+### CV Parser Improvements
+- Fixed Gemini model reference to use `gemini-2.0-flash` (stable model)
+- Added schema transformation layer to map AI output to form structure
+- Added safe number parsing for AI string outputs (years of experience, certification years)
+- Added discipline validation (only accepts mechanical/electrical/architectural/structural)
+- Invalid disciplines from AI are dropped to prevent form validation errors
+
+### Visual Progress Indicator
+- Created `CareerDigitalTwinProgress` component with animated progress ring
+- Shows completeness percentage with motivational messages
+- Displays checklist of required sections (personal info, contact, title, discipline, experience, skills, certifications, projects)
+- 0 years of experience is now valid (for newcomers/students)
+- Progress ring uses purple theme colors to match design system
+
+### AI/LLM Cost Analysis (vLLM vs Gemini API)
+
+**Current Setup (Gemini API):**
+- Google Gemini 2.0 Flash: $0.075/1M input tokens, $0.30/1M output tokens
+- Estimated cost at current scale: $100-150/month
+- Includes retry logic with exponential backoff for rate limiting
+
+**Self-Hosted vLLM Analysis:**
+For CV parsing (similar quality to Gemini):
+- **Minimum viable**: 7B model (Mistral/Llama) on single A100 40GB
+  - GPU cost: ~$1,100-1,600/month on budget providers (Lambda, RunPod)
+  - Alternative: DataCrunch A100 80GB @ $0.99/hr = $720/month
+- **Production-grade**: 70B model (Llama 3) on 4x A100/H100
+  - GPU cost: $4,000-7,500/month
+  - Higher accuracy but 10x more expensive
+
+**Recommendation**: 
+Stay with Gemini API unless processing >50,000 CVs/month. At current scale, Gemini is 10-100x cheaper than self-hosting. Consider vLLM only when:
+1. Gemini costs exceed $1,000/month (break-even point)
+2. Need on-premise data processing for compliance
+3. Processing volume justifies dedicated infrastructure
+
+**Alternative cost optimization:**
+- Use Gemini 2.0 Flash Lite for initial parsing (50% cheaper)
+- Cache parsed CVs to avoid re-processing
+- Batch CV parsing during off-peak hours
+
+## Previous Updates (Nov 22, 2025)
 
 ### Session-Based Authentication (PRODUCTION FIX)
 Fixed authentication persistence in published/production deployments:
