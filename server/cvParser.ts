@@ -4,7 +4,35 @@ import path from "path";
 import { PDFParse } from "pdf-parse";
 
 const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || "");
-const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash-exp" });
+const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+
+async function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function generateWithRetry(prompt: string, maxRetries: number = 3): Promise<string> {
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      const result = await model.generateContent(prompt);
+      const response = result.response;
+      return response.text();
+    } catch (error: any) {
+      console.error(`[CV Parser] Attempt ${attempt + 1} failed:`, error.message);
+      
+      if (error.status === 429) {
+        const waitTime = Math.pow(2, attempt) * 5000;
+        console.log(`[CV Parser] Rate limited. Waiting ${waitTime/1000}s before retry...`);
+        await sleep(waitTime);
+        continue;
+      }
+      
+      if (attempt === maxRetries - 1) {
+        throw error;
+      }
+    }
+  }
+  throw new Error("Max retries exceeded");
+}
 
 export interface ParsedCVData {
   personal_info: {
@@ -184,9 +212,10 @@ ${extractedText}`;
 
     const fullPrompt = `${systemPrompt}\n\n${userPrompt}`;
     
-    const result = await model.generateContent(fullPrompt);
-    const response = result.response;
-    const responseText = response.text();
+    // Use retry logic to handle rate limiting
+    console.log("[CV Parser] Calling AI model to parse CV...");
+    const responseText = await generateWithRetry(fullPrompt);
+    console.log("[CV Parser] AI response received successfully");
     
     // Clean up the response in case it has markdown code blocks
     let cleanedText = responseText.trim();
