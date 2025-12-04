@@ -4,7 +4,7 @@ import path from "path";
 import { PDFParse } from "pdf-parse";
 
 const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || "");
-const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
 
 async function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -227,9 +227,54 @@ ${extractedText}`;
     
     const parsedData = JSON.parse(cleanedText);
     
-    // Add metadata
-    return {
-      ...parsedData,
+    // Transform AI output to match the form's expected structure
+    const transformedData = {
+      personal_info: {
+        full_name: parsedData.personal_info?.full_name || "",
+        nationality: parsedData.personal_info?.nationality || "",
+        location: parsedData.personal_info?.location || "",
+        preferred_countries: [],
+        contact: {
+          email: parsedData.contact_info?.email || "",
+          linkedin: parsedData.contact_info?.linkedin || "",
+        },
+      },
+      professional_summary: {
+        title: parsedData.professional_summary?.title || "",
+        summary: parsedData.professional_summary?.summary || "",
+        years_of_experience: parsedData.professional_summary?.years_of_experience || 0,
+        career_level: "",
+        employment_status: "",
+        availability: parsedData.professional_summary?.availability || "",
+        discipline: parsedData.professional_summary?.discipline || undefined,
+      },
+      skills: {
+        technical_skills: parsedData.skills?.technical_skills || {},
+        soft_skills: parsedData.skills?.soft_skills || [],
+      },
+      certifications: (parsedData.certifications || []).map((cert: any) => ({
+        name: cert.name || "",
+        year: cert.year || new Date().getFullYear(),
+      })),
+      projects: (parsedData.projects || []).map((proj: any) => ({
+        project_name: proj.name || proj.project_name || "",
+        role: proj.role || "",
+        scope: [],
+        tools_used: proj.technologies || [],
+        project_size: "",
+        year: new Date().getFullYear(),
+        key_achievements: proj.description ? [proj.description] : [],
+      })),
+      work_experience: parsedData.work_experience || [],
+      education: parsedData.education || [],
+      languages: parsedData.languages || [],
+      career_preferences: {
+        desired_roles: parsedData.career_preferences?.preferred_roles || [],
+        industries: [],
+        salary_expectation_usd: undefined,
+        work_mode: parsedData.career_preferences?.work_type || "",
+        preferred_team_culture: [],
+      },
       digital_twin_metadata: {
         version: "1.0",
         last_updated: new Date().toISOString(),
@@ -237,6 +282,9 @@ ${extractedText}`;
         parsed_by_ai: true,
       },
     };
+    
+    console.log("[CV Parser] Transformed data structure:", JSON.stringify(transformedData.personal_info));
+    return transformedData;
   } catch (error) {
     console.error("CV parsing error:", error);
     throw new Error(`Failed to parse CV: ${error instanceof Error ? error.message : "Unknown error"}`);
