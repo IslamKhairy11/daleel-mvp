@@ -77,7 +77,7 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
             {user ? (
               <div className="flex items-center space-x-4">
                 <span className="text-sm text-muted-foreground" data-testid="text-user-email">
-                  Welcome, {user.email}
+                  Welcome, Islam
                 </span>
                 <Button 
                   variant="ghost" 
