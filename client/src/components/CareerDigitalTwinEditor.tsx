@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -86,43 +86,60 @@ export function CareerDigitalTwinEditor({ initialData, onSave, isComplete = fals
   );
   const { toast } = useToast();
 
-  const form = useForm<CareerTwinFormData>({
-    resolver: zodResolver(careerTwinSchema),
-    defaultValues: {
-      personal_info: {
-        full_name: initialData?.personal_info?.full_name || "",
-        nationality: initialData?.personal_info?.nationality || "",
-        location: initialData?.personal_info?.location || "",
-        preferred_countries: initialData?.personal_info?.preferred_countries || [],
-        contact: {
-          email: initialData?.personal_info?.contact?.email || "",
-          linkedin: initialData?.personal_info?.contact?.linkedin || "",
-        },
-      },
-      professional_summary: {
-        title: initialData?.professional_summary?.title || "",
-        summary: initialData?.professional_summary?.summary || "",
-        years_of_experience: initialData?.professional_summary?.years_of_experience || 0,
-        career_level: initialData?.professional_summary?.career_level || "",
-        employment_status: initialData?.professional_summary?.employment_status || "",
-        availability: initialData?.professional_summary?.availability || "",
-        discipline: initialData?.professional_summary?.discipline,
-      },
-      skills: {
-        technical_skills: initialData?.skills?.technical_skills || {},
-        soft_skills: initialData?.skills?.soft_skills || [],
-      },
-      certifications: initialData?.certifications || [],
-      projects: initialData?.projects || [],
-      career_preferences: {
-        desired_roles: initialData?.career_preferences?.desired_roles || [],
-        industries: initialData?.career_preferences?.industries || [],
-        salary_expectation_usd: initialData?.career_preferences?.salary_expectation_usd,
-        work_mode: initialData?.career_preferences?.work_mode || "",
-        preferred_team_culture: initialData?.career_preferences?.preferred_team_culture || [],
+  const getFormDefaults = (data?: Partial<CareerTwinFormData>) => ({
+    personal_info: {
+      full_name: data?.personal_info?.full_name || "",
+      nationality: data?.personal_info?.nationality || "",
+      location: data?.personal_info?.location || "",
+      preferred_countries: data?.personal_info?.preferred_countries || [],
+      contact: {
+        email: data?.personal_info?.contact?.email || "",
+        linkedin: data?.personal_info?.contact?.linkedin || "",
       },
     },
+    professional_summary: {
+      title: data?.professional_summary?.title || "",
+      summary: data?.professional_summary?.summary || "",
+      years_of_experience: data?.professional_summary?.years_of_experience || 0,
+      career_level: data?.professional_summary?.career_level || "",
+      employment_status: data?.professional_summary?.employment_status || "",
+      availability: data?.professional_summary?.availability || "",
+      discipline: data?.professional_summary?.discipline,
+    },
+    skills: {
+      technical_skills: data?.skills?.technical_skills || {},
+      soft_skills: data?.skills?.soft_skills || [],
+    },
+    certifications: data?.certifications || [],
+    projects: data?.projects || [],
+    career_preferences: {
+      desired_roles: data?.career_preferences?.desired_roles || [],
+      industries: data?.career_preferences?.industries || [],
+      salary_expectation_usd: data?.career_preferences?.salary_expectation_usd,
+      work_mode: data?.career_preferences?.work_mode || "",
+      preferred_team_culture: data?.career_preferences?.preferred_team_culture || [],
+    },
   });
+
+  const form = useForm<CareerTwinFormData>({
+    resolver: zodResolver(careerTwinSchema),
+    defaultValues: getFormDefaults(initialData),
+  });
+
+  useEffect(() => {
+    if (initialData?.personal_info?.full_name || initialData?.professional_summary?.title) {
+      const newDefaults = getFormDefaults(initialData);
+      form.reset(newDefaults);
+      if (initialData.skills?.technical_skills) {
+        setTechnicalSkillsCategories(Object.keys(initialData.skills.technical_skills));
+      }
+    }
+  }, [
+    initialData?.personal_info?.full_name,
+    initialData?.personal_info?.contact?.email,
+    initialData?.professional_summary?.title,
+    initialData?.professional_summary?.discipline,
+  ]);
 
   const onSubmit = async (data: CareerTwinFormData) => {
     setIsSaving(true);
