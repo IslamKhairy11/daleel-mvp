@@ -1,0 +1,157 @@
+You are an expert full-stack engineer, product architect, and AI workflow designer.
+You will enhance the existing daleel.ai MVP by adding new functionalities and UI screens.
+Follow the steps one by one.
+Each step must output production-ready code, explanations, and file updates.
+Use modern React, Tailwind, and Flask or FastAPI backend (depending on existing project).
+Maintain clean architecture.
+
+STEP 1 — Implement the Career Digital Twin Base Structure
+Create a Python class + JSON schema for a Career Digital Twin modeled as a dictionary with the following keys:
+```
+digital_twin = {
+  "identity": {...},
+  "career_goals": {...},
+  "skills": {...},
+  "experience": {...},
+  "projects": {...},
+  "education": {...},
+  "certifications": {...},
+  "performance_metrics": {...},
+  "behavioral_signals": {...},
+  "learning_activity": {...},
+  "work_patterns": {...},
+  "cultural_fit": {...},
+  "preferences": {...},
+  "llm_embeddings": {...},
+  "real_time_data": {...},
+  "system_metadata": {...}
+}
+```
+
+Actions:
+- Create the model (Python or database entity).
+- Add CRUD endpoints (GET, POST, PATCH) for the digital twin.
+- Build mock data for one sample user.
+
+STEP 2 — Build the Real-Time Data Pipeline
+- Implement the three data sources for the digital twin:
+1) User-authorized real-time data via integrations
+- LinkedIn updates
+- GitHub commits
+- Revit usage logs / Autodesk API / Autodesk Construction Cloud (Importnt)
+- Google Calendar work patterns
+- Learning platforms (Coursera, Udemy)
+
+2) Background tasks
+- Daily skill change detector
+- Task completion ingestion
+- Experience timeline update
+- Learning progress sync
+
+3) In-app activities
+- Projects added
+- Assessments
+- Readiness score updates
+
+Actions:
+- Build webhook handlers → /sync/linkedin, /sync/github, etc. (mock them now)
+- Add CRON worker (Celery / APScheduler)
+- Add real_time_data updater function
+
+STEP 3 — Add LLM-Based Matching Logic
+Implement an endpoint:
+POST /ai/match
+It should:
+- Gather the digital twin dictionary
+- Convert it to structured JSON
+- Generate embeddings
+- Compare with job embeddings
+
+Return:
+- match score
+- missing skills
+- risk factors
+- confidence
+Also add:
+- POST /ai/skill-gap
+- POST /ai/career-path
+
+STEP 4 — Add All UI/UX Pages from Conversation
+Build professional UI screens for:
+1. Dashboard (already created — enhance it)
+- Real-time readiness score
+- Task progress
+- Twin accuracy indicator
+- Quick actions
+- Latest activities
+
+2. Career Digital Twin Page
+Show:
+- Identity
+- Skills
+- Experience timeline
+- Real-time data indicators
+- Twin accuracy
+- Update twin button
+
+3. Skills Graph Page
+- Radar chart
+- Weak vs strong skills
+- AI recommendations
+
+4. Experience Timeline
+- Auto-generated timeline from real-time signals
+
+5. Verified Credentials
+- Upload
+- OCR
+- Validation indicator
+
+6. AI Insights
+- Personalized insights generated from digital twin
+
+7. Cultural Fit Profile
+- Big-5 style profile
+- AI personality match
+
+8. Career Development Plan
+- Auto-generated
+- Track progress
+- Learning suggestions
+
+9. Job Matches
+- AI-ranked list
+- Skill gap explanation
+
+10. Settings
+- Data access permissions
+- Integrations
+- Account
+Actions:
+- Generate all React components
+- Add routing
+- Populate with mock real-time data coming from the API
+
+STEP 5 — Implement the UI Mockups I Provided
+- Convert the previously generated mockups into real UI components:
+- Dashboard with teal-white theme
+- Circular readiness score
+- Pending tasks list
+- Recently added projects
+- Left navigation bar
+
+STEP 6 — Add Real-Time Indicators to UI
+
+Add icons or signals such as:
+- Green dot → live data synced
+- Yellow dot → waiting
+- Red dot → missing integration
+
+These should read data from backend:
+/digital_twin/<id>/status
+ 
+STEP 7 — Testing + Production Build
+- Write unit tests for backend
+- Add API validation
+- Add UI skeleton loaders
+- Generate production build for Vercel or Replit deployment

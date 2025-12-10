@@ -2,10 +2,11 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { 
   users, profiles, talentData, employerData, assessmentSessions, jobPostings,
+  syncEvents, aiMatchResults, skillGapAnalysis,
   type User, type InsertUser, type Profile, type TalentData, type EmployerData,
-  type AssessmentSession, type JobPosting
+  type AssessmentSession, type JobPosting, type SyncEvent, type AiMatchResult, type SkillGapAnalysisRecord
 } from "@shared/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import bcrypt from "bcrypt";
 
 const connection = postgres(process.env.DATABASE_URL!);
@@ -45,6 +46,24 @@ export interface IStorage {
 
   // Matching
   findMatchingTalent(requiredSkills: string[], requiredExperience?: number): Promise<any[]>;
+
+  // Sync events
+  createSyncEvent(event: { userId: string; source: string; eventType: string; payload?: any }): Promise<SyncEvent>;
+  getSyncEventsByUser(userId: string): Promise<SyncEvent[]>;
+  updateSyncEvent(eventId: string, updates: Partial<SyncEvent>): Promise<SyncEvent>;
+
+  // AI Match results
+  createAiMatchResult(result: { talentId: string; jobId: string; matchScore: number; confidenceScore?: number; missingSkills?: string[]; riskFactors?: string[]; explanation?: string }): Promise<AiMatchResult>;
+  getAiMatchResultsByTalent(talentId: string): Promise<AiMatchResult[]>;
+  getAiMatchResultsByJob(jobId: string): Promise<AiMatchResult[]>;
+
+  // Skill gap analysis
+  createSkillGapAnalysis(analysis: { userId: string; targetRole?: string; currentSkills?: string[]; requiredSkills?: string[]; gapSkills?: string[]; recommendations?: any[]; estimatedTimeMonths?: number }): Promise<SkillGapAnalysisRecord>;
+  getSkillGapAnalysisByUser(userId: string): Promise<SkillGapAnalysisRecord[]>;
+
+  // Job postings enhanced
+  getAllActiveJobPostings(): Promise<JobPosting[]>;
+  getJobPostingById(jobId: string): Promise<JobPosting | undefined>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -199,6 +218,55 @@ export class DrizzleStorage implements IStorage {
         matchScore: score,
       };
     }).sort((a, b) => b.matchScore - a.matchScore);
+  }
+
+  // Sync events
+  async createSyncEvent(event: { userId: string; source: string; eventType: string; payload?: any }): Promise<SyncEvent> {
+    const [syncEvent] = await db.insert(syncEvents).values(event as any).returning();
+    return syncEvent;
+  }
+
+  async getSyncEventsByUser(userId: string): Promise<SyncEvent[]> {
+    return await db.select().from(syncEvents).where(eq(syncEvents.userId, userId)).orderBy(desc(syncEvents.createdAt));
+  }
+
+  async updateSyncEvent(eventId: string, updates: Partial<SyncEvent>): Promise<SyncEvent> {
+    const [syncEvent] = await db.update(syncEvents).set(updates).where(eq(syncEvents.id, eventId)).returning();
+    return syncEvent;
+  }
+
+  // AI Match results
+  async createAiMatchResult(result: { talentId: string; jobId: string; matchScore: number; confidenceScore?: number; missingSkills?: string[]; riskFactors?: string[]; explanation?: string }): Promise<AiMatchResult> {
+    const [matchResult] = await db.insert(aiMatchResults).values(result as any).returning();
+    return matchResult;
+  }
+
+  async getAiMatchResultsByTalent(talentId: string): Promise<AiMatchResult[]> {
+    return await db.select().from(aiMatchResults).where(eq(aiMatchResults.talentId, talentId)).orderBy(desc(aiMatchResults.matchScore));
+  }
+
+  async getAiMatchResultsByJob(jobId: string): Promise<AiMatchResult[]> {
+    return await db.select().from(aiMatchResults).where(eq(aiMatchResults.jobId, jobId)).orderBy(desc(aiMatchResults.matchScore));
+  }
+
+  // Skill gap analysis
+  async createSkillGapAnalysis(analysis: { userId: string; targetRole?: string; currentSkills?: string[]; requiredSkills?: string[]; gapSkills?: string[]; recommendations?: any[]; estimatedTimeMonths?: number }): Promise<SkillGapAnalysisRecord> {
+    const [gap] = await db.insert(skillGapAnalysis).values(analysis as any).returning();
+    return gap;
+  }
+
+  async getSkillGapAnalysisByUser(userId: string): Promise<SkillGapAnalysisRecord[]> {
+    return await db.select().from(skillGapAnalysis).where(eq(skillGapAnalysis.userId, userId)).orderBy(desc(skillGapAnalysis.createdAt));
+  }
+
+  // Job postings enhanced
+  async getAllActiveJobPostings(): Promise<JobPosting[]> {
+    return await db.select().from(jobPostings).where(eq(jobPostings.status, "active"));
+  }
+
+  async getJobPostingById(jobId: string): Promise<JobPosting | undefined> {
+    const [job] = await db.select().from(jobPostings).where(eq(jobPostings.id, jobId));
+    return job;
   }
 }
 

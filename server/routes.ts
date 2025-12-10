@@ -10,6 +10,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { parseCVWithAI } from "./cvParser";
+import { registerAIRoutes } from "./aiRoutes";
 
 // Configure multer for file uploads
 const storage_config = multer.memoryStorage(); // Store files in memory for simplicity
@@ -79,6 +80,9 @@ function isCareerTwinComplete(careerTwin: any): boolean {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  
+  // Register AI and sync routes
+  registerAIRoutes(app);
   
   // Health check endpoint
   app.get("/api/health", async (req, res) => {

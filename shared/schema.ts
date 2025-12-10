@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, jsonb, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, jsonb, boolean, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -136,12 +136,60 @@ export const jobPostings = pgTable("job_postings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   employerId: varchar("employer_id").references(() => users.id).notNull(),
   title: text("title").notNull(),
+  description: text("description"),
   requiredExperience: integer("required_experience"),
   requiredSkills: text("required_skills").array(),
+  location: text("location"),
+  salaryMin: integer("salary_min"),
+  salaryMax: integer("salary_max"),
+  workMode: varchar("work_mode", { enum: ["remote", "hybrid", "onsite"] }),
+  industry: text("industry"),
+  companyName: text("company_name"),
   status: varchar("status", { enum: ["active", "closed"] }).notNull().default("active"),
   candidatesRevealed: boolean("candidates_revealed").default(false),
+  jobEmbedding: jsonb("job_embedding").$type<number[]>(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const syncEvents = pgTable("sync_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  source: varchar("source", { enum: ["linkedin", "github", "autodesk", "google_calendar", "coursera", "udemy", "manual"] }).notNull(),
+  eventType: varchar("event_type").notNull(),
+  payload: jsonb("payload"),
+  status: varchar("status", { enum: ["pending", "processing", "completed", "failed"] }).notNull().default("pending"),
+  errorMessage: text("error_message"),
+  processedAt: timestamp("processed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const aiMatchResults = pgTable("ai_match_results", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  talentId: varchar("talent_id").references(() => users.id).notNull(),
+  jobId: varchar("job_id").references(() => jobPostings.id).notNull(),
+  matchScore: real("match_score").notNull(),
+  confidenceScore: real("confidence_score"),
+  missingSkills: text("missing_skills").array(),
+  riskFactors: jsonb("risk_factors").$type<string[]>(),
+  explanation: text("explanation"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const skillGapAnalysis = pgTable("skill_gap_analysis", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  targetRole: text("target_role"),
+  currentSkills: jsonb("current_skills").$type<string[]>(),
+  requiredSkills: jsonb("required_skills").$type<string[]>(),
+  gapSkills: jsonb("gap_skills").$type<string[]>(),
+  recommendations: jsonb("recommendations").$type<{
+    skill: string;
+    priority: string;
+    resources: { title: string; url: string; type: string }[];
+  }[]>(),
+  estimatedTimeMonths: integer("estimated_time_months"),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 // Insert schemas
@@ -181,6 +229,21 @@ export const insertJobPostingSchema = createInsertSchema(jobPostings).omit({
   updatedAt: true,
 });
 
+export const insertSyncEventSchema = createInsertSchema(syncEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertAiMatchResultSchema = createInsertSchema(aiMatchResults).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertSkillGapAnalysisSchema = createInsertSchema(skillGapAnalysis).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Assessment endpoint validation schemas
 export const createAssessmentRequestSchema = z.object({
   userId: z.string().uuid(),
@@ -203,3 +266,6 @@ export type TalentData = typeof talentData.$inferSelect;
 export type EmployerData = typeof employerData.$inferSelect;
 export type AssessmentSession = typeof assessmentSessions.$inferSelect;
 export type JobPosting = typeof jobPostings.$inferSelect;
+export type SyncEvent = typeof syncEvents.$inferSelect;
+export type AiMatchResult = typeof aiMatchResults.$inferSelect;
+export type SkillGapAnalysisRecord = typeof skillGapAnalysis.$inferSelect;
