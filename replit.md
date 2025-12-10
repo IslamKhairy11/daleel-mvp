@@ -13,7 +13,36 @@ The application enables:
 
 Preferred communication style: Simple, everyday language.
 
-## Recent Updates (Dec 4, 2025)
+## Recent Updates (Dec 10, 2025)
+
+### Theme Migration: Purple to Teal
+- Migrated entire application from purple theme to modern teal-white theme
+- Updated all 15+ pages and components with teal color palette
+- Primary color: `hsl(174, 72%, 40%)` / `#14b8a6`
+- Updated design_guidelines.md with complete teal theme specification
+- Consistent branding across Header, Landing, Dashboard, and all feature pages
+
+### Comprehensive Career Digital Twin System
+- Created `CareerDigitalTwinFull` type in shared/digitalTwinTypes.ts with 15+ sections
+- Added LLM embeddings support for semantic search and matching
+- Built complete AI routes system (server/aiRoutes.ts) with:
+  - Digital twin CRUD operations
+  - Sync webhooks for GitHub, LinkedIn, and assessment platforms
+  - LLM-based matching endpoints (/ai/match, /ai/skill-gap, /ai/career-path)
+
+### New UI Pages
+- Career Digital Twin detail view with real-time status indicators
+- AI Insights dashboard with career recommendations
+- Job Matches page with compatibility scores
+- Career Plan page with goal tracking
+- Settings page with integration management
+
+### Real-Time Status Indicators
+- Green/yellow/gray dots for sync status on Career Twin page
+- Integration status cards with connected/disconnected states
+- Animate-pulse effect for active connections
+
+## Previous Updates (Dec 4, 2025)
 
 ### CV Parser Improvements
 - Fixed Gemini model reference to use `gemini-2.0-flash` (stable model)
@@ -27,7 +56,7 @@ Preferred communication style: Simple, everyday language.
 - Shows completeness percentage with motivational messages
 - Displays checklist of required sections (personal info, contact, title, discipline, experience, skills, certifications, projects)
 - 0 years of experience is now valid (for newcomers/students)
-- Progress ring uses purple theme colors to match design system
+- Progress ring uses teal theme colors to match design system
 
 ### AI/LLM Cost Analysis (vLLM vs Gemini API)
 
