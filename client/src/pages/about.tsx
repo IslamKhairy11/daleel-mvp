@@ -4,10 +4,10 @@ import founderImage from "@assets/image_1763852026065.png";
 
 export default function About() {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-white to-purple-50">
+    <div className="min-h-screen bg-gradient-to-b from-white to-teal-50">
       <div className="container mx-auto px-4 py-16 max-w-6xl">
         <div className="text-center mb-16">
-          <h1 className="text-5xl font-bold mb-4 bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent">
+          <h1 className="text-5xl font-bold mb-4 bg-gradient-to-r from-teal-600 to-teal-800 bg-clip-text text-transparent">
             Beyond Resumes... into the Future
           </h1>
           <p className="text-xl text-gray-600">
@@ -20,7 +20,7 @@ export default function About() {
           <div className="grid md:grid-cols-3 gap-6">
             <Card data-testid="card-problem-matching">
               <CardHeader>
-                <Target className="w-12 h-12 text-purple-600 mb-2" />
+                <Target className="w-12 h-12 text-teal-600 mb-2" />
                 <CardTitle>Matching Efficiency</CardTitle>
               </CardHeader>
               <CardContent>
@@ -34,7 +34,7 @@ export default function About() {
 
             <Card data-testid="card-problem-verification">
               <CardHeader>
-                <Award className="w-12 h-12 text-purple-600 mb-2" />
+                <Award className="w-12 h-12 text-teal-600 mb-2" />
                 <CardTitle>Skill Verification</CardTitle>
               </CardHeader>
               <CardContent>
@@ -48,7 +48,7 @@ export default function About() {
 
             <Card data-testid="card-problem-specificity">
               <CardHeader>
-                <Building2 className="w-12 h-12 text-purple-600 mb-2" />
+                <Building2 className="w-12 h-12 text-teal-600 mb-2" />
                 <CardTitle>Industry Specificity</CardTitle>
               </CardHeader>
               <CardContent>
@@ -65,9 +65,9 @@ export default function About() {
         <section className="mb-16">
           <h2 className="text-3xl font-bold mb-8 text-center">Our Solution</h2>
           <div className="grid md:grid-cols-3 gap-6">
-            <Card className="bg-purple-50 border-purple-200" data-testid="card-solution-digital-twin">
+            <Card className="bg-teal-50 border-teal-200" data-testid="card-solution-digital-twin">
               <CardHeader>
-                <CardTitle className="text-purple-700">Validated "Digital Twin Career Profile"</CardTitle>
+                <CardTitle className="text-teal-700">Validated "Digital Twin Career Profile"</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-gray-700">
@@ -76,9 +76,9 @@ export default function About() {
               </CardContent>
             </Card>
 
-            <Card className="bg-purple-50 border-purple-200" data-testid="card-solution-ai-matching">
+            <Card className="bg-teal-50 border-teal-200" data-testid="card-solution-ai-matching">
               <CardHeader>
-                <CardTitle className="text-purple-700">AI-Driven Matching</CardTitle>
+                <CardTitle className="text-teal-700">AI-Driven Matching</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-gray-700">
@@ -87,9 +87,9 @@ export default function About() {
               </CardContent>
             </Card>
 
-            <Card className="bg-purple-50 border-purple-200" data-testid="card-solution-verification">
+            <Card className="bg-teal-50 border-teal-200" data-testid="card-solution-verification">
               <CardHeader>
-                <CardTitle className="text-purple-700">Skill Verification</CardTitle>
+                <CardTitle className="text-teal-700">Skill Verification</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-gray-700">
@@ -107,7 +107,7 @@ export default function About() {
               <img 
                 src={founderImage} 
                 alt="Islam El Zaghal - CEO & Founder" 
-                className="w-32 h-32 rounded-full mx-auto mb-4 object-cover border-4 border-purple-200"
+                className="w-32 h-32 rounded-full mx-auto mb-4 object-cover border-4 border-teal-200"
                 data-testid="img-founder"
               />
               <CardTitle className="text-2xl">Islam El Zaghal</CardTitle>
@@ -116,12 +116,12 @@ export default function About() {
             <CardContent className="text-center">
               <p className="text-gray-700 mb-4">Mechanical BIM Engineer, Contech Founder</p>
               <div className="grid md:grid-cols-2 gap-4 mt-6">
-                <div className="bg-purple-50 rounded-lg p-4">
-                  <p className="text-3xl font-bold text-purple-700">+1000</p>
+                <div className="bg-teal-50 rounded-lg p-4">
+                  <p className="text-3xl font-bold text-teal-700">+1000</p>
                   <p className="text-sm text-gray-600">Professionals Mentored</p>
                 </div>
-                <div className="bg-purple-50 rounded-lg p-4">
-                  <p className="text-lg font-semibold text-purple-700">Startup Mentor</p>
+                <div className="bg-teal-50 rounded-lg p-4">
+                  <p className="text-lg font-semibold text-teal-700">Startup Mentor</p>
                   <p className="text-sm text-gray-600">Ecosystem Contributor</p>
                 </div>
               </div>
@@ -129,12 +129,12 @@ export default function About() {
           </Card>
         </section>
 
-        <section className="text-center bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg p-12">
+        <section className="text-center bg-gradient-to-r from-teal-600 to-teal-800 text-white rounded-lg p-12">
           <h2 className="text-3xl font-bold mb-4">Ready to Transform AEC Hiring?</h2>
           <p className="text-xl mb-8">Together, we can transform industries, empower businesses, and create a lasting impact.</p>
           <a 
             href="/"
-            className="inline-block bg-white text-purple-700 px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition"
+            className="inline-block bg-white text-teal-700 px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition"
             data-testid="button-get-started"
           >
             Get Started Today

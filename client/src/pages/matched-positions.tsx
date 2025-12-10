@@ -65,7 +65,7 @@ export default function MatchedPositions() {
               <CardTitle className="text-sm text-gray-600">Total Matches</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">{matches.length}</p>
+              <p className="text-3xl font-bold text-teal-600">{matches.length}</p>
             </CardContent>
           </Card>
 
@@ -85,7 +85,7 @@ export default function MatchedPositions() {
               <CardTitle className="text-sm text-gray-600">Applications Sent</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">12</p>
+              <p className="text-3xl font-bold text-teal-600">12</p>
             </CardContent>
           </Card>
 
@@ -94,7 +94,7 @@ export default function MatchedPositions() {
               <CardTitle className="text-sm text-gray-600">Interviews</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">3</p>
+              <p className="text-3xl font-bold text-teal-600">3</p>
             </CardContent>
           </Card>
         </div>
@@ -113,7 +113,7 @@ export default function MatchedPositions() {
                             ? "bg-green-100 text-green-700" 
                             : match.matchScore >= 85 
                             ? "bg-blue-100 text-blue-700" 
-                            : "bg-purple-100 text-purple-700"
+                            : "bg-teal-100 text-teal-700"
                         }
                         data-testid={`badge-match-score-${match.id}`}
                       >
@@ -131,15 +131,15 @@ export default function MatchedPositions() {
                 <div className="grid md:grid-cols-2 gap-6 mb-6">
                   <div className="space-y-3">
                     <div className="flex items-center text-gray-700">
-                      <MapPin className="w-5 h-5 mr-3 text-purple-600" />
+                      <MapPin className="w-5 h-5 mr-3 text-teal-600" />
                       <span>{match.location}</span>
                     </div>
                     <div className="flex items-center text-gray-700">
-                      <DollarSign className="w-5 h-5 mr-3 text-purple-600" />
+                      <DollarSign className="w-5 h-5 mr-3 text-teal-600" />
                       <span>{match.salary}</span>
                     </div>
                     <div className="flex items-center text-gray-700">
-                      <Clock className="w-5 h-5 mr-3 text-purple-600" />
+                      <Clock className="w-5 h-5 mr-3 text-teal-600" />
                       <span>{match.experience} experience</span>
                     </div>
                   </div>
@@ -147,7 +147,7 @@ export default function MatchedPositions() {
                     <h4 className="font-semibold mb-2">Required Skills:</h4>
                     <div className="flex flex-wrap gap-2">
                       {match.skills.map((skill, index) => (
-                        <Badge key={index} variant="outline" className="bg-purple-50">
+                        <Badge key={index} variant="outline" className="bg-teal-50">
                           {skill}
                         </Badge>
                       ))}
@@ -155,7 +155,7 @@ export default function MatchedPositions() {
                   </div>
                 </div>
                 <div className="flex gap-3">
-                  <Button className="flex-1 bg-purple-600 hover:bg-purple-700" data-testid={`button-apply-${match.id}`}>
+                  <Button className="flex-1 bg-teal-600 hover:bg-teal-700" data-testid={`button-apply-${match.id}`}>
                     Apply Now
                   </Button>
                   <Button variant="outline" data-testid={`button-save-${match.id}`}>

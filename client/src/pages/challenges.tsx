@@ -82,7 +82,7 @@ export default function Challenges() {
               <CardTitle className="text-sm text-gray-600">Total Points</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">1,850</p>
+              <p className="text-3xl font-bold text-teal-600">1,850</p>
             </CardContent>
           </Card>
 
@@ -91,7 +91,7 @@ export default function Challenges() {
               <CardTitle className="text-sm text-gray-600">Badges Earned</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">8</p>
+              <p className="text-3xl font-bold text-teal-600">8</p>
             </CardContent>
           </Card>
 
@@ -100,7 +100,7 @@ export default function Challenges() {
               <CardTitle className="text-sm text-gray-600">Global Rank</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">#3</p>
+              <p className="text-3xl font-bold text-teal-600">#3</p>
             </CardContent>
           </Card>
 
@@ -109,7 +109,7 @@ export default function Challenges() {
               <CardTitle className="text-sm text-gray-600">Completed</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">{completedChallenges.length}</p>
+              <p className="text-3xl font-bold text-teal-600">{completedChallenges.length}</p>
             </CardContent>
           </Card>
         </div>
@@ -125,7 +125,7 @@ export default function Challenges() {
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-2">
                           <CardTitle className="text-xl">{challenge.title}</CardTitle>
-                          <Badge className="bg-purple-100 text-purple-700">{challenge.difficulty}</Badge>
+                          <Badge className="bg-teal-100 text-teal-700">{challenge.difficulty}</Badge>
                         </div>
                         <CardDescription>{challenge.description}</CardDescription>
                       </div>
@@ -135,23 +135,23 @@ export default function Challenges() {
                     <div className="space-y-4">
                       <div className="grid md:grid-cols-2 gap-4">
                         <div className="flex items-center text-sm text-gray-600">
-                          <Trophy className="w-4 h-4 mr-2 text-purple-600" />
+                          <Trophy className="w-4 h-4 mr-2 text-teal-600" />
                           <span>{challenge.points} points</span>
                         </div>
                         <div className="flex items-center text-sm text-gray-600">
-                          <Award className="w-4 h-4 mr-2 text-purple-600" />
+                          <Award className="w-4 h-4 mr-2 text-teal-600" />
                           <span>Badge: {challenge.badge}</span>
                         </div>
                         <div className="flex items-center text-sm text-gray-600">
-                          <Clock className="w-4 h-4 mr-2 text-purple-600" />
+                          <Clock className="w-4 h-4 mr-2 text-teal-600" />
                           <span>{challenge.deadline}</span>
                         </div>
                         <div className="flex items-center text-sm text-gray-600">
-                          <Users className="w-4 h-4 mr-2 text-purple-600" />
+                          <Users className="w-4 h-4 mr-2 text-teal-600" />
                           <span>{challenge.participants} participants</span>
                         </div>
                       </div>
-                      <Button className="w-full bg-purple-600 hover:bg-purple-700" data-testid={`button-join-${challenge.id}`}>
+                      <Button className="w-full bg-teal-600 hover:bg-teal-700" data-testid={`button-join-${challenge.id}`}>
                         <Zap className="w-4 h-4 mr-2" />
                         Join Challenge
                       </Button>
@@ -191,7 +191,7 @@ export default function Challenges() {
             <Card data-testid="card-leaderboard">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Target className="w-5 h-5 text-purple-600" />
+                  <Target className="w-5 h-5 text-teal-600" />
                   Leaderboard
                 </CardTitle>
                 <CardDescription>Top performers this month</CardDescription>
@@ -202,7 +202,7 @@ export default function Challenges() {
                     <div 
                       key={user.rank} 
                       className={`flex items-center gap-3 p-3 rounded-lg ${
-                        user.name === "You" ? "bg-purple-50 border border-purple-200" : "bg-gray-50"
+                        user.name === "You" ? "bg-teal-50 border border-teal-200" : "bg-gray-50"
                       }`}
                       data-testid={`leaderboard-rank-${user.rank}`}
                     >
@@ -218,7 +218,7 @@ export default function Challenges() {
                         <div className="font-semibold">{user.name}</div>
                         <div className="text-xs text-gray-600">{user.badges} badges</div>
                       </div>
-                      <div className="text-right font-semibold text-purple-600">
+                      <div className="text-right font-semibold text-teal-600">
                         {user.points.toLocaleString()}
                       </div>
                     </div>

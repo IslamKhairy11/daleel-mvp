@@ -80,7 +80,7 @@ export default function TeamManagement() {
             <h1 className="text-4xl font-bold mb-2">Team Management</h1>
             <p className="text-gray-600">View and manage your current team members for future talent matching</p>
           </div>
-          <Button className="bg-purple-600 hover:bg-purple-700" data-testid="button-add-member">
+          <Button className="bg-teal-600 hover:bg-teal-700" data-testid="button-add-member">
             <Plus className="w-4 h-4 mr-2" />
             Add Team Member
           </Button>
@@ -92,7 +92,7 @@ export default function TeamManagement() {
               <CardTitle className="text-sm text-gray-600">Team Size</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">{teamMembers.length}</p>
+              <p className="text-3xl font-bold text-teal-600">{teamMembers.length}</p>
             </CardContent>
           </Card>
 
@@ -101,7 +101,7 @@ export default function TeamManagement() {
               <CardTitle className="text-sm text-gray-600">Departments</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">5</p>
+              <p className="text-3xl font-bold text-teal-600">5</p>
             </CardContent>
           </Card>
 
@@ -110,7 +110,7 @@ export default function TeamManagement() {
               <CardTitle className="text-sm text-gray-600">Avg. Experience</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">
+              <p className="text-3xl font-bold text-teal-600">
                 {Math.round(teamMembers.reduce((sum, member) => sum + member.yearsExperience, 0) / teamMembers.length)} yrs
               </p>
             </CardContent>
@@ -121,7 +121,7 @@ export default function TeamManagement() {
               <CardTitle className="text-sm text-gray-600">Excellent Performers</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">
+              <p className="text-3xl font-bold text-teal-600">
                 {teamMembers.filter(m => m.performance === "Excellent").length}
               </p>
             </CardContent>
@@ -134,7 +134,7 @@ export default function TeamManagement() {
               <CardHeader>
                 <div className="flex items-start gap-4">
                   <Avatar className="w-16 h-16">
-                    <AvatarFallback className="bg-purple-100 text-purple-700 text-lg font-semibold">
+                    <AvatarFallback className="bg-teal-100 text-teal-700 text-lg font-semibold">
                       {getInitials(member.name)}
                     </AvatarFallback>
                   </Avatar>
@@ -149,7 +149,7 @@ export default function TeamManagement() {
                             className={
                               member.culturalFit === "Innovator" ? "bg-blue-100 text-blue-700" :
                               member.culturalFit === "Collaborator" ? "bg-green-100 text-green-700" :
-                              "bg-purple-100 text-purple-700"
+                              "bg-teal-100 text-teal-700"
                             }
                           >
                             {member.culturalFit}
@@ -172,26 +172,26 @@ export default function TeamManagement() {
                 <div className="grid md:grid-cols-2 gap-6">
                   <div className="space-y-3">
                     <div className="flex items-center text-gray-700">
-                      <Mail className="w-5 h-5 mr-3 text-purple-600" />
+                      <Mail className="w-5 h-5 mr-3 text-teal-600" />
                       <span className="text-sm">{member.email}</span>
                     </div>
                     <div className="flex items-center text-gray-700">
-                      <MapPin className="w-5 h-5 mr-3 text-purple-600" />
+                      <MapPin className="w-5 h-5 mr-3 text-teal-600" />
                       <span className="text-sm">{member.location}</span>
                     </div>
                     <div className="flex items-center text-gray-700">
-                      <Briefcase className="w-5 h-5 mr-3 text-purple-600" />
+                      <Briefcase className="w-5 h-5 mr-3 text-teal-600" />
                       <span className="text-sm">{member.yearsExperience} years experience</span>
                     </div>
                   </div>
                   <div>
                     <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                      <Award className="w-4 h-4 text-purple-600" />
+                      <Award className="w-4 h-4 text-teal-600" />
                       Core Skills
                     </h4>
                     <div className="flex flex-wrap gap-2">
                       {member.skills.map((skill, index) => (
-                        <Badge key={index} variant="secondary" className="bg-purple-50">
+                        <Badge key={index} variant="secondary" className="bg-teal-50">
                           {skill}
                         </Badge>
                       ))}
@@ -221,19 +221,19 @@ export default function TeamManagement() {
           </CardHeader>
           <CardContent>
             <div className="grid md:grid-cols-3 gap-6">
-              <div className="text-center p-4 bg-purple-50 rounded-lg">
+              <div className="text-center p-4 bg-teal-50 rounded-lg">
                 <h3 className="font-semibold mb-2">Cultural Fit Distribution</h3>
                 <div className="text-sm text-gray-600">
                   <p>Innovators: 2 • Collaborators: 1 • Analysts: 2</p>
                 </div>
               </div>
-              <div className="text-center p-4 bg-purple-50 rounded-lg">
+              <div className="text-center p-4 bg-teal-50 rounded-lg">
                 <h3 className="font-semibold mb-2">Top Skills in Team</h3>
                 <div className="text-sm text-gray-600">
                   <p>Revit (80%) • Design (60%) • BIM (40%)</p>
                 </div>
               </div>
-              <div className="text-center p-4 bg-purple-50 rounded-lg">
+              <div className="text-center p-4 bg-teal-50 rounded-lg">
                 <h3 className="font-semibold mb-2">Team Performance</h3>
                 <div className="text-sm text-gray-600">
                   <p>Excellent: 60% • Good: 40%</p>

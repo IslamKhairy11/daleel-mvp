@@ -1,0 +1,551 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { 
+  User, Briefcase, Award, Code, BookOpen, MapPin, Mail, Phone, Globe,
+  Calendar, Building, Star, Clock, ArrowLeft, Edit3, Loader2,
+  CheckCircle2, AlertCircle, Circle, Github, Linkedin, ExternalLink
+} from "lucide-react";
+
+interface CareerTwinPageProps {
+  user: any;
+  profile: any;
+}
+
+export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
+  const { data: talentData, isLoading } = useQuery<any>({
+    queryKey: [`/api/talent/profile/${profile?.id}`],
+    enabled: !!profile?.id,
+  });
+
+  const { data: statusData } = useQuery<any>({
+    queryKey: [`/api/digital-twin/${profile?.id}/status`],
+    enabled: !!profile?.id,
+  });
+
+  const twin = talentData?.careerDigitalTwin || {};
+  const identity = twin.identity || {};
+  const skills = twin.skills || {};
+  const experience = twin.experience || {};
+  const certifications = twin.certifications || {};
+  const projects = twin.projects || {};
+  const education = twin.education || {};
+  const culturalFit = twin.cultural_fit || {};
+  const performanceMetrics = twin.performance_metrics || {};
+  const realTimeData = twin.real_time_data || {};
+
+  const getIntegrationStatus = (name: string) => {
+    const integration = statusData?.integrations?.[name];
+    if (!integration) return { connected: false, status: "disconnected" };
+    return integration;
+  };
+
+  const StatusIndicator = ({ connected, status }: { connected: boolean; status: string }) => {
+    if (connected && status === "synced") {
+      return <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" data-testid="status-synced" />;
+    }
+    if (connected) {
+      return <div className="w-2 h-2 rounded-full bg-yellow-500" data-testid="status-syncing" />;
+    }
+    return <div className="w-2 h-2 rounded-full bg-gray-300" data-testid="status-disconnected" />;
+  };
+
+  if (isLoading) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin text-teal-600" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="mb-8 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link href="/">
+            <Button variant="ghost" size="icon" data-testid="button-back">
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+          </Link>
+          <div>
+            <h1 className="text-3xl font-bold text-foreground">Career Digital Twin</h1>
+            <p className="text-muted-foreground mt-1">
+              Your comprehensive professional profile
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full text-sm">
+            <span className="text-muted-foreground">Completeness:</span>
+            <span className="font-semibold text-foreground">{statusData?.completenessScore || 0}%</span>
+          </div>
+          <Link href="/">
+            <Button variant="outline" className="gap-2" data-testid="button-edit-twin">
+              <Edit3 className="h-4 w-4" />
+              Edit
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-1 space-y-6">
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex flex-col items-center text-center">
+                <div className="w-24 h-24 rounded-full bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center text-white text-3xl font-bold mb-4">
+                  {identity.full_name?.charAt(0) || "U"}
+                </div>
+                <h2 className="text-xl font-semibold" data-testid="text-user-name">
+                  {identity.full_name || "Your Name"}
+                </h2>
+                <p className="text-teal-600 font-medium" data-testid="text-user-headline">
+                  {identity.professional_headline || "Your Professional Title"}
+                </p>
+                <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
+                  <MapPin className="h-4 w-4" />
+                  <span>{identity.location || "Location not set"}</span>
+                </div>
+              </div>
+
+              <div className="mt-6 space-y-3">
+                {identity.email && (
+                  <div className="flex items-center gap-3 text-sm">
+                    <Mail className="h-4 w-4 text-muted-foreground" />
+                    <span>{identity.email}</span>
+                  </div>
+                )}
+                {identity.phone && (
+                  <div className="flex items-center gap-3 text-sm">
+                    <Phone className="h-4 w-4 text-muted-foreground" />
+                    <span>{identity.phone}</span>
+                  </div>
+                )}
+                {identity.portfolio_url && (
+                  <a 
+                    href={identity.portfolio_url} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3 text-sm text-teal-600 hover:underline"
+                  >
+                    <Globe className="h-4 w-4" />
+                    <span>Portfolio</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Circle className="h-4 w-4" />
+                Integration Status
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {["linkedin", "github", "autodesk", "google_calendar", "coursera"].map((integration) => {
+                const status = getIntegrationStatus(integration);
+                const icons: Record<string, any> = {
+                  linkedin: Linkedin,
+                  github: Github,
+                  autodesk: Building,
+                  google_calendar: Calendar,
+                  coursera: BookOpen,
+                };
+                const Icon = icons[integration] || Circle;
+                const names: Record<string, string> = {
+                  linkedin: "LinkedIn",
+                  github: "GitHub",
+                  autodesk: "Autodesk",
+                  google_calendar: "Google Calendar",
+                  coursera: "Coursera",
+                };
+                
+                return (
+                  <div key={integration} className="flex items-center justify-between py-2">
+                    <div className="flex items-center gap-3">
+                      <Icon className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm">{names[integration]}</span>
+                    </div>
+                    <StatusIndicator connected={status.connected} status={status.status} />
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Star className="h-4 w-4" />
+                Readiness Score
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Overall Readiness</span>
+                  <span className="font-semibold">{performanceMetrics.readiness_score || 0}%</span>
+                </div>
+                <Progress value={performanceMetrics.readiness_score || 0} className="h-2" />
+                
+                <div className="grid grid-cols-2 gap-4 mt-4">
+                  <div className="text-center p-3 bg-muted rounded-lg">
+                    <div className="text-2xl font-bold text-teal-600">
+                      {experience.total_years || 0}
+                    </div>
+                    <div className="text-xs text-muted-foreground">Years Exp.</div>
+                  </div>
+                  <div className="text-center p-3 bg-muted rounded-lg">
+                    <div className="text-2xl font-bold text-teal-600">
+                      {skills.technical_skills?.length || 0}
+                    </div>
+                    <div className="text-xs text-muted-foreground">Skills</div>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="lg:col-span-2">
+          <Tabs defaultValue="skills" className="w-full">
+            <TabsList className="w-full grid grid-cols-5 mb-6">
+              <TabsTrigger value="skills" data-testid="tab-skills">Skills</TabsTrigger>
+              <TabsTrigger value="experience" data-testid="tab-experience">Experience</TabsTrigger>
+              <TabsTrigger value="projects" data-testid="tab-projects">Projects</TabsTrigger>
+              <TabsTrigger value="education" data-testid="tab-education">Education</TabsTrigger>
+              <TabsTrigger value="cultural" data-testid="tab-cultural">Cultural Fit</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="skills">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Code className="h-5 w-5" />
+                    Technical Skills
+                  </CardTitle>
+                  <CardDescription>
+                    Your verified and self-reported technical competencies
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-6">
+                    {skills.technical_skills?.map((skill: any, index: number) => (
+                      <div key={index} className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">{skill.name}</span>
+                            {skill.verified && (
+                              <CheckCircle2 className="h-4 w-4 text-green-500" />
+                            )}
+                          </div>
+                          <Badge variant={skill.proficiency === "expert" ? "default" : "secondary"}>
+                            {skill.proficiency}
+                          </Badge>
+                        </div>
+                        <Progress value={(skill.proficiency_score || 50)} className="h-1.5" />
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                          <span>{skill.years_of_experience || 0} years experience</span>
+                          {skill.last_used && (
+                            <span>Last used: {skill.last_used}</span>
+                          )}
+                        </div>
+                      </div>
+                    )) || (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <Code className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                        <p>No skills added yet</p>
+                        <Link href="/">
+                          <Button variant="link" className="mt-2">Add Skills</Button>
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+
+                  {skills.soft_skills?.length > 0 && (
+                    <div className="mt-8 pt-6 border-t">
+                      <h4 className="font-medium mb-4">Soft Skills</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {skills.soft_skills.map((skill: string, index: number) => (
+                          <Badge key={index} variant="outline">
+                            {skill}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="experience">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Briefcase className="h-5 w-5" />
+                    Work Experience
+                  </CardTitle>
+                  <CardDescription>
+                    {experience.total_years || 0} years of professional experience
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ScrollArea className="h-[400px]">
+                    <div className="space-y-6">
+                      {experience.positions?.map((position: any, index: number) => (
+                        <div key={index} className="relative pl-6 pb-6 border-l-2 border-teal-200 last:border-transparent last:pb-0">
+                          <div className="absolute left-[-9px] top-0 w-4 h-4 rounded-full bg-teal-600" />
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between">
+                              <div>
+                                <h4 className="font-semibold">{position.title}</h4>
+                                <p className="text-teal-600">{position.company}</p>
+                              </div>
+                              {position.is_current && (
+                                <Badge className="bg-green-100 text-green-700">Current</Badge>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                              <Calendar className="h-4 w-4" />
+                              <span>{position.start_date} - {position.is_current ? "Present" : position.end_date}</span>
+                              <span className="text-teal-600">({position.duration})</span>
+                            </div>
+                            {position.location && (
+                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                <MapPin className="h-4 w-4" />
+                                <span>{position.location}</span>
+                              </div>
+                            )}
+                            {position.description && (
+                              <p className="text-sm mt-2">{position.description}</p>
+                            )}
+                            {position.key_achievements?.length > 0 && (
+                              <ul className="mt-2 space-y-1">
+                                {position.key_achievements.map((achievement: string, i: number) => (
+                                  <li key={i} className="text-sm flex items-start gap-2">
+                                    <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+                                    <span>{achievement}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        </div>
+                      )) || (
+                        <div className="text-center py-8 text-muted-foreground">
+                          <Briefcase className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                          <p>No work experience added yet</p>
+                        </div>
+                      )}
+                    </div>
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="projects">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Building className="h-5 w-5" />
+                    Projects Portfolio
+                  </CardTitle>
+                  <CardDescription>
+                    Notable projects you've worked on
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid gap-4">
+                    {projects.items?.map((project: any, index: number) => (
+                      <div key={index} className="p-4 border rounded-lg hover:border-teal-300 transition-colors">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <h4 className="font-semibold">{project.name}</h4>
+                            <p className="text-sm text-muted-foreground">{project.role}</p>
+                          </div>
+                          {project.verified && (
+                            <CheckCircle2 className="h-5 w-5 text-green-500" />
+                          )}
+                        </div>
+                        <p className="text-sm mt-2">{project.description}</p>
+                        {project.technologies?.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-3">
+                            {project.technologies.map((tech: string, i: number) => (
+                              <Badge key={i} variant="secondary" className="text-xs">
+                                {tech}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                        {project.metrics && (
+                          <div className="mt-3 p-2 bg-muted rounded-md text-sm">
+                            <strong>Impact:</strong> {project.metrics}
+                          </div>
+                        )}
+                      </div>
+                    )) || (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <Building className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                        <p>No projects added yet</p>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="education">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <BookOpen className="h-5 w-5" />
+                    Education & Certifications
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-6">
+                    <div>
+                      <h4 className="font-medium mb-4">Education</h4>
+                      {education.degrees?.map((degree: any, index: number) => (
+                        <div key={index} className="flex items-start gap-4 p-4 border rounded-lg mb-3">
+                          <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center">
+                            <BookOpen className="h-5 w-5 text-teal-600" />
+                          </div>
+                          <div>
+                            <h5 className="font-semibold">{degree.degree} in {degree.field}</h5>
+                            <p className="text-teal-600">{degree.institution}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {degree.start_year} - {degree.end_year}
+                              {degree.gpa && ` • GPA: ${degree.gpa}`}
+                            </p>
+                          </div>
+                        </div>
+                      )) || (
+                        <p className="text-muted-foreground text-sm">No education records added</p>
+                      )}
+                    </div>
+
+                    <div className="pt-4 border-t">
+                      <h4 className="font-medium mb-4">Certifications</h4>
+                      <div className="grid gap-3">
+                        {certifications.items?.map((cert: any, index: number) => (
+                          <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
+                            <div className="flex items-center gap-3">
+                              <Award className={`h-5 w-5 ${cert.verified ? "text-green-500" : "text-muted-foreground"}`} />
+                              <div>
+                                <p className="font-medium">{cert.name}</p>
+                                <p className="text-sm text-muted-foreground">
+                                  {cert.issuing_organization} • {cert.issue_date}
+                                </p>
+                              </div>
+                            </div>
+                            {cert.verified && (
+                              <Badge variant="outline" className="text-green-600 border-green-600">
+                                Verified
+                              </Badge>
+                            )}
+                          </div>
+                        )) || (
+                          <p className="text-muted-foreground text-sm">No certifications added</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="cultural">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <User className="h-5 w-5" />
+                    Cultural Fit Profile
+                  </CardTitle>
+                  <CardDescription>
+                    Your work style and cultural preferences
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {culturalFit.archetype ? (
+                    <div className="space-y-6">
+                      <div className="flex items-center gap-4 p-4 bg-teal-50 rounded-lg">
+                        <div className="w-16 h-16 rounded-full bg-teal-600 flex items-center justify-center text-white text-2xl font-bold">
+                          {culturalFit.archetype.charAt(0)}
+                        </div>
+                        <div>
+                          <h3 className="text-xl font-semibold">{culturalFit.archetype}</h3>
+                          <p className="text-muted-foreground">
+                            {culturalFit.archetype === "Innovator" && "You drive change and creative solutions"}
+                            {culturalFit.archetype === "Collaborator" && "You excel in team environments"}
+                            {culturalFit.archetype === "Analyst" && "You bring data-driven precision"}
+                          </p>
+                        </div>
+                      </div>
+
+                      {culturalFit.work_style && (
+                        <div>
+                          <h4 className="font-medium mb-3">Work Style</h4>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="p-3 bg-muted rounded-lg">
+                              <p className="text-sm text-muted-foreground">Collaboration</p>
+                              <p className="font-medium">{culturalFit.work_style.collaboration_preference || "Balanced"}</p>
+                            </div>
+                            <div className="p-3 bg-muted rounded-lg">
+                              <p className="text-sm text-muted-foreground">Communication</p>
+                              <p className="font-medium">{culturalFit.work_style.communication_style || "Direct"}</p>
+                            </div>
+                            <div className="p-3 bg-muted rounded-lg">
+                              <p className="text-sm text-muted-foreground">Decision Making</p>
+                              <p className="font-medium">{culturalFit.work_style.decision_making || "Data-driven"}</p>
+                            </div>
+                            <div className="p-3 bg-muted rounded-lg">
+                              <p className="text-sm text-muted-foreground">Work Environment</p>
+                              <p className="font-medium">{culturalFit.work_style.environment_preference || "Flexible"}</p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {culturalFit.values?.length > 0 && (
+                        <div>
+                          <h4 className="font-medium mb-3">Core Values</h4>
+                          <div className="flex flex-wrap gap-2">
+                            {culturalFit.values.map((value: string, index: number) => (
+                              <Badge key={index} variant="outline" className="px-3 py-1">
+                                {value}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <User className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                      <p>Cultural profile not completed</p>
+                      <Link href="/">
+                        <Button variant="link" className="mt-2">Complete Assessment</Button>
+                      </Link>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </div>
+      </div>
+    </div>
+  );
+}

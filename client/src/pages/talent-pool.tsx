@@ -92,7 +92,7 @@ export default function TalentPool() {
               <CardTitle className="text-sm text-gray-600">Total Talents</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">{talents.length}</p>
+              <p className="text-3xl font-bold text-teal-600">{talents.length}</p>
             </CardContent>
           </Card>
 
@@ -101,7 +101,7 @@ export default function TalentPool() {
               <CardTitle className="text-sm text-gray-600">Saved</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">
+              <p className="text-3xl font-bold text-teal-600">
                 {talents.filter(t => t.saved).length}
               </p>
             </CardContent>
@@ -112,7 +112,7 @@ export default function TalentPool() {
               <CardTitle className="text-sm text-gray-600">Contacted</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">8</p>
+              <p className="text-3xl font-bold text-teal-600">8</p>
             </CardContent>
           </Card>
 
@@ -121,7 +121,7 @@ export default function TalentPool() {
               <CardTitle className="text-sm text-gray-600">Interviewed</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">12</p>
+              <p className="text-3xl font-bold text-teal-600">12</p>
             </CardContent>
           </Card>
         </div>
@@ -143,7 +143,7 @@ export default function TalentPool() {
                 <Filter className="w-4 h-4 mr-2" />
                 Filters
               </Button>
-              <Button className="bg-purple-600 hover:bg-purple-700" data-testid="button-advanced-search">
+              <Button className="bg-teal-600 hover:bg-teal-700" data-testid="button-advanced-search">
                 Advanced Search
               </Button>
             </div>
@@ -156,7 +156,7 @@ export default function TalentPool() {
               <CardHeader>
                 <div className="flex items-start gap-4">
                   <Avatar className="w-16 h-16">
-                    <AvatarFallback className="bg-purple-100 text-purple-700 text-lg font-semibold">
+                    <AvatarFallback className="bg-teal-100 text-teal-700 text-lg font-semibold">
                       {getInitials(talent.name)}
                     </AvatarFallback>
                   </Avatar>
@@ -171,7 +171,7 @@ export default function TalentPool() {
                                 ? "bg-green-100 text-green-700" 
                                 : talent.matchScore >= 85 
                                 ? "bg-blue-100 text-blue-700" 
-                                : "bg-purple-100 text-purple-700"
+                                : "bg-teal-100 text-teal-700"
                             }
                           >
                             {talent.matchScore}% Match
@@ -187,7 +187,7 @@ export default function TalentPool() {
                             className={
                               talent.culturalFit === "Innovator" ? "bg-blue-100 text-blue-700" :
                               talent.culturalFit === "Collaborator" ? "bg-green-100 text-green-700" :
-                              "bg-purple-100 text-purple-700"
+                              "bg-teal-100 text-teal-700"
                             }
                           >
                             {talent.culturalFit}
@@ -202,21 +202,21 @@ export default function TalentPool() {
                 <div className="grid md:grid-cols-2 gap-6 mb-4">
                   <div className="space-y-3">
                     <div className="flex items-center text-gray-700">
-                      <MapPin className="w-5 h-5 mr-3 text-purple-600" />
+                      <MapPin className="w-5 h-5 mr-3 text-teal-600" />
                       <span className="text-sm">{talent.location}</span>
                     </div>
                     <div className="flex items-center text-gray-700">
-                      <Briefcase className="w-5 h-5 mr-3 text-purple-600" />
+                      <Briefcase className="w-5 h-5 mr-3 text-teal-600" />
                       <span className="text-sm">{talent.yearsExperience} years experience</span>
                     </div>
                     <div className="flex items-center text-gray-700">
-                      <Users className="w-5 h-5 mr-3 text-purple-600" />
+                      <Users className="w-5 h-5 mr-3 text-teal-600" />
                       <span className="text-sm">Available: {talent.availability}</span>
                     </div>
                   </div>
                   <div>
                     <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                      <Award className="w-4 h-4 text-purple-600" />
+                      <Award className="w-4 h-4 text-teal-600" />
                       Verified Skills
                     </h4>
                     <div className="flex flex-wrap gap-2">
@@ -229,7 +229,7 @@ export default function TalentPool() {
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <Button className="flex-1 bg-purple-600 hover:bg-purple-700" data-testid={`button-view-profile-${talent.id}`}>
+                  <Button className="flex-1 bg-teal-600 hover:bg-teal-700" data-testid={`button-view-profile-${talent.id}`}>
                     View Digital Twin
                   </Button>
                   <Button variant="outline" data-testid={`button-contact-${talent.id}`}>

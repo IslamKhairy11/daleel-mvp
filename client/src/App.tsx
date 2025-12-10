@@ -17,6 +17,11 @@ import Challenges from "@/pages/challenges";
 import EmployerHome from "@/pages/employer-home";
 import TeamManagement from "@/pages/team-management";
 import TalentPool from "@/pages/talent-pool";
+import CareerTwinPage from "@/pages/career-twin";
+import AIInsightsPage from "@/pages/ai-insights";
+import JobMatchesPage from "@/pages/job-matches";
+import CareerPlanPage from "@/pages/career-plan";
+import SettingsPage from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -111,7 +116,7 @@ function Router() {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto"></div>
           <p className="mt-4 text-muted-foreground">Loading...</p>
         </div>
       </div>
@@ -137,6 +142,11 @@ function Router() {
           <Route path="/talent/courses" component={Courses} />
           <Route path="/talent/matched-positions" component={MatchedPositions} />
           <Route path="/talent/challenges" component={Challenges} />
+          <Route path="/career-twin" component={() => <CareerTwinPage user={user} profile={profile} />} />
+          <Route path="/ai-insights" component={() => <AIInsightsPage user={user} profile={profile} />} />
+          <Route path="/job-matches" component={() => <JobMatchesPage user={user} profile={profile} />} />
+          <Route path="/career-plan" component={() => <CareerPlanPage user={user} profile={profile} />} />
+          <Route path="/settings" component={() => <SettingsPage user={user} profile={profile} />} />
           
           {/* Employer Routes */}
           <Route path="/employer/home" component={EmployerHome} />

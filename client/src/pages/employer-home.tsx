@@ -66,7 +66,7 @@ export default function EmployerHome() {
             <h1 className="text-4xl font-bold mb-2">Open Positions</h1>
             <p className="text-gray-600">Manage your job postings and track applications</p>
           </div>
-          <Button className="bg-purple-600 hover:bg-purple-700" data-testid="button-create-position">
+          <Button className="bg-teal-600 hover:bg-teal-700" data-testid="button-create-position">
             <Plus className="w-4 h-4 mr-2" />
             Create New Position
           </Button>
@@ -78,7 +78,7 @@ export default function EmployerHome() {
               <CardTitle className="text-sm text-gray-600">Active Positions</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">{openPositions.length}</p>
+              <p className="text-3xl font-bold text-teal-600">{openPositions.length}</p>
             </CardContent>
           </Card>
 
@@ -87,7 +87,7 @@ export default function EmployerHome() {
               <CardTitle className="text-sm text-gray-600">Total Applicants</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">
+              <p className="text-3xl font-bold text-teal-600">
                 {openPositions.reduce((sum, pos) => sum + pos.applicants, 0)}
               </p>
             </CardContent>
@@ -98,7 +98,7 @@ export default function EmployerHome() {
               <CardTitle className="text-sm text-gray-600">Shortlisted</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">
+              <p className="text-3xl font-bold text-teal-600">
                 {openPositions.reduce((sum, pos) => sum + pos.shortlisted, 0)}
               </p>
             </CardContent>
@@ -109,7 +109,7 @@ export default function EmployerHome() {
               <CardTitle className="text-sm text-gray-600">Interviews This Week</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">8</p>
+              <p className="text-3xl font-bold text-teal-600">8</p>
             </CardContent>
           </Card>
         </div>
@@ -140,7 +140,7 @@ export default function EmployerHome() {
                     <div className="space-y-4">
                       <div className="grid md:grid-cols-3 gap-4">
                         <div className="flex items-center gap-2">
-                          <Users className="w-4 h-4 text-purple-600" />
+                          <Users className="w-4 h-4 text-teal-600" />
                           <span className="text-sm">
                             <span className="font-semibold">{position.applicants}</span> applicants
                           </span>
@@ -152,12 +152,12 @@ export default function EmployerHome() {
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <Briefcase className="w-4 h-4 text-purple-600" />
+                          <Briefcase className="w-4 h-4 text-teal-600" />
                           <span className="text-sm font-semibold">{position.salary}</span>
                         </div>
                       </div>
                       <div className="flex gap-2">
-                        <Button className="flex-1 bg-purple-600 hover:bg-purple-700" data-testid={`button-view-applicants-${position.id}`}>
+                        <Button className="flex-1 bg-teal-600 hover:bg-teal-700" data-testid={`button-view-applicants-${position.id}`}>
                           View Applicants
                         </Button>
                         <Button variant="outline" data-testid={`button-edit-${position.id}`}>
@@ -178,7 +178,7 @@ export default function EmployerHome() {
             <Card data-testid="card-recent-activity">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-purple-600" />
+                  <Clock className="w-5 h-5 text-teal-600" />
                   Recent Activity
                 </CardTitle>
                 <CardDescription>Latest updates on your positions</CardDescription>
@@ -190,7 +190,7 @@ export default function EmployerHome() {
                       <div className={`w-2 h-2 mt-2 rounded-full ${
                         activity.type === "application" ? "bg-blue-500" :
                         activity.type === "shortlist" ? "bg-green-500" :
-                        activity.type === "interview" ? "bg-purple-500" :
+                        activity.type === "interview" ? "bg-teal-500" :
                         "bg-orange-500"
                       }`}></div>
                       <div className="flex-1">

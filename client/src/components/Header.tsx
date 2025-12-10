@@ -1,7 +1,14 @@
 import { Button } from "@/components/ui/button";
-import { LogOut } from "lucide-react";
+import { LogOut, Settings, User, Brain, Target, Briefcase, ChevronDown } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import daleel_logo_white from "@assets/white logo with tagline_1757544749495.png";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 
 interface HeaderProps {
   user: any;
@@ -62,8 +69,8 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
                 <span 
                   className={`font-medium transition cursor-pointer ${
                     location === item.path 
-                      ? "text-purple-600" 
-                      : "text-muted-foreground hover:text-purple-600"
+                      ? "text-teal-600" 
+                      : "text-muted-foreground hover:text-teal-600"
                   }`}
                   data-testid={`nav-link-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
                 >
@@ -76,6 +83,49 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
           <div className="flex items-center space-x-4">
             {user ? (
               <div className="flex items-center space-x-4">
+                {user.role === "talent" && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="sm" className="gap-1" data-testid="button-more-menu">
+                        More
+                        <ChevronDown className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-48">
+                      <Link href="/career-twin">
+                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-career-twin">
+                          <User className="h-4 w-4 mr-2" />
+                          Career Twin
+                        </DropdownMenuItem>
+                      </Link>
+                      <Link href="/ai-insights">
+                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-ai-insights">
+                          <Brain className="h-4 w-4 mr-2" />
+                          AI Insights
+                        </DropdownMenuItem>
+                      </Link>
+                      <Link href="/job-matches">
+                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-job-matches">
+                          <Briefcase className="h-4 w-4 mr-2" />
+                          Job Matches
+                        </DropdownMenuItem>
+                      </Link>
+                      <Link href="/career-plan">
+                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-career-plan">
+                          <Target className="h-4 w-4 mr-2" />
+                          Career Plan
+                        </DropdownMenuItem>
+                      </Link>
+                      <DropdownMenuSeparator />
+                      <Link href="/settings">
+                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-settings">
+                          <Settings className="h-4 w-4 mr-2" />
+                          Settings
+                        </DropdownMenuItem>
+                      </Link>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
                 <span className="text-sm text-muted-foreground" data-testid="text-user-email">
                   Welcome, {profile?.fullName?.split(' ')[0] || user.email.split('@')[0]}
                 </span>
@@ -101,7 +151,7 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
                 <Button 
                   onClick={onShowAuth}
                   data-testid="button-signup"
-                  className="bg-purple-600 hover:bg-purple-700"
+                  className="bg-teal-600 hover:bg-teal-700"
                 >
                   Sign Up
                 </Button>

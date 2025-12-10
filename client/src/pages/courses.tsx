@@ -81,7 +81,7 @@ export default function Courses() {
               <CardTitle className="text-sm text-gray-600">Available Courses</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">24</p>
+              <p className="text-3xl font-bold text-teal-600">24</p>
             </CardContent>
           </Card>
 
@@ -90,7 +90,7 @@ export default function Courses() {
               <CardTitle className="text-sm text-gray-600">Your Enrolled</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">3</p>
+              <p className="text-3xl font-bold text-teal-600">3</p>
             </CardContent>
           </Card>
 
@@ -99,7 +99,7 @@ export default function Courses() {
               <CardTitle className="text-sm text-gray-600">Completed</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">5</p>
+              <p className="text-3xl font-bold text-teal-600">5</p>
             </CardContent>
           </Card>
 
@@ -108,7 +108,7 @@ export default function Courses() {
               <CardTitle className="text-sm text-gray-600">Badges Earned</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-purple-600">8</p>
+              <p className="text-3xl font-bold text-teal-600">8</p>
             </CardContent>
           </Card>
         </div>
@@ -119,7 +119,7 @@ export default function Courses() {
               <CardHeader>
                 <div className="flex justify-between items-start mb-2">
                   <Badge variant="secondary">{course.category}</Badge>
-                  <Badge className="bg-purple-100 text-purple-700">{course.level}</Badge>
+                  <Badge className="bg-teal-100 text-teal-700">{course.level}</Badge>
                 </div>
                 <CardTitle className="text-xl">{course.title}</CardTitle>
                 <CardDescription>{course.description}</CardDescription>
@@ -138,7 +138,7 @@ export default function Courses() {
                     <TrendingUp className="w-4 h-4 mr-2" />
                     <span>{course.enrolled} enrolled</span>
                   </div>
-                  <Button className="w-full bg-purple-600 hover:bg-purple-700" data-testid={`button-enroll-${course.id}`}>
+                  <Button className="w-full bg-teal-600 hover:bg-teal-700" data-testid={`button-enroll-${course.id}`}>
                     <BookOpen className="w-4 h-4 mr-2" />
                     Enroll Now
                   </Button>

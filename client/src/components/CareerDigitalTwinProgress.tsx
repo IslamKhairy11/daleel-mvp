@@ -106,7 +106,7 @@ export function CareerDigitalTwinProgress({ careerDigitalTwin }: CareerDigitalTw
   const strokeDashoffset = circumference - (totalProgress / 100) * circumference;
 
   return (
-    <Card className="border-2 border-dashed border-purple-200 dark:border-purple-900 bg-gradient-to-br from-purple-50/50 to-white dark:from-purple-950/50 dark:to-background">
+    <Card className="border-2 border-dashed border-teal-200 dark:border-teal-900 bg-gradient-to-br from-teal-50/50 to-white dark:from-teal-950/50 dark:to-background">
       <CardContent className="pt-6">
         <div className="flex items-start gap-6">
           <div className="relative flex-shrink-0">
@@ -133,7 +133,7 @@ export function CareerDigitalTwinProgress({ careerDigitalTwin }: CareerDigitalTw
                   strokeDashoffset,
                   transition: "stroke-dashoffset 0.5s ease-in-out",
                 }}
-                className="text-purple-600 dark:text-purple-400"
+                className="text-teal-600 dark:text-teal-400"
               />
             </svg>
             <div className="absolute inset-0 flex items-center justify-center">
