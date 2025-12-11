@@ -24,6 +24,17 @@ import CareerPlanPage from "@/pages/career-plan";
 import SettingsPage from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 
+import EmployerDashboardNew from "@/pages/employer/dashboard";
+import EmployerJobPosts from "@/pages/employer/job-posts";
+import EmployerAIMatches from "@/pages/employer/ai-matches";
+import EmployerPipeline from "@/pages/employer/pipeline";
+import EmployerInterviewAssistant from "@/pages/employer/interview-assistant";
+import EmployerInsights from "@/pages/employer/insights";
+import EmployerMessages from "@/pages/employer/messages";
+import EmployerCompany from "@/pages/employer/company";
+import EmployerTeam from "@/pages/employer/team";
+import EmployerSettings from "@/pages/employer/settings";
+
 function Router() {
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
@@ -148,9 +159,20 @@ function Router() {
           <Route path="/career-plan" component={() => <CareerPlanPage user={user} profile={profile} />} />
           <Route path="/settings" component={() => <SettingsPage user={user} profile={profile} />} />
           
-          {/* Employer Routes */}
+          {/* Employer Routes - New Dashboard */}
+          <Route path="/employer/dashboard" component={EmployerDashboardNew} />
+          <Route path="/employer/job-posts" component={EmployerJobPosts} />
+          <Route path="/employer/ai-matches" component={EmployerAIMatches} />
+          <Route path="/employer/pipeline" component={EmployerPipeline} />
+          <Route path="/employer/interview-assistant" component={EmployerInterviewAssistant} />
+          <Route path="/employer/insights" component={EmployerInsights} />
+          <Route path="/employer/messages" component={EmployerMessages} />
+          <Route path="/employer/company" component={EmployerCompany} />
+          <Route path="/employer/team" component={EmployerTeam} />
+          <Route path="/employer/settings" component={EmployerSettings} />
+          
+          {/* Legacy Employer Routes */}
           <Route path="/employer/home" component={EmployerHome} />
-          <Route path="/employer/team" component={TeamManagement} />
           <Route path="/employer/talent-pool" component={TalentPool} />
           
           <Route component={NotFound} />

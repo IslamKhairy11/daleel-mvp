@@ -40,7 +40,20 @@ export interface IStorage {
   updateAssessmentSession(sessionId: string, updates: Partial<AssessmentSession>): Promise<AssessmentSession>;
 
   // Job postings
-  createJobPosting(job: { employerId: string; title: string; requiredExperience?: number; requiredSkills?: string[] }): Promise<JobPosting>;
+  createJobPosting(job: { 
+    employerId: string; 
+    title: string; 
+    description?: string;
+    requiredExperience?: number; 
+    requiredSkills?: string[];
+    location?: string;
+    salaryMin?: number;
+    salaryMax?: number;
+    workMode?: "remote" | "hybrid" | "onsite";
+    seniority?: "junior" | "mid" | "senior" | "lead" | "principal";
+    department?: string;
+    status?: "active" | "closed";
+  }): Promise<JobPosting>;
   getJobPostingsByEmployer(employerId: string): Promise<JobPosting[]>;
   updateJobPosting(jobId: string, updates: Partial<JobPosting>): Promise<JobPosting>;
 
@@ -166,7 +179,20 @@ export class DrizzleStorage implements IStorage {
     return session;
   }
 
-  async createJobPosting(jobData: { employerId: string; title: string; requiredExperience?: number; requiredSkills?: string[] }): Promise<JobPosting> {
+  async createJobPosting(jobData: { 
+    employerId: string; 
+    title: string; 
+    description?: string;
+    requiredExperience?: number; 
+    requiredSkills?: string[];
+    location?: string;
+    salaryMin?: number;
+    salaryMax?: number;
+    workMode?: "remote" | "hybrid" | "onsite";
+    seniority?: "junior" | "mid" | "senior" | "lead" | "principal";
+    department?: string;
+    status?: "active" | "closed";
+  }): Promise<JobPosting> {
     const [job] = await db.insert(jobPostings).values(jobData).returning();
     return job;
   }

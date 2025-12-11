@@ -706,6 +706,340 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ==========================================
+  // EMPLOYER API ROUTES
+  // ==========================================
+
+  // Get employer's job postings
+  app.get("/api/employer/jobs", async (req, res) => {
+    try {
+      const employerId = (req.session as any)?.userId || "";
+      const jobs = await storage.getJobPostingsByEmployer(employerId);
+      res.json(jobs);
+    } catch (error) {
+      console.error("Failed to fetch jobs:", error);
+      res.status(500).json({ error: "Failed to fetch job postings" });
+    }
+  });
+
+  // Create job posting
+  app.post("/api/employer/jobs", async (req, res) => {
+    try {
+      const { title, description, requiredSkills, location, salaryMin, salaryMax, workMode, seniority, department } = req.body;
+      
+      if (!title) {
+        return res.status(400).json({ error: "Job title is required" });
+      }
+
+      const employerId = (req.session as any)?.userId || "";
+      
+      const job = await storage.createJobPosting({
+        employerId,
+        title,
+        description,
+        requiredSkills: requiredSkills || [],
+        location,
+        salaryMin: salaryMin || undefined,
+        salaryMax: salaryMax || undefined,
+        workMode: workMode || undefined,
+        seniority: seniority || undefined,
+        department: department || undefined,
+        status: "active",
+      });
+
+      res.status(201).json(job);
+    } catch (error) {
+      console.error("Failed to create job:", error);
+      res.status(500).json({ error: "Failed to create job posting" });
+    }
+  });
+
+  // Generate job description with AI
+  app.post("/api/employer/generate-jd", async (req, res) => {
+    try {
+      const { title, seniority, department } = req.body;
+      
+      if (!title) {
+        return res.status(400).json({ error: "Job title is required" });
+      }
+
+      // Mock AI-generated job description
+      const mockDescriptions: { [key: string]: { description: string; skills: string[] } } = {
+        default: {
+          description: `We are looking for a talented ${title} to join our growing team. The ideal candidate will have strong technical skills, excellent communication abilities, and a passion for delivering high-quality work in the AEC industry.
+
+Key Responsibilities:
+- Lead and manage projects from conception to completion
+- Collaborate with cross-functional teams
+- Ensure quality standards and best practices
+- Mentor junior team members
+
+Requirements:
+- ${seniority === 'senior' ? '7+' : seniority === 'mid' ? '3-6' : '0-3'} years of relevant experience
+- Strong technical background in ${department || 'engineering'}
+- Excellent problem-solving and communication skills
+- Proficiency in industry-standard software`,
+          skills: ["Revit", "AutoCAD", "BIM", "Project Management", "Communication", "Problem Solving"]
+        }
+      };
+
+      const result = mockDescriptions.default;
+      
+      res.json({
+        description: result.description,
+        skills: result.skills
+      });
+    } catch (error) {
+      console.error("Failed to generate JD:", error);
+      res.status(500).json({ error: "Failed to generate job description" });
+    }
+  });
+
+  // Get AI candidate matches for a job
+  app.get("/api/employer/matches", async (req, res) => {
+    try {
+      const { jobId } = req.query;
+      
+      // Return mock matches for now
+      const mockMatches = [
+        {
+          id: "1",
+          candidateId: "c1",
+          candidateName: "Ahmed Al-Rashid",
+          skillMatch: 94,
+          cultureFit: 88,
+          experience: "8 years",
+          skills: ["Revit MEP", "AutoCAD", "HVAC Design"],
+        },
+        {
+          id: "2",
+          candidateId: "c2",
+          candidateName: "Sara Mohammed",
+          skillMatch: 89,
+          cultureFit: 92,
+          experience: "5 years",
+          skills: ["Revit", "Navisworks", "BIM 360"],
+        },
+      ];
+      
+      res.json(mockMatches);
+    } catch (error) {
+      console.error("Failed to fetch matches:", error);
+      res.status(500).json({ error: "Failed to fetch candidate matches" });
+    }
+  });
+
+  // Get pipeline candidates
+  app.get("/api/employer/pipeline", async (req, res) => {
+    try {
+      const { jobId } = req.query;
+      const employerId = (req.session as any)?.userId || "";
+      
+      // Return mock pipeline data for now
+      const mockPipeline = {
+        applied: [
+          { id: "c1", name: "Ahmed Al-Rashid", title: "MEP Engineer", matchScore: 94 },
+        ],
+        ai_screened: [
+          { id: "c2", name: "Sara Mohammed", title: "BIM Specialist", matchScore: 89 },
+        ],
+        shortlisted: [],
+        interviewing: [],
+        offer: [],
+        hired: [],
+      };
+      
+      res.json(mockPipeline);
+    } catch (error) {
+      console.error("Failed to fetch pipeline:", error);
+      res.status(500).json({ error: "Failed to fetch pipeline" });
+    }
+  });
+
+  // Update pipeline candidate stage
+  app.put("/api/employer/pipeline/:candidateId/stage", async (req, res) => {
+    try {
+      const { candidateId } = req.params;
+      const { stage, jobId } = req.body;
+      
+      // Update candidate stage in database
+      res.json({ success: true, candidateId, stage });
+    } catch (error) {
+      console.error("Failed to update stage:", error);
+      res.status(500).json({ error: "Failed to update candidate stage" });
+    }
+  });
+
+  // Generate interview questions
+  app.post("/api/employer/interview-questions", async (req, res) => {
+    try {
+      const { role, seniority, skillFocus } = req.body;
+      
+      if (!role) {
+        return res.status(400).json({ error: "Role is required" });
+      }
+
+      // Mock AI-generated questions
+      const questions = [
+        {
+          category: "Technical",
+          question: `Can you describe your experience with ${skillFocus || 'BIM software'} and how you've used it in previous projects?`,
+          expectedAnswer: "Look for specific project examples, depth of knowledge in the tool, and understanding of best practices.",
+          scoringRubric: "1-2: Basic usage | 3-4: Proficient with examples | 5: Expert with leadership experience"
+        },
+        {
+          category: "Problem Solving",
+          question: "Tell me about a time when you faced a significant technical challenge on a project. How did you approach solving it?",
+          expectedAnswer: "Assess analytical thinking, creativity, and ability to work under pressure.",
+          scoringRubric: "1-2: Vague answer | 3-4: Clear methodology | 5: Outstanding problem-solving with measurable outcomes"
+        },
+        {
+          category: "Collaboration",
+          question: "How do you handle coordination conflicts between different engineering disciplines?",
+          expectedAnswer: "Look for communication skills, conflict resolution, and understanding of cross-disciplinary workflows.",
+          scoringRubric: "1-2: Avoids conflict | 3-4: Mediates effectively | 5: Proactively prevents issues"
+        },
+      ];
+      
+      res.json({ questions });
+    } catch (error) {
+      console.error("Failed to generate questions:", error);
+      res.status(500).json({ error: "Failed to generate interview questions" });
+    }
+  });
+
+  // Get digital twin insights for a candidate
+  app.get("/api/employer/insights/:candidateId", async (req, res) => {
+    try {
+      const { candidateId } = req.params;
+      
+      // Mock digital twin data
+      const digitalTwin = {
+        skills: [
+          { name: "Revit MEP", level: 95, verified: true },
+          { name: "AutoCAD", level: 90, verified: true },
+          { name: "HVAC Design", level: 88, verified: true },
+        ],
+        timeline: [
+          { year: "2024", event: "Promoted to Senior Engineer", type: "career" },
+          { year: "2023", event: "Revit Professional Certification", type: "certification" },
+        ],
+        culturalFit: {
+          teamOrientation: 88,
+          innovation: 82,
+          adaptability: 90,
+          communication: 85,
+        },
+        assessmentScores: {
+          technical: 92,
+          problemSolving: 88,
+          communication: 85,
+          leadership: 78,
+        },
+      };
+      
+      res.json(digitalTwin);
+    } catch (error) {
+      console.error("Failed to fetch insights:", error);
+      res.status(500).json({ error: "Failed to fetch candidate insights" });
+    }
+  });
+
+  // Get company profile
+  app.get("/api/employer/company", async (req, res) => {
+    try {
+      const employerId = (req.session as any)?.userId || "";
+      
+      // Mock company profile
+      const profile = {
+        companyName: "ABC Engineering Consultants",
+        industry: "Architecture & Engineering",
+        companySize: "201-500",
+        location: "Dubai, UAE",
+        website: "https://abc-engineering.com",
+        description: "Leading AEC firm in the MENA region.",
+        culture: "Collaborative and innovative environment.",
+        benefits: ["Health Insurance", "Annual Bonus", "Remote Work Options"],
+      };
+      
+      res.json(profile);
+    } catch (error) {
+      console.error("Failed to fetch company:", error);
+      res.status(500).json({ error: "Failed to fetch company profile" });
+    }
+  });
+
+  // Update company profile
+  app.put("/api/employer/company", async (req, res) => {
+    try {
+      const employerId = (req.session as any)?.userId || "";
+      const profileData = req.body;
+      
+      // Update company profile in database
+      res.json({ success: true, ...profileData });
+    } catch (error) {
+      console.error("Failed to update company:", error);
+      res.status(500).json({ error: "Failed to update company profile" });
+    }
+  });
+
+  // Get team members
+  app.get("/api/employer/team", async (req, res) => {
+    try {
+      const employerId = (req.session as any)?.userId || "";
+      
+      // Mock team data
+      const team = [
+        {
+          id: "1",
+          name: "Mohammed Al-Fayed",
+          email: "m.alfayed@abc-engineering.com",
+          role: "Admin",
+          department: "HR",
+          status: "active",
+        },
+        {
+          id: "2",
+          name: "Sarah Johnson",
+          email: "s.johnson@abc-engineering.com",
+          role: "Recruiter",
+          department: "Talent Acquisition",
+          status: "active",
+        },
+      ];
+      
+      res.json(team);
+    } catch (error) {
+      console.error("Failed to fetch team:", error);
+      res.status(500).json({ error: "Failed to fetch team members" });
+    }
+  });
+
+  // Add team member
+  app.post("/api/employer/team", async (req, res) => {
+    try {
+      const { name, email, role, department } = req.body;
+      
+      if (!name || !email) {
+        return res.status(400).json({ error: "Name and email are required" });
+      }
+
+      const member = {
+        id: Date.now().toString(),
+        name,
+        email,
+        role,
+        department,
+        status: "pending",
+      };
+      
+      res.status(201).json(member);
+    } catch (error) {
+      console.error("Failed to add team member:", error);
+      res.status(500).json({ error: "Failed to add team member" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
