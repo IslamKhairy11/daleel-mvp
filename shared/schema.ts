@@ -148,6 +148,14 @@ export const jobPostings = pgTable("job_postings", {
   status: varchar("status", { enum: ["active", "closed"] }).notNull().default("active"),
   candidatesRevealed: boolean("candidates_revealed").default(false),
   jobEmbedding: jsonb("job_embedding").$type<number[]>(),
+  seniority: varchar("seniority", { enum: ["junior", "mid", "senior", "lead", "principal"] }),
+  cultureFit: jsonb("culture_fit").$type<{
+    teamOrientation?: string;
+    workStyle?: string;
+    communicationStyle?: string;
+    values?: string[];
+  }>(),
+  department: text("department"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -189,6 +197,66 @@ export const skillGapAnalysis = pgTable("skill_gap_analysis", {
     resources: { title: string; url: string; type: string }[];
   }[]>(),
   estimatedTimeMonths: integer("estimated_time_months"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const pipelineCandidates = pgTable("pipeline_candidates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  jobId: varchar("job_id").references(() => jobPostings.id).notNull(),
+  talentId: varchar("talent_id").references(() => users.id).notNull(),
+  stage: varchar("stage", { enum: ["applied", "ai_screened", "shortlisted", "interviewing", "offer", "hired", "rejected"] }).notNull().default("applied"),
+  stageOrder: integer("stage_order").default(0),
+  notes: text("notes"),
+  interviewScore: integer("interview_score"),
+  cultureFitScore: integer("culture_fit_score"),
+  technicalScore: integer("technical_score"),
+  scheduledInterviewDate: timestamp("scheduled_interview_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const employerTeam = pgTable("employer_team", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employerId: varchar("employer_id").references(() => users.id).notNull(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  role: text("role"),
+  department: text("department"),
+  avatarUrl: text("avatar_url"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const companyProfile = pgTable("company_profile", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employerId: varchar("employer_id").references(() => users.id).notNull().unique(),
+  companyName: text("company_name").notNull(),
+  industry: text("industry"),
+  companySize: text("company_size"),
+  location: text("location"),
+  website: text("website"),
+  description: text("description"),
+  culture: text("culture"),
+  benefits: text("benefits").array(),
+  logoUrl: text("logo_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const interviewQuestions = pgTable("interview_questions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employerId: varchar("employer_id").references(() => users.id).notNull(),
+  jobId: varchar("job_id").references(() => jobPostings.id),
+  role: text("role").notNull(),
+  seniority: text("seniority"),
+  skillFocus: text("skill_focus"),
+  questions: jsonb("questions").$type<{
+    question: string;
+    category: string;
+    expectedAnswer?: string;
+    scoringRubric?: string;
+  }[]>(),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -244,6 +312,29 @@ export const insertSkillGapAnalysisSchema = createInsertSchema(skillGapAnalysis)
   createdAt: true,
 });
 
+export const insertPipelineCandidateSchema = createInsertSchema(pipelineCandidates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertEmployerTeamSchema = createInsertSchema(employerTeam).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCompanyProfileSchema = createInsertSchema(companyProfile).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertInterviewQuestionsSchema = createInsertSchema(interviewQuestions).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Assessment endpoint validation schemas
 export const createAssessmentRequestSchema = z.object({
   userId: z.string().uuid(),
@@ -269,3 +360,7 @@ export type JobPosting = typeof jobPostings.$inferSelect;
 export type SyncEvent = typeof syncEvents.$inferSelect;
 export type AiMatchResult = typeof aiMatchResults.$inferSelect;
 export type SkillGapAnalysisRecord = typeof skillGapAnalysis.$inferSelect;
+export type PipelineCandidate = typeof pipelineCandidates.$inferSelect;
+export type EmployerTeamMember = typeof employerTeam.$inferSelect;
+export type CompanyProfile = typeof companyProfile.$inferSelect;
+export type InterviewQuestion = typeof interviewQuestions.$inferSelect;
