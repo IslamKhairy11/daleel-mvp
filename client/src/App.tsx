@@ -34,6 +34,7 @@ import EmployerMessages from "@/pages/employer/messages";
 import EmployerCompany from "@/pages/employer/company";
 import EmployerTeam from "@/pages/employer/team";
 import EmployerSettings from "@/pages/employer/settings";
+import CulturalAssessment from "@/pages/talent/cultural-assessment";
 
 function Router() {
   const [user, setUser] = useState<any>(null);
@@ -153,6 +154,7 @@ function Router() {
           <Route path="/talent/courses" component={Courses} />
           <Route path="/talent/matched-positions" component={MatchedPositions} />
           <Route path="/talent/challenges" component={Challenges} />
+          <Route path="/talent/cultural-assessment" component={CulturalAssessment} />
           <Route path="/career-twin" component={() => <CareerTwinPage user={user} profile={profile} />} />
           <Route path="/ai-insights" component={() => <AIInsightsPage user={user} profile={profile} />} />
           <Route path="/job-matches" component={() => <JobMatchesPage user={user} profile={profile} />} />

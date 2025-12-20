@@ -11,6 +11,7 @@ import path from "path";
 import fs from "fs";
 import { parseCVWithAI } from "./cvParser";
 import { registerAIRoutes } from "./aiRoutes";
+import culturalAssessmentRoutes from "./culturalAssessmentRoutes";
 
 // Configure multer for file uploads
 const storage_config = multer.memoryStorage(); // Store files in memory for simplicity
@@ -1039,6 +1040,9 @@ Requirements:
       res.status(500).json({ error: "Failed to add team member" });
     }
   });
+
+  // Cultural Assessment routes
+  app.use("/api/cultural-assessment", culturalAssessmentRoutes);
 
   const httpServer = createServer(app);
   return httpServer;

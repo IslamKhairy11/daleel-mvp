@@ -490,8 +490,11 @@ export function registerAIRoutes(app: Express) {
         });
       }
 
-      const candidatesForMatching = candidatesToEvaluate.map((item: any) => 
-        prepareCandidateForMatching(item.profile, item.talentData)
+      const candidatesForMatching = await Promise.all(
+        candidatesToEvaluate.map(async (item: any) => {
+          const culturalAssessment = await storage.getCulturalAssessmentByUserId(item.profile.userId);
+          return prepareCandidateForMatching(item.profile, item.talentData, culturalAssessment);
+        })
       );
 
       const results = await evaluateMultipleCandidates(

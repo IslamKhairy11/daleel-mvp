@@ -4,10 +4,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { Brain } from "lucide-react";
+import { Brain, ExternalLink } from "lucide-react";
 import { CULTURE_QUESTIONS } from "@/lib/supabase";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { Link } from "wouter";
 
 interface CulturalAssessmentProps {
   user: any;
@@ -111,25 +112,42 @@ export default function CulturalAssessment({ user, profile, onArchetypeUpdate }:
                   {getArchetypeDescription(profile.cultureArchetype)}
                 </p>
               </div>
-              <Button 
-                variant="outline" 
-                onClick={() => setIsModalOpen(true)}
-                data-testid="button-retake-assessment"
-              >
-                Retake Assessment
-              </Button>
+              <div className="flex gap-2">
+                <Button 
+                  variant="outline" 
+                  onClick={() => setIsModalOpen(true)}
+                  data-testid="button-retake-assessment"
+                >
+                  Quick Assessment
+                </Button>
+                <Link href="/talent/cultural-assessment">
+                  <Button data-testid="button-full-assessment">
+                    <Brain className="mr-2 h-4 w-4" />
+                    Full Assessment
+                  </Button>
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="space-y-3">
               <p className="text-muted-foreground">
                 Take our cultural fit assessment to discover your work archetype and improve your matches.
               </p>
-              <Button 
-                onClick={() => setIsModalOpen(true)}
-                data-testid="button-start-culture-assessment"
-              >
-                Take Assessment
-              </Button>
+              <div className="flex gap-2">
+                <Button 
+                  variant="outline"
+                  onClick={() => setIsModalOpen(true)}
+                  data-testid="button-start-culture-assessment"
+                >
+                  Quick Assessment
+                </Button>
+                <Link href="/talent/cultural-assessment">
+                  <Button data-testid="button-full-assessment">
+                    <Brain className="mr-2 h-4 w-4" />
+                    Full Assessment
+                  </Button>
+                </Link>
+              </div>
             </div>
           )}
         </CardContent>

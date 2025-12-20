@@ -2,9 +2,10 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { 
   users, profiles, talentData, employerData, assessmentSessions, jobPostings,
-  syncEvents, aiMatchResults, skillGapAnalysis,
+  syncEvents, aiMatchResults, skillGapAnalysis, culturalAssessments,
   type User, type InsertUser, type Profile, type TalentData, type EmployerData,
-  type AssessmentSession, type JobPosting, type SyncEvent, type AiMatchResult, type SkillGapAnalysisRecord
+  type AssessmentSession, type JobPosting, type SyncEvent, type AiMatchResult, type SkillGapAnalysisRecord,
+  type CulturalAssessment, type InsertCulturalAssessment
 } from "@shared/schema";
 import { eq, and, desc } from "drizzle-orm";
 import bcrypt from "bcrypt";
@@ -81,6 +82,11 @@ export interface IStorage {
   // Profile retrieval
   getProfileById(profileId: string): Promise<Profile | undefined>;
   getAllTalentProfiles(): Promise<{ profile: Profile; talentData: TalentData | null }[]>;
+
+  // Cultural assessments
+  createCulturalAssessment(data: InsertCulturalAssessment): Promise<CulturalAssessment>;
+  getCulturalAssessmentByUserId(userId: string): Promise<CulturalAssessment | undefined>;
+  updateTalentDataCulturalAssessment(profileId: string, result: any): Promise<void>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -314,6 +320,44 @@ export class DrizzleStorage implements IStorage {
       })
     );
     return talentProfiles.filter(p => p.talentData !== null);
+  }
+
+  // Cultural assessments
+  async createCulturalAssessment(data: InsertCulturalAssessment): Promise<CulturalAssessment> {
+    const [assessment] = await db.insert(culturalAssessments).values(data as any).returning();
+    return assessment;
+  }
+
+  async getCulturalAssessmentByUserId(userId: string): Promise<CulturalAssessment | undefined> {
+    const [assessment] = await db.select().from(culturalAssessments)
+      .where(eq(culturalAssessments.userId, userId))
+      .orderBy(desc(culturalAssessments.createdAt))
+      .limit(1);
+    return assessment;
+  }
+
+  async updateTalentDataCulturalAssessment(profileId: string, result: any): Promise<void> {
+    const existing = await this.getTalentDataByProfileId(profileId);
+    if (existing) {
+      const currentTwin = existing.careerDigitalTwin || {};
+      const updatedTwin = {
+        ...currentTwin,
+        assessment_scores: {
+          ...currentTwin.assessment_scores,
+          cultural_fit: {
+            team_orientation: Math.round(result.cultural_fit_vector?.team_compatibility * 100) || 75,
+            innovation: Math.round((result.values_profile?.innovation || 0.7) * 100),
+            adaptability: Math.round(result.cultural_fit_vector?.culture_adaptability * 100) || 70,
+            communication_style: result.communication_style?.conflict_response || "adaptive",
+          },
+          personality: {
+            MBTI_type: undefined,
+            work_style: result.work_style?.planning_orientation > 0.6 ? "structured" : "flexible",
+          },
+        },
+      };
+      await db.update(talentData).set({ careerDigitalTwin: updatedTwin as any }).where(eq(talentData.profileId, profileId));
+    }
   }
 }
 

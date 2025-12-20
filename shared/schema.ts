@@ -335,6 +335,78 @@ export const insertInterviewQuestionsSchema = createInsertSchema(interviewQuesti
   createdAt: true,
 });
 
+// Cultural Assessment Results table
+export const culturalAssessments = pgTable("cultural_assessments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  profileId: varchar("profile_id").references(() => profiles.id),
+  status: varchar("status", { enum: ["in_progress", "completed"] }).notNull().default("in_progress"),
+  responses: jsonb("responses").$type<{
+    questionId: string;
+    answer: number | string;
+  }[]>(),
+  workPersonality: jsonb("work_personality").$type<{
+    conscientiousness: number;
+    openness_to_change: number;
+    stress_tolerance: number;
+    collaboration: number;
+    assertiveness: number;
+  }>(),
+  workStyle: jsonb("work_style").$type<{
+    planning_orientation: number;
+    execution_speed: number;
+    detail_focus: number;
+    ambiguity_tolerance: number;
+  }>(),
+  teamBehavior: jsonb("team_behavior").$type<{
+    primary_team_role: string;
+    leadership_initiative: number;
+    ownership_level: number;
+    collaboration_preference: string;
+  }>(),
+  communicationStyle: jsonb("communication_style").$type<{
+    directness: number;
+    feedback_receptiveness: number;
+    conflict_response: string;
+    stakeholder_management: number;
+  }>(),
+  valuesProfile: jsonb("values_profile").$type<{
+    accountability: number;
+    innovation: number;
+    structure_preference: number;
+    autonomy_need: number;
+    hierarchy_tolerance: number;
+    transparency: number;
+  }>(),
+  pressureProfile: jsonb("pressure_profile").$type<{
+    risk_appetite: string;
+    change_resilience: number;
+    deadline_pressure_response: string;
+  }>(),
+  motivationDrivers: jsonb("motivation_drivers").$type<{
+    autonomy: number;
+    mastery: number;
+    purpose: number;
+    recognition: number;
+    compensation_sensitivity: number;
+  }>(),
+  culturalFitVector: jsonb("cultural_fit_vector").$type<{
+    work_discipline: number;
+    team_compatibility: number;
+    leadership_potential: number;
+    culture_adaptability: number;
+    pressure_resilience: number;
+  }>(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertCulturalAssessmentSchema = createInsertSchema(culturalAssessments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Assessment endpoint validation schemas
 export const createAssessmentRequestSchema = z.object({
   userId: z.string().uuid(),
@@ -364,3 +436,5 @@ export type PipelineCandidate = typeof pipelineCandidates.$inferSelect;
 export type EmployerTeamMember = typeof employerTeam.$inferSelect;
 export type CompanyProfile = typeof companyProfile.$inferSelect;
 export type InterviewQuestion = typeof interviewQuestions.$inferSelect;
+export type CulturalAssessment = typeof culturalAssessments.$inferSelect;
+export type InsertCulturalAssessment = z.infer<typeof insertCulturalAssessmentSchema>;

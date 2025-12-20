@@ -60,6 +60,18 @@ export interface CandidateForMatching {
   yearsExperience?: number;
   skills?: string[];
   verifiedSkills?: any;
+  culturalAssessment?: {
+    culturalFitVector?: {
+      work_discipline: number;
+      team_compatibility: number;
+      leadership_potential: number;
+      culture_adaptability: number;
+      pressure_resilience: number;
+    };
+    workPersonality?: any;
+    teamBehavior?: any;
+    motivationDrivers?: any;
+  };
 }
 
 const SYSTEM_PROMPT = `You are an expert HR and recruitment co-pilot specializing in the AEC (Architecture, Engineering, Construction) industry, particularly for BIM and engineering roles. Your task is to provide a rigorous, data-driven evaluation of a candidate's "Career Digital Twin" against a specific job posting. You must be objective and base your analysis strictly on the data provided.
@@ -254,7 +266,8 @@ export function prepareJobForMatching(job: any): JobPostingForMatching {
 
 export function prepareCandidateForMatching(
   profile: any,
-  talentData: any
+  talentData: any,
+  culturalAssessment?: any
 ): CandidateForMatching {
   const twin = talentData?.careerDigitalTwin || {};
   return {
@@ -265,5 +278,11 @@ export function prepareCandidateForMatching(
     yearsExperience: talentData?.yearsExperience || twin?.experience?.total_years || 0,
     skills: talentData?.skills || [],
     verifiedSkills: talentData?.verifiedSkills || {},
+    culturalAssessment: culturalAssessment ? {
+      culturalFitVector: culturalAssessment.culturalFitVector,
+      workPersonality: culturalAssessment.workPersonality,
+      teamBehavior: culturalAssessment.teamBehavior,
+      motivationDrivers: culturalAssessment.motivationDrivers,
+    } : undefined,
   };
 }
