@@ -77,6 +77,10 @@ export interface IStorage {
   // Job postings enhanced
   getAllActiveJobPostings(): Promise<JobPosting[]>;
   getJobPostingById(jobId: string): Promise<JobPosting | undefined>;
+
+  // Profile retrieval
+  getProfileById(profileId: string): Promise<Profile | undefined>;
+  getAllTalentProfiles(): Promise<{ profile: Profile; talentData: TalentData | null }[]>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -293,6 +297,23 @@ export class DrizzleStorage implements IStorage {
   async getJobPostingById(jobId: string): Promise<JobPosting | undefined> {
     const [job] = await db.select().from(jobPostings).where(eq(jobPostings.id, jobId));
     return job;
+  }
+
+  // Profile retrieval
+  async getProfileById(profileId: string): Promise<Profile | undefined> {
+    const [profile] = await db.select().from(profiles).where(eq(profiles.id, profileId));
+    return profile;
+  }
+
+  async getAllTalentProfiles(): Promise<{ profile: Profile; talentData: TalentData | null }[]> {
+    const allProfiles = await db.select().from(profiles);
+    const talentProfiles = await Promise.all(
+      allProfiles.map(async (profile) => {
+        const talent = await this.getTalentDataByProfileId(profile.id);
+        return { profile, talentData: talent || null };
+      })
+    );
+    return talentProfiles.filter(p => p.talentData !== null);
   }
 }
 

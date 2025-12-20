@@ -1,0 +1,160 @@
+import streamlit as st
+import os
+import json
+from openai import OpenAI
+import concurrent.futures
+import random
+
+# --- This MUST be the first Streamlit command ---
+st.set_page_config(layout="wide", page_title="Daleel.ai - LLM Matching Engine Tester")
+
+# --- Configuration for OpenAI using Environment Variables ---
+@st.cache_resource
+def get_openai_client():
+    """Initializes and returns the OpenAI client from an environment variable."""
+    try:
+        # The os.getenv() function reliably reads the key set in your terminal.
+        api_key = os.getenv("OPENAI_API_KEY")
+        if not api_key:
+            print("ERROR: OPENAI_API_KEY environment variable not found!")
+            return None
+        
+        client = OpenAI(api_key=api_key)
+        # Validate the key by making a simple API call
+        client.models.list()
+        return client
+    except Exception as e:
+        # This error will be displayed in the UI if the key is invalid or not set
+        print(f"ERROR: Could not configure OpenAI. The API key is likely invalid. Error: {e}")
+        st.error(f"🔥 OpenAI API Connection Failed! Please check that you have set the OPENAI_API_KEY environment variable correctly in your terminal and restarted the app. Error: {e}")
+        return None
+
+openai_client = get_openai_client()
+
+# --- Weights for scoring ---
+WEIGHTS = {
+    "technical_skills": 0.35,
+    "experience_relevance": 0.30,
+    "culture_fit": 0.25,
+    "career_goals": 0.10,
+}
+
+# --- The Core LLM Evaluation Function ---
+def llm_evaluate_candidate(candidate, job_posting):
+    """Uses OpenAI to evaluate a single candidate against a job posting."""
+    if not openai_client:
+        return {
+            "candidate_id": candidate.get("personal_info", {}).get("full_name"), "total_score": round(random.uniform(50, 95), 2),
+            "score_breakdown": {
+                "technical_skills": {"score": random.randint(50, 100), "justification": "Fallback mode: OpenAI client not configured."},
+                "experience_relevance": {"score": random.randint(50, 100), "justification": "Fallback mode."},
+                "culture_fit": {"score": random.randint(50, 100), "justification": "Fallback mode."},
+                "career_goals": {"score": random.randint(50, 100), "justification": "Fallback mode."}
+            }
+        }
+
+    system_prompt = """
+    You are an expert HR and recruitment co-pilot specializing in the AEC (Architecture, Engineering, Construction) industry, specifically for BIM roles. Your task is to provide a rigorous, data-driven evaluation of a candidate's "Career Digital Twin" against a specific job posting. You must be objective and base your analysis strictly on the data provided.
+
+    Your Output MUST be a single, valid JSON object. Do not include any text, markdown formatting like ```json, or explanations before or after the JSON object. The JSON object must have the following structure:
+    {
+      "technical_skills": { "score": <integer, 0-100>, "justification": "<brief, 1-2 sentence explanation>" },
+      "experience_relevance": { "score": <integer, 0-100>, "justification": "<brief, 1-2 sentence explanation>" },
+      "culture_fit": { "score": <integer, 0-100>, "justification": "<brief, 1-2 sentence explanation>" },
+      "career_goals": { "score": <integer, 0-100>, "justification": "<brief, 1-2 sentence explanation>" }
+    }
+    """
+    user_prompt = f"Please evaluate the candidate based on the provided job posting.\n\nJOB POSTING DATA:\n{json.dumps(job_posting, indent=2)}\n\nCANDIDATE'S DIGITAL TWIN DATA:\n{json.dumps(candidate, indent=2)}"
+
+    try:
+        response = openai_client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}
+            ],
+            response_format={"type": "json_object"},
+            temperature=0.2
+        )
+        evaluation_json = json.loads(response.choices[0].message.content)
+        total_score = (
+            evaluation_json["technical_skills"]["score"] * WEIGHTS["technical_skills"] +
+            evaluation_json["experience_relevance"]["score"] * WEIGHTS["experience_relevance"] +
+            evaluation_json["culture_fit"]["score"] * WEIGHTS["culture_fit"] +
+            evaluation_json["career_goals"]["score"] * WEIGHTS["career_goals"]
+        )
+        return {
+            "candidate_id": candidate.get("personal_info", {}).get("full_name"),
+            "total_score": round(total_score, 2),
+            "score_breakdown": evaluation_json
+        }
+    except Exception as e:
+        st.error(f"Error evaluating candidate {candidate.get('personal_info', {}).get('full_name')} with OpenAI: {e}")
+        return None
+
+# --- Main Matching Function ---
+def find_top_matches_llm(job_posting, candidates, top_n=5):
+    """The main LLM-based matching engine. It evaluates candidates in parallel."""
+    scored_candidates = []
+    with st.spinner(f"🤖 AI Co-Pilot (powered by OpenAI) is evaluating {len(candidates)} candidates..."):
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            future_to_candidate = {executor.submit(llm_evaluate_candidate, c, job_posting): c for c in candidates}
+            for future in concurrent.futures.as_completed(future_to_candidate):
+                result = future.result()
+                if result:
+                    scored_candidates.append(result)
+    sorted_candidates = sorted(scored_candidates, key=lambda x: x["total_score"], reverse=True)
+    return sorted_candidates[:top_n]
+
+
+# --- SYNTHETIC DATA FOR TESTING ---
+DEFAULT_JOB_POSTING = { "job_title": "BIM Coordinator", "company_name": "Dar Al-Handasah (Shair and Partners)", "discipline": "bim_management", "required_experience_years": 4, "location": "Cairo, Egypt", "summary": "Seeking a proactive BIM Coordinator to manage and coordinate 3D models for large-scale, multi-disciplinary projects. The ideal candidate will ensure model integrity, lead clash detection sessions, and support the project team in leveraging BIM for efficiency and quality.", "required_technical_skills": [ "Autodesk Revit (Expert)", "Navisworks Manage (Expert)", "BIM 360 / Autodesk Construction Cloud (ACC)", "Clash Detection & Reporting", "Model Federation", "Dynamo (Basic Scripting)", "ISO 19650 Standards" ], "team_culture": ["Highly Collaborative", "Detail-Oriented", "Problem-Solving Focus"], "salary_range_usd": [1500, 2200] }
+DEFAULT_CANDIDATES = [ { "personal_info": {"full_name": "Amira Hosny", "location": "Giza, Egypt"}, "professional_summary": { "title": "BIM Coordinator", "discipline": "bim_management", "years_of_experience": 5, "summary": "Dedicated BIM Coordinator with 5 years of experience in leading multi-disciplinary coordination on complex hospitality and commercial projects. Proven expertise in clash detection, model management on BIM 360, and implementing ISO 19650 workflows to enhance project quality." }, "skills": { "technical_skills": { "BIM Authoring": ["Autodesk Revit (Architecture & MEP)"], "Coordination & Analysis": ["Navisworks Manage", "Clash Detection & Reporting", "Solibri"], "Collaboration Platforms": ["BIM 360 Docs", "Autodesk Construction Cloud (ACC)"], "Automation": ["Dynamo (Visual Scripting)"] }, "soft_skills": ["Communication", "Problem-Solving", "Attention to Detail", "Team Leadership"] }, "projects": [{"project_name": "Grand Egyptian Museum - MEP Coordination", "role": "Lead BIM Coordinator", "scope": ["Managed federation of 5+ discipline models", "Ran weekly clash detection meetings", "Developed project-specific BIM standards"]}], "career_preferences": { "desired_roles": ["Senior BIM Coordinator", "BIM Manager"], "industries": ["Design Consultancy", "Real Estate Development"], "preferred_team_culture": ["Collaborative", "Detail-Oriented", "Innovative"], "salary_expectation_usd": [1800, 2100] } }, { "personal_info": {"full_name": "Karim El-Masry", "location": "Dubai, UAE"}, "professional_summary": { "title": "BIM Manager", "discipline": "bim_management", "years_of_experience": 10, "summary": "Strategic BIM Manager with a decade of experience in developing and implementing corporate BIM strategies for a major contractor. Focused on high-level standards, team training, and digital transformation initiatives rather than day-to-day project coordination." }, "skills": { "technical_skills": { "Strategic BIM": ["ISO 19650 Implementation", "BEP Authoring", "Team Training"], "Software (High-Level)": ["Revit", "Navisworks Manage", "BIM 360 / ACC"], "Data Management": ["Power BI", "SQL"] }, "soft_skills": ["Strategic Planning", "Leadership", "Change Management"] }, "career_preferences": { "desired_roles": ["Head of Digital Construction", "Director of BIM"], "preferred_team_culture": ["Strategic", "Leadership-Focused", "Process-Driven"], "salary_expectation_usd": [4000, 5000] } }, { "personal_info": {"full_name": "Layla Tarek", "location": "Alexandria, Egypt"}, "professional_summary": { "title": "Junior BIM Specialist", "discipline": "bim_management", "years_of_experience": 2, "summary": "Enthusiastic and fast-learning BIM Specialist with 2 years of experience supporting senior coordinators. Proficient in Revit modeling and assisting with clash reports in Navisworks. Eager to grow into a full coordinator role." }, "skills": { "technical_skills": { "BIM Authoring": ["Autodesk Revit (Advanced)"], "Coordination (Assisting)": ["Navisworks Manage (Intermediate)", "BIM 360 Docs"], "Other": ["AutoCAD"] }, "soft_skills": ["Quick Learner", "Hardworking", "Collaborative"] }, "career_preferences": { "desired_roles": ["BIM Coordinator"], "preferred_team_culture": ["Mentorship-Focused", "Collaborative", "Problem-Solving Focus"], "salary_expectation_usd": [1000, 1400] } }, { "personal_info": {"full_name": "Omar Zidan", "location": "Cairo, Egypt"}, "professional_summary": { "title": "Computational BIM Specialist", "discipline": "bim_management", "years_of_experience": 4, "summary": "Specialist in computational design and BIM automation. My passion is writing scripts in Dynamo and Python to automate repetitive tasks in Revit and optimize design workflows. I have supported project teams but have not led coordination meetings." }, "skills": { "technical_skills": { "Automation & Scripting": ["Dynamo (Expert)", "Python for Revit (Intermediate)"], "BIM Software": ["Autodesk Revit (Expert)"], "Collaboration": ["BIM 360"] }, "soft_skills": ["Analytical Thinking", "Innovation", "Independent Work"] }, "career_preferences": { "desired_roles": ["BIM Automation Lead", "Computational Designer"], "preferred_team_culture": ["Innovative", "R&D Focused", "High-Autonomy"], "salary_expectation_usd": [2000, 2500] } }, { "personal_info": {"full_name": "Sara Fathy", "location": "Cairo, Egypt"}, "professional_summary": { "title": "Project Architect", "discipline": "architectural", "years_of_experience": 6, "summary": "Project Architect responsible for conceptual design, design development, and producing architectural drawings. I use Revit daily for all my design and documentation work and collaborate with other disciplines on BIM 360." }, "skills": { "technical_skills": { "Architectural Design": ["Conceptual Design", "Facade Detailing"], "Software": ["Autodesk Revit (Expert User)", "AutoCAD", "Adobe Suite", "BIM 360 Docs"] }, "soft_skills": ["Creativity", "Client Communication", "Project Leadership"] }, "career_preferences": { "desired_roles": ["Senior Architect", "Design Manager"], "preferred_team_culture": ["Design-Led", "Creative", "Collaborative"], "salary_expectation_usd": [2200, 2800] } } ]
+
+# --- Streamlit UI ---
+st.title("🧪 Daleel.ai LLM Matching Engine Tester")
+st.markdown("Use this tool to test the AI-powered matching logic. This version runs on **OpenAI**.")
+
+if not openai_client:
+    st.error("OpenAI client not configured. Please set the `OPENAI_API_KEY` environment variable in your terminal and restart the app.")
+else:
+    st.success("✅ OpenAI Client is configured and ready to use.")
+
+col1, col2 = st.columns(2)
+with col1:
+    st.subheader("Job Posting Data")
+    job_posting_json = st.text_area("Enter Job Posting JSON", height=500, value=json.dumps(DEFAULT_JOB_POSTING, indent=2))
+with col2:
+    st.subheader("Candidate Pool Data")
+    candidates_json = st.text_area("Enter Candidate Pool JSON (as a list)", height=500, value=json.dumps(DEFAULT_CANDIDATES, indent=2))
+
+if st.button("Reload Sample BIM Data", use_container_width=True):
+    pass
+
+st.markdown("---")
+
+if st.button("Run Matching Engine", type="primary", use_container_width=True, disabled=(not openai_client)):
+    try:
+        job_posting_data = json.loads(job_posting_json)
+        candidate_data = json.loads(candidates_json)
+        
+        top_matches = find_top_matches_llm(job_posting_data, candidate_data)
+        
+        st.subheader("🏆 Top Matches Found")
+        if top_matches:
+            for i, match in enumerate(top_matches):
+                st.markdown(f"### Rank #{i+1}: {match['candidate_id']} - Final Score: {match['total_score']}%")
+                with st.expander("View Detailed AI Justification"):
+                    st.json(match['score_breakdown'])
+                
+                for category, details in match['score_breakdown'].items():
+                    st.write(f"**{category.replace('_', ' ').title()} (Score: {details.get('score', 'N/A')})**")
+                    st.caption(details.get('justification', 'No justification provided.'))
+                st.markdown("---")
+        else:
+            st.error("No matches were returned. This could be due to API errors (check above) or if all candidates failed evaluation.")
+            
+    except json.JSONDecodeError:
+        st.error("Invalid JSON format. Please check the data in the text boxes.")
+    except Exception as e:
+        st.error(f"An unexpected error occurred during the run: {e}")

@@ -2,6 +2,14 @@ import { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { createMockDigitalTwin, careerDigitalTwinFullSchema } from "@shared/digitalTwinTypes";
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { 
+  evaluateCandidateWithLLM, 
+  evaluateMultipleCandidates, 
+  prepareJobForMatching, 
+  prepareCandidateForMatching,
+  MATCH_WEIGHTS,
+  CandidateMatchResult 
+} from "./aiMatchingService";
 
 const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || "");
 
@@ -441,6 +449,163 @@ export function registerAIRoutes(app: Express) {
       });
     } catch (error: any) {
       res.status(500).json({ error: "Failed to generate insights", details: error.message });
+    }
+  });
+
+  // ==========================================
+  // LLM-BASED MATCHING ENDPOINTS (Advanced AI Matching)
+  // ==========================================
+
+  // POST /api/employer/matches/evaluate - Evaluate candidates against a job using LLM
+  app.post("/api/employer/matches/evaluate", async (req: Request, res: Response) => {
+    try {
+      const { jobId, candidateIds, topN = 10 } = req.body;
+      const employerId = (req as any).session?.userId || "";
+
+      if (!jobId) {
+        return res.status(400).json({ error: "jobId is required" });
+      }
+
+      const job = await storage.getJobPostingById(jobId);
+      if (!job) {
+        return res.status(404).json({ error: "Job posting not found" });
+      }
+
+      const jobForMatching = prepareJobForMatching(job);
+      const allProfiles = await storage.getAllTalentProfiles();
+      
+      let candidatesToEvaluate = allProfiles;
+      if (candidateIds && candidateIds.length > 0) {
+        candidatesToEvaluate = allProfiles.filter((p: any) => 
+          candidateIds.includes(p.profile.userId)
+        );
+      }
+
+      if (candidatesToEvaluate.length === 0) {
+        return res.json({
+          success: true,
+          matches: [],
+          message: "No candidates found to evaluate",
+          weights: MATCH_WEIGHTS,
+        });
+      }
+
+      const candidatesForMatching = candidatesToEvaluate.map((item: any) => 
+        prepareCandidateForMatching(item.profile, item.talentData)
+      );
+
+      const results = await evaluateMultipleCandidates(
+        candidatesForMatching, 
+        jobForMatching,
+        3
+      );
+
+      const topResults = results.slice(0, topN);
+
+      for (const result of topResults) {
+        try {
+          await storage.createAiMatchResult({
+            talentId: result.profileId,
+            jobId: jobId,
+            matchScore: result.totalScore,
+            confidenceScore: Math.round(result.totalScore),
+            missingSkills: [],
+            riskFactors: [],
+            explanation: JSON.stringify(result.scoreBreakdown),
+          });
+        } catch (e) {
+          console.error("Failed to cache match result:", e);
+        }
+      }
+
+      res.json({
+        success: true,
+        jobId,
+        jobTitle: job.title,
+        matches: topResults,
+        totalEvaluated: candidatesToEvaluate.length,
+        weights: MATCH_WEIGHTS,
+        evaluatedAt: new Date().toISOString(),
+      });
+
+    } catch (error: any) {
+      console.error("LLM matching error:", error);
+      res.status(500).json({ error: "AI matching failed", details: error.message });
+    }
+  });
+
+  // GET /api/employer/matches/cached - Get cached match results for a job
+  app.get("/api/employer/matches/cached/:jobId", async (req: Request, res: Response) => {
+    try {
+      const { jobId } = req.params;
+      
+      const cachedResults = await storage.getAiMatchResultsByJob(jobId);
+      
+      const enrichedResults = await Promise.all(cachedResults.map(async (result) => {
+        const profile = await storage.getProfileById(result.talentId);
+        const talentData = await storage.getTalentDataByProfileId(result.talentId);
+        
+        return {
+          candidateId: profile?.userId,
+          candidateName: profile?.fullName || "Unknown",
+          profileId: result.talentId,
+          totalScore: result.matchScore,
+          scoreBreakdown: result.explanation ? JSON.parse(result.explanation) : null,
+          matchedAt: result.createdAt,
+        };
+      }));
+
+      res.json({
+        success: true,
+        jobId,
+        matches: enrichedResults.sort((a, b) => b.totalScore - a.totalScore),
+        fromCache: true,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch cached matches", details: error.message });
+    }
+  });
+
+  // POST /api/employer/matches/single - Evaluate a single candidate
+  app.post("/api/employer/matches/single", async (req: Request, res: Response) => {
+    try {
+      const { jobId, candidateProfileId } = req.body;
+
+      if (!jobId || !candidateProfileId) {
+        return res.status(400).json({ error: "jobId and candidateProfileId are required" });
+      }
+
+      const job = await storage.getJobPostingById(jobId);
+      if (!job) {
+        return res.status(404).json({ error: "Job posting not found" });
+      }
+
+      const profile = await storage.getProfileById(candidateProfileId);
+      const talentData = await storage.getTalentDataByProfileId(candidateProfileId);
+      
+      if (!profile) {
+        return res.status(404).json({ error: "Candidate not found" });
+      }
+
+      const jobForMatching = prepareJobForMatching(job);
+      const candidateForMatching = prepareCandidateForMatching(profile, talentData);
+
+      const result = await evaluateCandidateWithLLM(candidateForMatching, jobForMatching);
+
+      if (!result) {
+        return res.status(500).json({ error: "Failed to evaluate candidate" });
+      }
+
+      res.json({
+        success: true,
+        job: { id: job.id, title: job.title },
+        evaluation: result,
+        weights: MATCH_WEIGHTS,
+      });
+
+    } catch (error: any) {
+      console.error("Single candidate evaluation error:", error);
+      res.status(500).json({ error: "Evaluation failed", details: error.message });
     }
   });
 }
