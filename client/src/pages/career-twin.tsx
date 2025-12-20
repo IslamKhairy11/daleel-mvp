@@ -31,7 +31,12 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
 
   const twin = talentData?.careerDigitalTwin || {};
   const identity = twin.identity || {};
-  const skills = twin.skills || {};
+  const rawSkills = twin.skills || {};
+  const skills = {
+    technical_skills: Array.isArray(rawSkills.technical_skills) ? rawSkills.technical_skills : [],
+    soft_skills: Array.isArray(rawSkills.soft_skills) ? rawSkills.soft_skills : [],
+    certifications: Array.isArray(rawSkills.certifications) ? rawSkills.certifications : [],
+  };
   const experience = twin.experience || {};
   const certifications = twin.certifications || {};
   const projects = twin.projects || {};
