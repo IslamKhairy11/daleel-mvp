@@ -495,52 +495,91 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
                             {culturalFit.archetype === "Innovator" && "You drive change and creative solutions"}
                             {culturalFit.archetype === "Collaborator" && "You excel in team environments"}
                             {culturalFit.archetype === "Analyst" && "You bring data-driven precision"}
+                            {culturalFit.archetype === "Leader" && "You guide teams and inspire others"}
+                            {culturalFit.archetype === "Specialist" && "You bring deep expertise and mastery"}
+                            {culturalFit.archetype === "Balanced Professional" && "You adapt to varied work situations"}
                           </p>
                         </div>
                       </div>
 
-                      {culturalFit.work_style && (
+                      {culturalFit.cultural_fit_vector && (
                         <div>
-                          <h4 className="font-medium mb-3">Work Style</h4>
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="p-3 bg-muted rounded-lg">
-                              <p className="text-sm text-muted-foreground">Collaboration</p>
-                              <p className="font-medium">{culturalFit.work_style.collaboration_preference || "Balanced"}</p>
-                            </div>
-                            <div className="p-3 bg-muted rounded-lg">
-                              <p className="text-sm text-muted-foreground">Communication</p>
-                              <p className="font-medium">{culturalFit.work_style.communication_style || "Direct"}</p>
-                            </div>
-                            <div className="p-3 bg-muted rounded-lg">
-                              <p className="text-sm text-muted-foreground">Decision Making</p>
-                              <p className="font-medium">{culturalFit.work_style.decision_making || "Data-driven"}</p>
-                            </div>
-                            <div className="p-3 bg-muted rounded-lg">
-                              <p className="text-sm text-muted-foreground">Work Environment</p>
-                              <p className="font-medium">{culturalFit.work_style.environment_preference || "Flexible"}</p>
-                            </div>
+                          <h4 className="font-medium mb-3">Cultural Fit Scores</h4>
+                          <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                            {Object.entries(culturalFit.cultural_fit_vector).map(([key, value]: [string, any]) => (
+                              <div key={key} className="bg-gray-50 rounded-lg p-3 text-center">
+                                <div className="text-xl font-bold text-teal-600 mb-1">
+                                  {Math.round(Number(value) * 100)}%
+                                </div>
+                                <div className="text-xs text-muted-foreground capitalize">
+                                  {key.replace(/_/g, " ")}
+                                </div>
+                              </div>
+                            ))}
                           </div>
                         </div>
                       )}
 
-                      {culturalFit.values?.length > 0 && (
-                        <div>
-                          <h4 className="font-medium mb-3">Core Values</h4>
-                          <div className="flex flex-wrap gap-2">
-                            {culturalFit.values.map((value: string, index: number) => (
-                              <Badge key={index} variant="outline" className="px-3 py-1">
-                                {value}
-                              </Badge>
+                      {culturalFit.work_personality && (
+                        <div className="bg-purple-50 rounded-lg p-4">
+                          <h4 className="font-medium text-purple-700 mb-3">Work Personality</h4>
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                            {Object.entries(culturalFit.work_personality).map(([key, value]: [string, any]) => (
+                              <div key={key} className="flex items-center justify-between">
+                                <span className="text-sm text-gray-600 capitalize">{key.replace(/_/g, " ")}</span>
+                                <span className="text-sm font-medium">{Math.round(Number(value) * 100)}%</span>
+                              </div>
                             ))}
                           </div>
                         </div>
+                      )}
+
+                      {culturalFit.motivation_drivers && (
+                        <div className="bg-teal-50 rounded-lg p-4">
+                          <h4 className="font-medium text-teal-700 mb-3">Motivation Drivers</h4>
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                            {Object.entries(culturalFit.motivation_drivers).map(([key, value]: [string, any]) => (
+                              <div key={key} className="flex items-center justify-between">
+                                <span className="text-sm text-gray-600 capitalize">{key.replace(/_/g, " ")}</span>
+                                <span className="text-sm font-medium">{Math.round(Number(value) * 100)}%</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid md:grid-cols-3 gap-4">
+                        {culturalFit.team_behavior?.primary_team_role && (
+                          <div className="p-3 bg-green-50 rounded-lg">
+                            <p className="text-sm text-green-600 mb-1">Team Role</p>
+                            <p className="font-medium capitalize">{String(culturalFit.team_behavior.primary_team_role).replace(/_/g, " ")}</p>
+                          </div>
+                        )}
+                        {culturalFit.communication_style?.conflict_response && (
+                          <div className="p-3 bg-yellow-50 rounded-lg">
+                            <p className="text-sm text-yellow-600 mb-1">Communication Style</p>
+                            <p className="font-medium capitalize">{String(culturalFit.communication_style.conflict_response).replace(/_/g, " ")}</p>
+                          </div>
+                        )}
+                        {culturalFit.pressure_profile?.risk_appetite && (
+                          <div className="p-3 bg-red-50 rounded-lg">
+                            <p className="text-sm text-red-600 mb-1">Risk Approach</p>
+                            <p className="font-medium capitalize">{String(culturalFit.pressure_profile.risk_appetite).replace(/_/g, " ")}</p>
+                          </div>
+                        )}
+                      </div>
+
+                      {culturalFit.assessed_at && (
+                        <p className="text-xs text-muted-foreground text-right">
+                          Assessed on {new Date(culturalFit.assessed_at).toLocaleDateString()}
+                        </p>
                       )}
                     </div>
                   ) : (
                     <div className="text-center py-8 text-muted-foreground">
                       <User className="h-12 w-12 mx-auto mb-3 opacity-50" />
                       <p>Cultural profile not completed</p>
-                      <Link href="/">
+                      <Link href="/talent/cultural-assessment">
                         <Button variant="link" className="mt-2">Complete Assessment</Button>
                       </Link>
                     </div>

@@ -342,23 +342,56 @@ export class DrizzleStorage implements IStorage {
       const currentTwin = existing.careerDigitalTwin || {};
       const updatedTwin = {
         ...currentTwin,
+        cultural_fit: {
+          archetype: determineArchetype(result),
+          cultural_fit_vector: result.cultural_fit_vector,
+          work_personality: result.work_personality,
+          work_style: result.work_style,
+          team_behavior: result.team_behavior,
+          communication_style: result.communication_style,
+          values_profile: result.values_profile,
+          pressure_profile: result.pressure_profile,
+          motivation_drivers: result.motivation_drivers,
+          assessed_at: new Date().toISOString(),
+        },
         assessment_scores: {
           ...currentTwin.assessment_scores,
           cultural_fit: {
-            team_orientation: Math.round(result.cultural_fit_vector?.team_compatibility * 100) || 75,
+            team_orientation: Math.round((result.cultural_fit_vector?.team_compatibility || 0.75) * 100),
             innovation: Math.round((result.values_profile?.innovation || 0.7) * 100),
-            adaptability: Math.round(result.cultural_fit_vector?.culture_adaptability * 100) || 70,
+            adaptability: Math.round((result.cultural_fit_vector?.culture_adaptability || 0.7) * 100),
             communication_style: result.communication_style?.conflict_response || "adaptive",
+            work_discipline: Math.round((result.cultural_fit_vector?.work_discipline || 0.7) * 100),
+            leadership_potential: Math.round((result.cultural_fit_vector?.leadership_potential || 0.7) * 100),
+            pressure_resilience: Math.round((result.cultural_fit_vector?.pressure_resilience || 0.7) * 100),
           },
           personality: {
-            MBTI_type: undefined,
-            work_style: result.work_style?.planning_orientation > 0.6 ? "structured" : "flexible",
+            work_style: (result.work_style?.planning_orientation || 0.5) > 0.6 ? "structured" : "flexible",
+            conscientiousness: Math.round((result.work_personality?.conscientiousness || 0.7) * 100),
+            openness: Math.round((result.work_personality?.openness_to_change || 0.7) * 100),
+            stress_tolerance: Math.round((result.work_personality?.stress_tolerance || 0.7) * 100),
+            collaboration: Math.round((result.work_personality?.collaboration || 0.7) * 100),
           },
         },
       };
       await db.update(talentData).set({ careerDigitalTwin: updatedTwin as any }).where(eq(talentData.profileId, profileId));
     }
   }
+}
+
+function determineArchetype(result: any): string {
+  const vector = result.cultural_fit_vector || {};
+  const leadership = vector.leadership_potential || 0.5;
+  const teamCompat = vector.team_compatibility || 0.5;
+  const workDiscipline = vector.work_discipline || 0.5;
+  const cultureAdapt = vector.culture_adaptability || 0.5;
+  
+  if (leadership > 0.7 && teamCompat > 0.6) return "Leader";
+  if (teamCompat > 0.75) return "Collaborator";
+  if (workDiscipline > 0.75) return "Analyst";
+  if (cultureAdapt > 0.75 && result.values_profile?.innovation > 0.7) return "Innovator";
+  if (result.motivation_drivers?.mastery > 0.7) return "Specialist";
+  return "Balanced Professional";
 }
 
 export const storage = new DrizzleStorage();

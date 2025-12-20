@@ -65,7 +65,11 @@ export default function CulturalAssessment() {
       setResult(data.result);
       setShowResults(true);
       queryClient.invalidateQueries({ queryKey: ['/api/cultural-assessment/result'] });
-      toast({ title: "Assessment Complete", description: "Your cultural profile has been generated" });
+      queryClient.invalidateQueries({ predicate: (query) => 
+        query.queryKey[0]?.toString().includes('/api/talent/profile') ||
+        query.queryKey[0]?.toString().includes('/api/digital-twin')
+      });
+      toast({ title: "Assessment Complete", description: "Your cultural profile has been generated and saved to your Career Digital Twin" });
     },
     onError: (error: any) => {
       toast({ title: "Submission Failed", description: error.message, variant: "destructive" });
@@ -150,30 +154,72 @@ export default function CulturalAssessment() {
               </div>
 
               <div className="grid md:grid-cols-2 gap-6">
-                <div>
-                  <h4 className="font-medium text-gray-700 mb-3">Work Personality</h4>
+                <div className="bg-purple-50 rounded-lg p-4">
+                  <h4 className="font-medium text-purple-700 mb-3 flex items-center gap-2">
+                    <Brain className="h-4 w-4" />
+                    Work Personality
+                  </h4>
                   <div className="space-y-2">
-                    {Object.entries(result.work_personality).map(([key, value]) => (
+                    {Object.entries(result.work_personality || {}).map(([key, value]) => (
                       <div key={key} className="flex items-center justify-between">
                         <span className="text-sm text-gray-600 capitalize">{key.replace(/_/g, " ")}</span>
                         <div className="flex items-center gap-2">
-                          <Progress value={value * 100} className="w-24 h-2" />
-                          <span className="text-sm font-medium w-12 text-right">{Math.round(value * 100)}%</span>
+                          <Progress value={Number(value) * 100} className="w-24 h-2" />
+                          <span className="text-sm font-medium w-12 text-right">{Math.round(Number(value) * 100)}%</span>
                         </div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div>
-                  <h4 className="font-medium text-gray-700 mb-3">Motivation Drivers</h4>
+                <div className="bg-teal-50 rounded-lg p-4">
+                  <h4 className="font-medium text-teal-700 mb-3 flex items-center gap-2">
+                    <Target className="h-4 w-4" />
+                    Motivation Drivers
+                  </h4>
                   <div className="space-y-2">
-                    {Object.entries(result.motivation_drivers).map(([key, value]) => (
+                    {Object.entries(result.motivation_drivers || {}).map(([key, value]) => (
                       <div key={key} className="flex items-center justify-between">
                         <span className="text-sm text-gray-600 capitalize">{key.replace(/_/g, " ")}</span>
                         <div className="flex items-center gap-2">
-                          <Progress value={value * 100} className="w-24 h-2" />
-                          <span className="text-sm font-medium w-12 text-right">{Math.round(value * 100)}%</span>
+                          <Progress value={Number(value) * 100} className="w-24 h-2" />
+                          <span className="text-sm font-medium w-12 text-right">{Math.round(Number(value) * 100)}%</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-blue-50 rounded-lg p-4">
+                  <h4 className="font-medium text-blue-700 mb-3 flex items-center gap-2">
+                    <Target className="h-4 w-4" />
+                    Work Style
+                  </h4>
+                  <div className="space-y-2">
+                    {Object.entries(result.work_style || {}).map(([key, value]) => (
+                      <div key={key} className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600 capitalize">{key.replace(/_/g, " ")}</span>
+                        <div className="flex items-center gap-2">
+                          <Progress value={Number(value) * 100} className="w-24 h-2" />
+                          <span className="text-sm font-medium w-12 text-right">{Math.round(Number(value) * 100)}%</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-pink-50 rounded-lg p-4">
+                  <h4 className="font-medium text-pink-700 mb-3 flex items-center gap-2">
+                    <Heart className="h-4 w-4" />
+                    Values Profile
+                  </h4>
+                  <div className="space-y-2">
+                    {Object.entries(result.values_profile || {}).map(([key, value]) => (
+                      <div key={key} className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600 capitalize">{key.replace(/_/g, " ")}</span>
+                        <div className="flex items-center gap-2">
+                          <Progress value={Number(value) * 100} className="w-24 h-2" />
+                          <span className="text-sm font-medium w-12 text-right">{Math.round(Number(value) * 100)}%</span>
                         </div>
                       </div>
                     ))}
@@ -181,19 +227,46 @@ export default function CulturalAssessment() {
                 </div>
               </div>
 
-              <div className="mt-8 p-4 bg-teal-50 rounded-lg">
-                <div className="flex items-center gap-3 mb-2">
-                  <Users className="h-5 w-5 text-teal-600" />
-                  <span className="font-medium">Team Role</span>
+              <div className="grid md:grid-cols-3 gap-4 mt-6">
+                <div className="p-4 bg-green-50 rounded-lg">
+                  <div className="flex items-center gap-3 mb-2">
+                    <Users className="h-5 w-5 text-green-600" />
+                    <span className="font-medium text-green-700">Team Role</span>
+                  </div>
+                  <Badge className="bg-green-600 capitalize">
+                    {String(result.team_behavior?.primary_team_role || "Specialist").replace(/_/g, " ")}
+                  </Badge>
                 </div>
-                <Badge className="bg-teal-600 capitalize">
-                  {String(result.team_behavior.primary_team_role || "Specialist Executor").replace(/_/g, " ")}
-                </Badge>
+
+                <div className="p-4 bg-yellow-50 rounded-lg">
+                  <div className="flex items-center gap-3 mb-2">
+                    <Zap className="h-5 w-5 text-yellow-600" />
+                    <span className="font-medium text-yellow-700">Communication</span>
+                  </div>
+                  <Badge className="bg-yellow-600 capitalize">
+                    {String(result.communication_style?.conflict_response || "Collaborative").replace(/_/g, " ")}
+                  </Badge>
+                </div>
+
+                <div className="p-4 bg-red-50 rounded-lg">
+                  <div className="flex items-center gap-3 mb-2">
+                    <Shield className="h-5 w-5 text-red-600" />
+                    <span className="font-medium text-red-700">Risk Approach</span>
+                  </div>
+                  <Badge className="bg-red-600 capitalize">
+                    {String(result.pressure_profile?.risk_appetite || "Moderate").replace(/_/g, " ")}
+                  </Badge>
+                </div>
               </div>
 
               <div className="mt-6 flex gap-4">
+                <Link href="/career-twin">
+                  <Button className="bg-teal-600 hover:bg-teal-700" data-testid="button-view-twin">
+                    View Career Digital Twin
+                  </Button>
+                </Link>
                 <Link href="/talent/dashboard">
-                  <Button className="bg-teal-600 hover:bg-teal-700" data-testid="button-back-dashboard">
+                  <Button variant="outline" data-testid="button-back-dashboard">
                     Back to Dashboard
                   </Button>
                 </Link>
