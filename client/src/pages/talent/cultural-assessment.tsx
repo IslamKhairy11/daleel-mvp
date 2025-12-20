@@ -65,10 +65,10 @@ export default function CulturalAssessment() {
       setResult(data.result);
       setShowResults(true);
       queryClient.invalidateQueries({ queryKey: ['/api/cultural-assessment/result'] });
-      queryClient.invalidateQueries({ predicate: (query) => 
-        query.queryKey[0]?.toString().includes('/api/talent/profile') ||
-        query.queryKey[0]?.toString().includes('/api/digital-twin')
-      });
+      queryClient.invalidateQueries({ predicate: (query) => {
+        const key = query.queryKey[0]?.toString() || '';
+        return key.includes('/api/talent/profile') || key.includes('/api/digital-twin');
+      }});
       toast({ title: "Assessment Complete", description: "Your cultural profile has been generated and saved to your Career Digital Twin" });
     },
     onError: (error: any) => {
