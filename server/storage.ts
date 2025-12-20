@@ -2,10 +2,11 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { 
   users, profiles, talentData, employerData, assessmentSessions, jobPostings,
-  syncEvents, aiMatchResults, skillGapAnalysis, culturalAssessments,
+  syncEvents, aiMatchResults, skillGapAnalysis, culturalAssessments, userIntegrations, userSettings,
   type User, type InsertUser, type Profile, type TalentData, type EmployerData,
   type AssessmentSession, type JobPosting, type SyncEvent, type AiMatchResult, type SkillGapAnalysisRecord,
-  type CulturalAssessment, type InsertCulturalAssessment
+  type CulturalAssessment, type InsertCulturalAssessment, type UserIntegration, type InsertUserIntegration,
+  type UserSettings
 } from "@shared/schema";
 import { eq, and, desc } from "drizzle-orm";
 import bcrypt from "bcrypt";
@@ -87,6 +88,20 @@ export interface IStorage {
   createCulturalAssessment(data: InsertCulturalAssessment): Promise<CulturalAssessment>;
   getCulturalAssessmentByUserId(userId: string): Promise<CulturalAssessment | undefined>;
   updateTalentDataCulturalAssessment(profileId: string, result: any): Promise<void>;
+
+  // User integrations (OAuth)
+  upsertUserIntegration(data: InsertUserIntegration): Promise<UserIntegration>;
+  getUserIntegration(userId: string, provider: string): Promise<UserIntegration | undefined>;
+  getAllUserIntegrations(userId: string): Promise<UserIntegration[]>;
+  updateUserIntegration(userId: string, provider: string, updates: Partial<UserIntegration>): Promise<UserIntegration>;
+  deleteUserIntegration(userId: string, provider: string): Promise<void>;
+
+  // Account management
+  deleteUserAccount(userId: string): Promise<void>;
+
+  // User settings
+  getUserSettings(userId: string): Promise<UserSettings | undefined>;
+  upsertUserSettings(userId: string, settings: Partial<UserSettings>): Promise<UserSettings>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -376,6 +391,113 @@ export class DrizzleStorage implements IStorage {
       };
       await db.update(talentData).set({ careerDigitalTwin: updatedTwin as any }).where(eq(talentData.profileId, profileId));
     }
+  }
+
+  async upsertUserIntegration(data: InsertUserIntegration): Promise<UserIntegration> {
+    const existing = await this.getUserIntegration(data.userId, data.provider);
+    
+    if (existing) {
+      const [updated] = await db.update(userIntegrations)
+        .set({
+          ...(data as any),
+          updatedAt: new Date(),
+        })
+        .where(and(
+          eq(userIntegrations.userId, data.userId),
+          eq(userIntegrations.provider, data.provider)
+        ))
+        .returning();
+      return updated;
+    }
+    
+    const [integration] = await db.insert(userIntegrations).values(data as any).returning();
+    return integration;
+  }
+
+  async getUserIntegration(userId: string, provider: string): Promise<UserIntegration | undefined> {
+    const [integration] = await db.select().from(userIntegrations)
+      .where(and(
+        eq(userIntegrations.userId, userId),
+        eq(userIntegrations.provider, provider as any)
+      ));
+    return integration;
+  }
+
+  async getAllUserIntegrations(userId: string): Promise<UserIntegration[]> {
+    return await db.select().from(userIntegrations)
+      .where(eq(userIntegrations.userId, userId));
+  }
+
+  async updateUserIntegration(userId: string, provider: string, updates: Partial<UserIntegration>): Promise<UserIntegration> {
+    const [updated] = await db.update(userIntegrations)
+      .set({
+        ...(updates as any),
+        updatedAt: new Date(),
+      })
+      .where(and(
+        eq(userIntegrations.userId, userId),
+        eq(userIntegrations.provider, provider as any)
+      ))
+      .returning();
+    return updated;
+  }
+
+  async deleteUserIntegration(userId: string, provider: string): Promise<void> {
+    await db.delete(userIntegrations)
+      .where(and(
+        eq(userIntegrations.userId, userId),
+        eq(userIntegrations.provider, provider as any)
+      ));
+  }
+
+  async deleteUserAccount(userId: string): Promise<void> {
+    const profile = await this.getProfileByUserId(userId);
+    
+    if (profile) {
+      await db.delete(talentData).where(eq(talentData.profileId, profile.id));
+      await db.delete(employerData).where(eq(employerData.profileId, profile.id));
+    }
+    
+    await db.delete(userSettings).where(eq(userSettings.userId, userId));
+    await db.delete(userIntegrations).where(eq(userIntegrations.userId, userId));
+    await db.delete(culturalAssessments).where(eq(culturalAssessments.userId, userId));
+    await db.delete(assessmentSessions).where(eq(assessmentSessions.userId, userId));
+    await db.delete(syncEvents).where(eq(syncEvents.userId, userId));
+    await db.delete(aiMatchResults).where(eq(aiMatchResults.talentId, userId));
+    await db.delete(skillGapAnalysis).where(eq(skillGapAnalysis.userId, userId));
+    
+    if (profile) {
+      await db.delete(profiles).where(eq(profiles.id, profile.id));
+    }
+    
+    await db.delete(users).where(eq(users.id, userId));
+  }
+
+  async getUserSettings(userId: string): Promise<UserSettings | undefined> {
+    const [settings] = await db.select().from(userSettings)
+      .where(eq(userSettings.userId, userId));
+    return settings;
+  }
+
+  async upsertUserSettings(userId: string, settings: Partial<UserSettings>): Promise<UserSettings> {
+    const existing = await this.getUserSettings(userId);
+    
+    if (existing) {
+      const [updated] = await db.update(userSettings)
+        .set({
+          ...settings,
+          updatedAt: new Date(),
+        })
+        .where(eq(userSettings.userId, userId))
+        .returning();
+      return updated;
+    }
+    
+    const [created] = await db.insert(userSettings).values({
+      userId,
+      ...settings,
+    } as any).returning();
+    return created;
   }
 }
 

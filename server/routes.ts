@@ -12,6 +12,7 @@ import fs from "fs";
 import { parseCVWithAI } from "./cvParser";
 import { registerAIRoutes } from "./aiRoutes";
 import culturalAssessmentRoutes from "./culturalAssessmentRoutes";
+import oauthRoutes from "./oauthRoutes";
 
 // Configure multer for file uploads
 const storage_config = multer.memoryStorage(); // Store files in memory for simplicity
@@ -1043,6 +1044,149 @@ Requirements:
 
   // Cultural Assessment routes
   app.use("/api/cultural-assessment", culturalAssessmentRoutes);
+
+  // OAuth routes for external integrations
+  app.use("/api/oauth", oauthRoutes);
+
+  // Save user settings (notifications and privacy)
+  app.put("/api/profile/:profileId/settings", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId;
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { notificationSettings, privacySettings } = req.body;
+      
+      const savedSettings = await storage.upsertUserSettings(userId, {
+        emailAlerts: notificationSettings?.emailAlerts ?? true,
+        jobMatches: notificationSettings?.jobMatches ?? true,
+        profileViews: notificationSettings?.profileViews ?? false,
+        weeklyDigest: notificationSettings?.weeklyDigest ?? true,
+        profileVisible: privacySettings?.profileVisible ?? true,
+        showEmail: privacySettings?.showEmail ?? false,
+        showPhone: privacySettings?.showPhone ?? false,
+        allowMessages: privacySettings?.allowMessages ?? true,
+      });
+      
+      res.json({ 
+        success: true, 
+        message: "Settings saved successfully",
+        settings: savedSettings 
+      });
+    } catch (error) {
+      console.error("Failed to save settings:", error);
+      res.status(500).json({ error: "Failed to save settings" });
+    }
+  });
+
+  // Get user settings
+  app.get("/api/profile/:profileId/settings", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId;
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const settings = await storage.getUserSettings(userId);
+      
+      if (!settings) {
+        return res.json({
+          notificationSettings: {
+            emailAlerts: true,
+            jobMatches: true,
+            profileViews: false,
+            weeklyDigest: true,
+          },
+          privacySettings: {
+            profileVisible: true,
+            showEmail: false,
+            showPhone: false,
+            allowMessages: true,
+          },
+        });
+      }
+      
+      res.json({
+        notificationSettings: {
+          emailAlerts: settings.emailAlerts,
+          jobMatches: settings.jobMatches,
+          profileViews: settings.profileViews,
+          weeklyDigest: settings.weeklyDigest,
+        },
+        privacySettings: {
+          profileVisible: settings.profileVisible,
+          showEmail: settings.showEmail,
+          showPhone: settings.showPhone,
+          allowMessages: settings.allowMessages,
+        },
+      });
+    } catch (error) {
+      console.error("Failed to get settings:", error);
+      res.status(500).json({ error: "Failed to get settings" });
+    }
+  });
+
+  // Delete user account
+  app.delete("/api/auth/account", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId;
+      
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      // Delete user and all associated data
+      await storage.deleteUserAccount(userId);
+      
+      // Destroy session
+      req.session.destroy((err) => {
+        if (err) {
+          console.error("Session destruction error:", err);
+        }
+      });
+      
+      res.json({ success: true, message: "Account deleted successfully" });
+    } catch (error) {
+      console.error("Failed to delete account:", error);
+      res.status(500).json({ error: "Failed to delete account" });
+    }
+  });
+
+  // Digital twin status endpoint for settings page
+  app.get("/api/digital-twin/:profileId/status", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId;
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const integrations = await storage.getAllUserIntegrations(userId);
+      
+      const integrationStatus: Record<string, any> = {};
+      const providers = ["linkedin", "github", "autodesk", "google_calendar", "coursera"];
+      
+      for (const provider of providers) {
+        const integration = integrations.find((i: any) => i.provider === provider);
+        if (!integration) {
+          integrationStatus[provider] = { connected: false, status: "disconnected" };
+        } else {
+          const isExpired = integration.tokenExpiresAt && new Date(integration.tokenExpiresAt) < new Date();
+          integrationStatus[provider] = {
+            connected: integration.status === "connected" && !isExpired,
+            status: isExpired ? "expired" : integration.status,
+            lastSyncAt: integration.lastSyncAt,
+            providerEmail: integration.providerEmail,
+          };
+        }
+      }
+      
+      res.json({ integrations: integrationStatus });
+    } catch (error) {
+      console.error("Failed to get digital twin status:", error);
+      res.status(500).json({ error: "Failed to get status" });
+    }
+  });
 
   const httpServer = createServer(app);
   return httpServer;

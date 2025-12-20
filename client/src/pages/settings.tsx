@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,17 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { 
   ArrowLeft, Loader2, Settings as SettingsIcon, User, Bell, Shield, 
   Link as LinkIcon, Github, Linkedin, Building, Calendar, BookOpen,
@@ -24,6 +35,7 @@ interface SettingsPageProps {
 
 export default function SettingsPage({ user, profile }: SettingsPageProps) {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [notificationSettings, setNotificationSettings] = useState({
     emailAlerts: true,
     jobMatches: true,
@@ -43,32 +55,135 @@ export default function SettingsPage({ user, profile }: SettingsPageProps) {
     enabled: !!profile?.id,
   });
 
-  const syncMutation = useMutation({
-    mutationFn: async (source: string) => {
-      const endpoints: Record<string, string> = {
-        linkedin: '/api/sync/linkedin',
-        github: '/api/sync/github',
-        autodesk: '/api/sync/autodesk',
-        google_calendar: '/api/sync/google-calendar',
-        coursera: '/api/sync/learning',
-      };
-      const response = await apiRequest("POST", endpoints[source], {
-        userId: user?.id,
-        accessToken: "mock_token",
-      });
+  const { data: savedSettings } = useQuery<any>({
+    queryKey: [`/api/profile/${profile?.id}/settings`],
+    enabled: !!profile?.id,
+  });
+
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+
+  useEffect(() => {
+    if (savedSettings && !savedSettings.error && !settingsLoaded) {
+      if (savedSettings.notificationSettings) {
+        setNotificationSettings(savedSettings.notificationSettings);
+      }
+      if (savedSettings.privacySettings) {
+        setPrivacySettings(savedSettings.privacySettings);
+      }
+      setSettingsLoaded(true);
+    }
+  }, [savedSettings, settingsLoaded]);
+
+  const connectMutation = useMutation({
+    mutationFn: async (provider: string) => {
+      const response = await apiRequest("GET", `/api/oauth/${provider}/connect`, undefined);
       return response.json();
     },
-    onSuccess: (data, source) => {
+    onSuccess: (data) => {
+      if (data.authUrl) {
+        window.location.href = data.authUrl;
+      } else if (data.error) {
+        toast({
+          title: "Configuration Required",
+          description: data.message || `${data.provider} integration requires API credentials to be configured.`,
+          variant: "destructive",
+        });
+      }
+    },
+    onError: (error: any) => {
       toast({
-        title: "Sync started",
-        description: `Started syncing data from ${source}`,
+        title: "Connection Failed",
+        description: error.message || "Failed to start connection. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: async (provider: string) => {
+      const response = await apiRequest("POST", `/api/oauth/${provider}/disconnect`, {});
+      return response.json();
+    },
+    onSuccess: (data, provider) => {
+      toast({
+        title: "Disconnected",
+        description: `${provider} has been disconnected successfully.`,
       });
       queryClient.invalidateQueries({ queryKey: [`/api/digital-twin/${profile?.id}/status`] });
     },
     onError: (error) => {
       toast({
-        title: "Sync failed",
-        description: "Failed to start data sync. Please try again.",
+        title: "Disconnect Failed",
+        description: "Failed to disconnect. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const syncMutation = useMutation({
+    mutationFn: async (provider: string) => {
+      const response = await apiRequest("POST", `/api/oauth/${provider}/sync`, {});
+      return response.json();
+    },
+    onSuccess: (data, provider) => {
+      toast({
+        title: "Sync Complete",
+        description: `Data from ${provider} has been synced to your Career Digital Twin.`,
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/digital-twin/${profile?.id}/status`] });
+      queryClient.invalidateQueries({ predicate: (query) => {
+        const key = query.queryKey[0]?.toString() || '';
+        return key.includes('/api/talent/profile');
+      }});
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Sync Failed",
+        description: error.message || "Failed to sync data. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const saveSettingsMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("PUT", `/api/profile/${profile?.id}/settings`, {
+        notificationSettings,
+        privacySettings,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Settings Saved",
+        description: "Your preferences have been updated successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Save Failed",
+        description: "Failed to save settings. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteAccountMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("DELETE", `/api/auth/account`, {});
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Account Deleted",
+        description: "Your account has been permanently deleted.",
+      });
+      setLocation("/");
+    },
+    onError: () => {
+      toast({
+        title: "Deletion Failed",
+        description: "Failed to delete account. Please try again.",
         variant: "destructive",
       });
     },
@@ -239,12 +354,31 @@ export default function SettingsPage({ user, profile }: SettingsPageProps) {
                             )}
                             <span className="ml-2">Sync</span>
                           </Button>
-                          <Button variant="ghost" size="sm" data-testid={`button-disconnect-${integration.id}`}>
-                            Disconnect
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => disconnectMutation.mutate(integration.id)}
+                            disabled={disconnectMutation.isPending}
+                            data-testid={`button-disconnect-${integration.id}`}
+                          >
+                            {disconnectMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              "Disconnect"
+                            )}
                           </Button>
                         </>
                       ) : (
-                        <Button size="sm" data-testid={`button-connect-${integration.id}`}>
+                        <Button 
+                          size="sm" 
+                          onClick={() => connectMutation.mutate(integration.id)}
+                          disabled={connectMutation.isPending}
+                          className="bg-teal-600 hover:bg-teal-700"
+                          data-testid={`button-connect-${integration.id}`}
+                        >
+                          {connectMutation.isPending ? (
+                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          ) : null}
                           Connect
                           <ExternalLink className="h-4 w-4 ml-2" />
                         </Button>
@@ -395,17 +529,59 @@ export default function SettingsPage({ user, profile }: SettingsPageProps) {
                 <Label>Delete Account</Label>
                 <p className="text-sm text-muted-foreground">Permanently delete your account and all data</p>
               </div>
-              <Button variant="destructive" size="sm" data-testid="button-delete-account">
-                <Trash2 className="h-4 w-4 mr-2" />
-                Delete Account
-              </Button>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="destructive" size="sm" data-testid="button-delete-account">
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete Account
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This action cannot be undone. This will permanently delete your account
+                      and remove all your data including your Career Digital Twin, assessments,
+                      and job applications.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction 
+                      onClick={() => deleteAccountMutation.mutate()}
+                      className="bg-red-600 hover:bg-red-700"
+                    >
+                      {deleteAccountMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      ) : null}
+                      Delete Account
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </div>
           </CardContent>
         </Card>
 
         <div className="flex justify-end gap-3">
-          <Button variant="outline" data-testid="button-cancel">Cancel</Button>
-          <Button data-testid="button-save-settings">Save Changes</Button>
+          <Button 
+            variant="outline" 
+            onClick={() => setLocation("/")}
+            data-testid="button-cancel"
+          >
+            Cancel
+          </Button>
+          <Button 
+            onClick={() => saveSettingsMutation.mutate()}
+            disabled={saveSettingsMutation.isPending}
+            className="bg-teal-600 hover:bg-teal-700"
+            data-testid="button-save-settings"
+          >
+            {saveSettingsMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+            ) : null}
+            Save Changes
+          </Button>
         </div>
       </div>
     </div>

@@ -335,6 +335,64 @@ export const insertInterviewQuestionsSchema = createInsertSchema(interviewQuesti
   createdAt: true,
 });
 
+// User Settings table - stores notification and privacy preferences
+export const userSettings = pgTable("user_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull().unique(),
+  emailAlerts: boolean("email_alerts").default(true),
+  jobMatches: boolean("job_matches").default(true),
+  profileViews: boolean("profile_views").default(false),
+  weeklyDigest: boolean("weekly_digest").default(true),
+  profileVisible: boolean("profile_visible").default(true),
+  showEmail: boolean("show_email").default(false),
+  showPhone: boolean("show_phone").default(false),
+  allowMessages: boolean("allow_messages").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertUserSettingsSchema = createInsertSchema(userSettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type UserSettings = typeof userSettings.$inferSelect;
+export type InsertUserSettings = z.infer<typeof insertUserSettingsSchema>;
+
+// OAuth Integrations table - stores connected external accounts
+export const userIntegrations = pgTable("user_integrations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  provider: varchar("provider", { enum: ["linkedin", "github", "autodesk", "google_calendar", "coursera"] }).notNull(),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  tokenExpiresAt: timestamp("token_expires_at"),
+  providerUserId: text("provider_user_id"),
+  providerEmail: text("provider_email"),
+  providerData: jsonb("provider_data").$type<{
+    profile?: any;
+    repos?: any[];
+    experience?: any[];
+    education?: any[];
+    courses?: any[];
+    certifications?: any[];
+  }>(),
+  lastSyncAt: timestamp("last_sync_at"),
+  status: varchar("status", { enum: ["connected", "expired", "disconnected"] }).notNull().default("connected"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertUserIntegrationSchema = createInsertSchema(userIntegrations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type UserIntegration = typeof userIntegrations.$inferSelect;
+export type InsertUserIntegration = z.infer<typeof insertUserIntegrationSchema>;
+
 // Cultural Assessment Results table
 export const culturalAssessments = pgTable("cultural_assessments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
