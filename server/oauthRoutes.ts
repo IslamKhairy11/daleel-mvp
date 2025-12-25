@@ -57,7 +57,17 @@ type Provider = keyof typeof OAUTH_CONFIGS;
 function getRedirectUri(provider: Provider, req: any): string {
   const protocol = req.headers["x-forwarded-proto"] || req.protocol;
   const host = req.headers["x-forwarded-host"] || req.get("host");
-  return `${protocol}://${host}/api/oauth/${provider}/callback`;
+  
+  // Map provider names to callback URL format matching OAuth app configurations
+  const callbackPaths: Record<Provider, string> = {
+    github: "/auth/github/callback",
+    google_calendar: "/auth/google/callback",
+    linkedin: "/auth/linkedin/callback",
+    autodesk: "/auth/autodesk/callback",
+    coursera: "/auth/coursera/callback",
+  };
+  
+  return `${protocol}://${host}${callbackPaths[provider]}`;
 }
 
 function generateState(): string {

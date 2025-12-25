@@ -1047,6 +1047,28 @@ Requirements:
 
   // OAuth routes for external integrations
   app.use("/api/oauth", oauthRoutes);
+  
+  // Redirect auth callback routes to OAuth handler (to match OAuth app configurations)
+  app.get("/auth/github/callback", (req, res) => {
+    const queryString = new URLSearchParams(req.query as any).toString();
+    res.redirect(`/api/oauth/github/callback?${queryString}`);
+  });
+  app.get("/auth/google/callback", (req, res) => {
+    const queryString = new URLSearchParams(req.query as any).toString();
+    res.redirect(`/api/oauth/google_calendar/callback?${queryString}`);
+  });
+  app.get("/auth/linkedin/callback", (req, res) => {
+    const queryString = new URLSearchParams(req.query as any).toString();
+    res.redirect(`/api/oauth/linkedin/callback?${queryString}`);
+  });
+  app.get("/auth/autodesk/callback", (req, res) => {
+    const queryString = new URLSearchParams(req.query as any).toString();
+    res.redirect(`/api/oauth/autodesk/callback?${queryString}`);
+  });
+  app.get("/auth/coursera/callback", (req, res) => {
+    const queryString = new URLSearchParams(req.query as any).toString();
+    res.redirect(`/api/oauth/coursera/callback?${queryString}`);
+  });
 
   // Save user settings (notifications and privacy)
   app.put("/api/profile/:profileId/settings", async (req, res) => {
