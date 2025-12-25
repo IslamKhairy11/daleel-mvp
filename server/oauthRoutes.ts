@@ -8,37 +8,47 @@ const OAUTH_CONFIGS = {
   linkedin: {
     authUrl: "https://www.linkedin.com/oauth/v2/authorization",
     tokenUrl: "https://www.linkedin.com/oauth/v2/accessToken",
-    scopes: ["r_liteprofile", "r_emailaddress", "w_member_social"],
+    apiBaseUrl: "https://api.linkedin.com/v2",
+    scopes: ["openid", "profile", "email"],
     clientIdEnv: "LINKEDIN_CLIENT_ID",
     clientSecretEnv: "LINKEDIN_CLIENT_SECRET",
+    supportsRefresh: false,
   },
   github: {
     authUrl: "https://github.com/login/oauth/authorize",
     tokenUrl: "https://github.com/login/oauth/access_token",
+    apiBaseUrl: "https://api.github.com",
     scopes: ["read:user", "user:email", "repo"],
     clientIdEnv: "GITHUB_CLIENT_ID",
     clientSecretEnv: "GITHUB_CLIENT_SECRET",
+    supportsRefresh: false,
   },
   autodesk: {
     authUrl: "https://developer.api.autodesk.com/authentication/v2/authorize",
     tokenUrl: "https://developer.api.autodesk.com/authentication/v2/token",
+    apiBaseUrl: "https://developer.api.autodesk.com",
     scopes: ["data:read", "data:write", "account:read"],
     clientIdEnv: "AUTODESK_CLIENT_ID",
     clientSecretEnv: "AUTODESK_CLIENT_SECRET",
+    supportsRefresh: true,
   },
   google_calendar: {
     authUrl: "https://accounts.google.com/o/oauth2/v2/auth",
     tokenUrl: "https://oauth2.googleapis.com/token",
-    scopes: ["https://www.googleapis.com/auth/calendar.readonly", "https://www.googleapis.com/auth/userinfo.email"],
-    clientIdEnv: "GOOGLE_CLIENT_ID",
-    clientSecretEnv: "GOOGLE_CLIENT_SECRET",
+    apiBaseUrl: "https://www.googleapis.com",
+    scopes: ["https://www.googleapis.com/auth/calendar.readonly", "https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/userinfo.profile"],
+    clientIdEnv: "GOOGLE_OAUTH_CLIENT_ID",
+    clientSecretEnv: "GOOGLE_OAUTH_CLIENT_SECRET",
+    supportsRefresh: true,
   },
   coursera: {
     authUrl: "https://accounts.coursera.org/oauth2/v1/auth",
     tokenUrl: "https://accounts.coursera.org/oauth2/v1/token",
+    apiBaseUrl: "https://api.coursera.org/api",
     scopes: ["view_profile"],
     clientIdEnv: "COURSERA_CLIENT_ID",
     clientSecretEnv: "COURSERA_CLIENT_SECRET",
+    supportsRefresh: true,
   },
 };
 
@@ -52,6 +62,91 @@ function getRedirectUri(provider: Provider, req: any): string {
 
 function generateState(): string {
   return crypto.randomBytes(32).toString("hex");
+}
+
+async function refreshAccessToken(provider: Provider, refreshToken: string): Promise<{ accessToken: string; expiresIn?: number; refreshToken?: string } | null> {
+  const config = OAUTH_CONFIGS[provider];
+  
+  if (!config.supportsRefresh) {
+    return null;
+  }
+  
+  const clientId = process.env[config.clientIdEnv];
+  const clientSecret = process.env[config.clientSecretEnv];
+  
+  if (!clientId || !clientSecret) {
+    return null;
+  }
+  
+  try {
+    const response = await fetch(config.tokenUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+      },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+        grant_type: "refresh_token",
+      }),
+    });
+    
+    if (!response.ok) {
+      console.error(`Token refresh failed for ${provider}:`, await response.text());
+      return null;
+    }
+    
+    const data = await response.json();
+    return {
+      accessToken: data.access_token,
+      expiresIn: data.expires_in,
+      refreshToken: data.refresh_token,
+    };
+  } catch (error) {
+    console.error(`Token refresh error for ${provider}:`, error);
+    return null;
+  }
+}
+
+async function getValidAccessToken(userId: string, provider: Provider): Promise<string | null> {
+  const integration = await storage.getUserIntegration(userId, provider);
+  
+  if (!integration || !integration.accessToken) {
+    return null;
+  }
+  
+  const isExpired = integration.tokenExpiresAt && new Date(integration.tokenExpiresAt) < new Date();
+  
+  if (!isExpired) {
+    return integration.accessToken;
+  }
+  
+  if (!integration.refreshToken) {
+    await storage.updateUserIntegration(userId, provider, { status: "expired" });
+    return null;
+  }
+  
+  const refreshed = await refreshAccessToken(provider, integration.refreshToken);
+  
+  if (!refreshed) {
+    await storage.updateUserIntegration(userId, provider, { status: "expired" });
+    return null;
+  }
+  
+  const newExpiresAt = refreshed.expiresIn
+    ? new Date(Date.now() + refreshed.expiresIn * 1000)
+    : null;
+  
+  await storage.updateUserIntegration(userId, provider, {
+    accessToken: refreshed.accessToken,
+    refreshToken: refreshed.refreshToken || integration.refreshToken,
+    tokenExpiresAt: newExpiresAt,
+    status: "connected",
+  });
+  
+  return refreshed.accessToken;
 }
 
 router.get("/:provider/connect", async (req, res) => {
@@ -410,13 +505,31 @@ router.post("/:provider/sync", async (req, res) => {
       return res.status(401).json({ error: "Not authenticated" });
     }
     
-    const integration = await storage.getUserIntegration(userId, provider);
-    
-    if (!integration || integration.status !== "connected") {
-      return res.status(400).json({ error: "Integration not connected" });
+    const config = OAUTH_CONFIGS[provider];
+    if (!config) {
+      return res.status(400).json({ error: "Invalid provider" });
     }
     
-    const profileData = await fetchProviderProfile(provider, integration.accessToken!);
+    const clientId = process.env[config.clientIdEnv];
+    if (!clientId) {
+      return res.status(503).json({ 
+        error: "Integration not configured",
+        message: `${provider} integration requires API credentials. Please configure ${config.clientIdEnv} and ${config.clientSecretEnv} in your environment.`,
+        provider,
+        requiredEnvVars: [config.clientIdEnv, config.clientSecretEnv]
+      });
+    }
+    
+    const accessToken = await getValidAccessToken(userId, provider);
+    
+    if (!accessToken) {
+      return res.status(400).json({ 
+        error: "Integration not connected or token expired",
+        needsReconnect: true 
+      });
+    }
+    
+    const profileData = await fetchProviderProfile(provider, accessToken);
     
     await storage.updateUserIntegration(userId, provider, {
       providerData: profileData.data,
@@ -436,7 +549,7 @@ router.post("/:provider/sync", async (req, res) => {
     });
   } catch (error: any) {
     console.error(`Sync error for ${req.params.provider}:`, error);
-    res.status(500).json({ error: "Failed to sync data" });
+    res.status(500).json({ error: "Failed to sync data", details: error.message });
   }
 });
 
