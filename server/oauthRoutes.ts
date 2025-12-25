@@ -9,10 +9,10 @@ const OAUTH_CONFIGS = {
     authUrl: "https://www.linkedin.com/oauth/v2/authorization",
     tokenUrl: "https://www.linkedin.com/oauth/v2/accessToken",
     apiBaseUrl: "https://api.linkedin.com/v2",
-    scopes: ["openid", "profile", "email"],
+    scopes: ["openid", "profile", "email", "w_member_social"],
     clientIdEnv: "LINKEDIN_CLIENT_ID",
     clientSecretEnv: "LINKEDIN_CLIENT_SECRET",
-    supportsRefresh: false,
+    supportsRefresh: true,
   },
   github: {
     authUrl: "https://github.com/login/oauth/authorize",
@@ -363,27 +363,26 @@ async function fetchProviderProfile(provider: Provider, accessToken: string): Pr
     }
     
     case "linkedin": {
-      const profileRes = await fetch("https://api.linkedin.com/v2/me", {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      const emailRes = await fetch("https://api.linkedin.com/v2/emailAddress?q=members&projection=(elements*(handle~))", {
+      // Use OpenID Connect userinfo endpoint (works with openid, profile, email scopes)
+      const userInfoRes = await fetch("https://api.linkedin.com/v2/userinfo", {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       
-      const profile = await profileRes.json();
-      const emailData = await emailRes.json();
-      const email = emailData.elements?.[0]?.["handle~"]?.emailAddress || "";
+      const userInfo = await userInfoRes.json();
       
       return {
         data: {
           profile: {
-            firstName: profile.localizedFirstName,
-            lastName: profile.localizedLastName,
-            headline: profile.headline?.localized?.en_US,
+            firstName: userInfo.given_name || "",
+            lastName: userInfo.family_name || "",
+            fullName: userInfo.name || "",
+            picture: userInfo.picture || "",
+            headline: userInfo.headline || "",
+            locale: userInfo.locale?.language || "en",
           },
         },
-        userId: profile.id || "",
-        email,
+        userId: userInfo.sub || "",
+        email: userInfo.email || "",
       };
     }
     
