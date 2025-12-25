@@ -37,13 +37,34 @@ export function registerAIRoutes(app: Express) {
       const talentData = await storage.getTalentDataByProfileId(req.params.profileId);
       const twin = talentData?.careerDigitalTwin as any;
       
-      const integrations = twin?.real_time_data?.integrations || {
+      // Get userId from profile to fetch actual integration statuses
+      const profile = await storage.getProfileById(req.params.profileId);
+      const userId = profile?.userId;
+      
+      // Fetch actual integration statuses from user_integrations table
+      let integrations: Record<string, any> = {
         linkedin: { connected: false, status: "disconnected" },
         github: { connected: false, status: "disconnected" },
         autodesk: { connected: false, status: "disconnected" },
         google_calendar: { connected: false, status: "disconnected" },
         coursera: { connected: false, status: "disconnected" },
       };
+      
+      if (userId) {
+        const userIntegrations = await storage.getAllUserIntegrations(userId);
+        
+        for (const integration of userIntegrations) {
+          const provider = integration.provider as string;
+          const isExpired = integration.tokenExpiresAt && new Date(integration.tokenExpiresAt) < new Date();
+          
+          integrations[provider] = {
+            connected: integration.status === "connected" && !isExpired,
+            status: isExpired ? "expired" : integration.status,
+            lastSyncAt: integration.lastSyncAt,
+            providerEmail: integration.providerEmail,
+          };
+        }
+      }
       
       const overallStatus = Object.values(integrations).some((i: any) => i.connected) ? "partial" : "disconnected";
       const lastSync = twin?.system_metadata?.last_updated || null;

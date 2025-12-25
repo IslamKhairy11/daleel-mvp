@@ -150,14 +150,41 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-teal-200 bg-gradient-to-br from-teal-50/50 to-white">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Circle className="h-4 w-4" />
-                Integration Status
+                <Circle className="h-4 w-4 text-teal-600" />
+                Connect Your Accounts
               </CardTitle>
+              <CardDescription>
+                Enhance your Career Digital Twin by connecting external platforms
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
+              {(() => {
+                const allIntegrations = ["linkedin", "github", "autodesk", "google_calendar", "coursera"];
+                const connectedCount = allIntegrations.filter(i => getIntegrationStatus(i).connected).length;
+                
+                return (
+                  <>
+                    {connectedCount === 0 && (
+                      <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4">
+                        <p className="text-sm text-amber-800">
+                          Connect your professional accounts to auto-populate your profile and unlock AI-powered matching.
+                        </p>
+                      </div>
+                    )}
+                    {connectedCount > 0 && connectedCount < allIntegrations.length && (
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+                        <p className="text-sm text-blue-800">
+                          {connectedCount} of {allIntegrations.length} platforms connected. Add more for better match accuracy.
+                        </p>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+              
               {["linkedin", "github", "autodesk", "google_calendar", "coursera"].map((integration) => {
                 const status = getIntegrationStatus(integration);
                 const icons: Record<string, any> = {
@@ -177,15 +204,32 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
                 };
                 
                 return (
-                  <div key={integration} className="flex items-center justify-between py-2">
+                  <div key={integration} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
                     <div className="flex items-center gap-3">
-                      <Icon className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">{names[integration]}</span>
+                      <Icon className={`h-4 w-4 ${status.connected ? 'text-teal-600' : 'text-muted-foreground'}`} />
+                      <span className="text-sm font-medium">{names[integration]}</span>
                     </div>
-                    <StatusIndicator connected={status.connected} status={status.status} />
+                    {status.connected ? (
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4 text-green-500" />
+                        <span className="text-xs text-green-600">Connected</span>
+                      </div>
+                    ) : (
+                      <Link href="/settings">
+                        <Button size="sm" variant="outline" className="h-7 text-xs border-teal-300 text-teal-600 hover:bg-teal-50">
+                          Connect
+                        </Button>
+                      </Link>
+                    )}
                   </div>
                 );
               })}
+              
+              <Link href="/settings" className="block mt-4">
+                <Button variant="default" className="w-full bg-teal-600 hover:bg-teal-700" data-testid="button-manage-connections">
+                  Manage All Connections
+                </Button>
+              </Link>
             </CardContent>
           </Card>
 
