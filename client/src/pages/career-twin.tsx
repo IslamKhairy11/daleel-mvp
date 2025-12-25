@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,6 +21,8 @@ interface CareerTwinPageProps {
 }
 
 export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
+  const { toast } = useToast();
+  
   const { data: talentData, isLoading } = useQuery<any>({
     queryKey: [`/api/talent/profile/${profile?.id}`],
     enabled: !!profile?.id,
@@ -27,6 +31,31 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
   const { data: statusData } = useQuery<any>({
     queryKey: [`/api/digital-twin/${profile?.id}/status`],
     enabled: !!profile?.id,
+  });
+
+  const connectMutation = useMutation({
+    mutationFn: async (provider: string) => {
+      const response = await apiRequest("GET", `/api/oauth/${provider}/connect`, undefined);
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.authUrl) {
+        window.location.href = data.authUrl;
+      } else if (data.error) {
+        toast({
+          title: "Connection Error",
+          description: data.message || "Failed to initiate connection.",
+          variant: "destructive",
+        });
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Connection Failed",
+        description: error.message || "Failed to connect. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   const twin = talentData?.careerDigitalTwin || {};
@@ -210,16 +239,21 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
                       <span className="text-sm font-medium">{names[integration]}</span>
                     </div>
                     {status.connected ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2" data-testid={`status-connected-${integration}`}>
                         <CheckCircle2 className="h-4 w-4 text-green-500" />
                         <span className="text-xs text-green-600">Connected</span>
                       </div>
                     ) : (
-                      <Link href="/settings">
-                        <Button size="sm" variant="outline" className="h-7 text-xs border-teal-300 text-teal-600 hover:bg-teal-50">
-                          Connect
-                        </Button>
-                      </Link>
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        className="h-7 text-xs border-teal-300 text-teal-600 hover:bg-teal-50"
+                        onClick={() => connectMutation.mutate(integration)}
+                        disabled={connectMutation.isPending}
+                        data-testid={`button-connect-${integration}`}
+                      >
+                        {connectMutation.isPending ? "Connecting..." : "Connect"}
+                      </Button>
                     )}
                   </div>
                 );
