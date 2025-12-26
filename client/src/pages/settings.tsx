@@ -19,6 +19,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { 
   ArrowLeft, Loader2, Settings as SettingsIcon, User, Bell, Shield, 
   Link as LinkIcon, Github, Linkedin, Building, Calendar, BookOpen,
@@ -50,6 +58,9 @@ export default function SettingsPage({ user, profile }: SettingsPageProps) {
     allowMessages: true,
   });
 
+  const [linkedInCodeDialogOpen, setLinkedInCodeDialogOpen] = useState(false);
+  const [linkedInCode, setLinkedInCode] = useState("");
+
   const { data: statusData, isLoading } = useQuery<any>({
     queryKey: [`/api/digital-twin/${profile?.id}/status`],
     enabled: !!profile?.id,
@@ -76,12 +87,22 @@ export default function SettingsPage({ user, profile }: SettingsPageProps) {
 
   const connectMutation = useMutation({
     mutationFn: async (provider: string) => {
-      const response = await apiRequest("GET", `/api/oauth/${provider}/connect`, undefined);
+      // For LinkedIn, use the dev redirect tool for manual code entry
+      const url = provider === "linkedin" 
+        ? `/api/oauth/${provider}/connect?useDevRedirect=true`
+        : `/api/oauth/${provider}/connect`;
+      const response = await apiRequest("GET", url, undefined);
       return response.json();
     },
-    onSuccess: (data) => {
+    onSuccess: (data, provider) => {
       if (data.authUrl) {
-        window.location.href = data.authUrl;
+        // For LinkedIn with dev redirect, open in new window and show code dialog
+        if (provider === "linkedin" && data.useDevRedirect) {
+          window.open(data.authUrl, "_blank", "width=600,height=700");
+          setLinkedInCodeDialogOpen(true);
+        } else {
+          window.location.href = data.authUrl;
+        }
       } else if (data.error) {
         toast({
           title: "Configuration Required",
@@ -94,6 +115,33 @@ export default function SettingsPage({ user, profile }: SettingsPageProps) {
       toast({
         title: "Connection Failed",
         description: error.message || "Failed to start connection. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const linkedInCodeMutation = useMutation({
+    mutationFn: async (code: string) => {
+      const response = await apiRequest("POST", `/api/oauth/linkedin/submit-code`, { code });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        toast({
+          title: "LinkedIn Connected",
+          description: data.providerEmail ? `Connected as ${data.providerEmail}` : "LinkedIn connected successfully!",
+        });
+        setLinkedInCodeDialogOpen(false);
+        setLinkedInCode("");
+        queryClient.invalidateQueries({ queryKey: [`/api/digital-twin/${profile?.id}/status`] });
+      } else {
+        throw new Error(data.error || "Connection failed");
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Connection Failed",
+        description: error.message || "Failed to connect LinkedIn. The code may have expired.",
         variant: "destructive",
       });
     },
@@ -584,6 +632,60 @@ export default function SettingsPage({ user, profile }: SettingsPageProps) {
           </Button>
         </div>
       </div>
+
+      <Dialog open={linkedInCodeDialogOpen} onOpenChange={setLinkedInCodeDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Linkedin className="h-5 w-5 text-blue-600" />
+              Complete LinkedIn Connection
+            </DialogTitle>
+            <DialogDescription>
+              After authorizing on LinkedIn, copy the authorization code from the LinkedIn page and paste it below.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="linkedin-code">Authorization Code</Label>
+              <Input
+                id="linkedin-code"
+                placeholder="Paste the code from LinkedIn here"
+                value={linkedInCode}
+                onChange={(e) => setLinkedInCode(e.target.value)}
+                data-testid="input-linkedin-code"
+              />
+              <p className="text-xs text-muted-foreground">
+                The code will be displayed on the LinkedIn developer page after you authorize.
+              </p>
+            </div>
+          </div>
+          
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setLinkedInCodeDialogOpen(false);
+                setLinkedInCode("");
+              }}
+              data-testid="button-cancel-linkedin"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => linkedInCodeMutation.mutate(linkedInCode)}
+              disabled={!linkedInCode.trim() || linkedInCodeMutation.isPending}
+              className="bg-teal-600 hover:bg-teal-700"
+              data-testid="button-submit-linkedin-code"
+            >
+              {linkedInCodeMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              Connect
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

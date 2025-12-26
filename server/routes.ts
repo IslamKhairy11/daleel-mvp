@@ -1069,6 +1069,10 @@ Requirements:
     const queryString = new URLSearchParams(req.query as any).toString();
     res.redirect(`/api/oauth/coursera/callback?${queryString}`);
   });
+  app.get("/auth/google-auth/callback", (req, res) => {
+    const queryString = new URLSearchParams(req.query as any).toString();
+    res.redirect(`/api/oauth/google_auth/callback?${queryString}`);
+  });
 
   // Save user settings (notifications and privacy)
   app.put("/api/profile/:profileId/settings", async (req, res) => {

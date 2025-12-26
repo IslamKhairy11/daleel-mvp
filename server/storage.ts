@@ -20,9 +20,10 @@ export interface IStorage {
   getUserById(userId: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   verifyPassword(email: string, password: string): Promise<User | null>;
+  updateUser(userId: string, updates: Partial<User>): Promise<User>;
 
   // Profile management
-  createProfile(profile: { userId: string; fullName?: string; location?: string; email?: string }): Promise<Profile>;
+  createProfile(profile: { userId: string; fullName?: string; location?: string; email?: string; avatar?: string | null }): Promise<Profile>;
   getProfileByUserId(userId: string): Promise<Profile | undefined>;
   updateProfile(profileId: string, updates: Partial<Profile>): Promise<Profile>;
 
@@ -106,9 +107,12 @@ export interface IStorage {
 
 export class DrizzleStorage implements IStorage {
   async createUser(userData: InsertUser): Promise<User> {
-    const hashedPassword = await bcrypt.hash(userData.password, 10);
+    const hashedPassword = userData.password ? await bcrypt.hash(userData.password, 10) : null;
     const [user] = await db.insert(users).values({
-      ...userData,
+      email: userData.email,
+      username: userData.username,
+      role: userData.role,
+      googleId: userData.googleId,
       password: hashedPassword,
     }).returning();
     return user;
@@ -126,13 +130,18 @@ export class DrizzleStorage implements IStorage {
 
   async verifyPassword(email: string, password: string): Promise<User | null> {
     const user = await this.getUserByEmail(email);
-    if (!user) return null;
+    if (!user || !user.password) return null;
     
     const isValid = await bcrypt.compare(password, user.password);
     return isValid ? user : null;
   }
 
-  async createProfile(profileData: { userId: string; fullName?: string; location?: string; email?: string }): Promise<Profile> {
+  async updateUser(userId: string, updates: Partial<User>): Promise<User> {
+    const [user] = await db.update(users).set(updates).where(eq(users.id, userId)).returning();
+    return user;
+  }
+
+  async createProfile(profileData: { userId: string; fullName?: string; location?: string; email?: string; avatar?: string | null }): Promise<Profile> {
     const [profile] = await db.insert(profiles).values(profileData).returning();
     return profile;
   }

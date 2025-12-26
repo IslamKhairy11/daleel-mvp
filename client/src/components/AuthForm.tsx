@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Separator } from "@/components/ui/separator";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { SiGoogle } from "react-icons/si";
 
 interface AuthFormProps {
   isOpen: boolean;
@@ -21,7 +23,31 @@ export default function AuthForm({ isOpen, onClose, onSuccess, initialRole }: Au
   const [confirmPassword, setConfirmPassword] = useState("");
   const [role, setRole] = useState<"talent" | "employer">(initialRole || "talent");
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const { toast } = useToast();
+
+  const handleGoogleSignIn = async () => {
+    setIsGoogleLoading(true);
+    try {
+      const response = await fetch("/api/oauth/google_auth/connect-public", {
+        credentials: 'include',
+      });
+      const data = await response.json();
+      
+      if (data.authUrl) {
+        window.location.href = data.authUrl;
+      } else {
+        throw new Error(data.message || "Failed to initiate Google sign-in");
+      }
+    } catch (error: any) {
+      toast({
+        title: "Google Sign-In Error",
+        description: error.message || "Failed to connect with Google. Please try again.",
+        variant: "destructive",
+      });
+      setIsGoogleLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,6 +192,25 @@ export default function AuthForm({ isOpen, onClose, onSuccess, initialRole }: Au
           
           <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-submit-auth">
             {isLoading ? "Loading..." : (isSignup ? "Create Account" : "Sign In")}
+          </Button>
+          
+          <div className="relative my-4">
+            <Separator />
+            <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-background px-2 text-xs text-muted-foreground">
+              or continue with
+            </span>
+          </div>
+          
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full flex items-center gap-2"
+            onClick={handleGoogleSignIn}
+            disabled={isGoogleLoading}
+            data-testid="button-google-signin"
+          >
+            <SiGoogle className="h-4 w-4" />
+            {isGoogleLoading ? "Connecting..." : "Continue with Google"}
           </Button>
           
           <Button

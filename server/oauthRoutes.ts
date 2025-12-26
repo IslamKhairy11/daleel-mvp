@@ -4,15 +4,53 @@ import crypto from "crypto";
 
 const router = Router();
 
+// Secret for signing state tokens (use environment variable in production)
+const STATE_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
+
+// Create a signed state token that doesn't depend on session
+function createSignedState(provider: string, data?: Record<string, any>): string {
+  const nonce = crypto.randomBytes(16).toString("hex");
+  const timestamp = Date.now();
+  const payload = JSON.stringify({ provider, nonce, timestamp, ...data });
+  const signature = crypto.createHmac("sha256", STATE_SECRET).update(payload).digest("hex");
+  return Buffer.from(`${payload}|${signature}`).toString("base64url");
+}
+
+// Verify a signed state token
+function verifySignedState(token: string): { valid: boolean; data?: any } {
+  try {
+    const decoded = Buffer.from(token, "base64url").toString();
+    const [payload, signature] = decoded.split("|");
+    const expectedSignature = crypto.createHmac("sha256", STATE_SECRET).update(payload).digest("hex");
+    
+    if (signature !== expectedSignature) {
+      return { valid: false };
+    }
+    
+    const data = JSON.parse(payload);
+    
+    // Check timestamp (valid for 10 minutes)
+    if (Date.now() - data.timestamp > 10 * 60 * 1000) {
+      return { valid: false };
+    }
+    
+    return { valid: true, data };
+  } catch {
+    return { valid: false };
+  }
+}
+
 const OAUTH_CONFIGS = {
   linkedin: {
     authUrl: "https://www.linkedin.com/oauth/v2/authorization",
     tokenUrl: "https://www.linkedin.com/oauth/v2/accessToken",
     apiBaseUrl: "https://api.linkedin.com/v2",
-    scopes: ["openid", "profile", "email", "w_member_social"],
+    scopes: ["openid", "profile", "email"],
     clientIdEnv: "LINKEDIN_CLIENT_ID",
     clientSecretEnv: "LINKEDIN_CLIENT_SECRET",
     supportsRefresh: true,
+    useDevRedirect: true,
+    devRedirectUri: "https://www.linkedin.com/developers/tools/oauth/redirect",
   },
   github: {
     authUrl: "https://github.com/login/oauth/authorize",
@@ -50,11 +88,27 @@ const OAUTH_CONFIGS = {
     clientSecretEnv: "COURSERA_CLIENT_SECRET",
     supportsRefresh: true,
   },
+  google_auth: {
+    authUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+    tokenUrl: "https://oauth2.googleapis.com/token",
+    apiBaseUrl: "https://www.googleapis.com",
+    scopes: ["openid", "email", "profile"],
+    clientIdEnv: "GOOGLE_OAUTH_CLIENT_ID",
+    clientSecretEnv: "GOOGLE_OAUTH_CLIENT_SECRET",
+    supportsRefresh: true,
+  },
 };
 
 type Provider = keyof typeof OAUTH_CONFIGS;
 
-function getRedirectUri(provider: Provider, req: any): string {
+function getRedirectUri(provider: Provider, req: any, useLinkedInDevRedirect = false): string {
+  const config = OAUTH_CONFIGS[provider] as any;
+  
+  // For LinkedIn, only use dev redirect if explicitly requested (for manual code flow)
+  if (provider === "linkedin" && useLinkedInDevRedirect && config.devRedirectUri) {
+    return config.devRedirectUri;
+  }
+  
   const protocol = req.headers["x-forwarded-proto"] || req.protocol;
   const host = req.headers["x-forwarded-host"] || req.get("host");
   
@@ -65,6 +119,7 @@ function getRedirectUri(provider: Provider, req: any): string {
     linkedin: "/auth/linkedin/callback",
     autodesk: "/auth/autodesk/callback",
     coursera: "/auth/coursera/callback",
+    google_auth: "/auth/google-auth/callback",
   };
   
   return `${protocol}://${host}${callbackPaths[provider]}`;
@@ -184,11 +239,14 @@ router.get("/:provider/connect", async (req, res) => {
       });
     }
     
+    // For LinkedIn, check query param for manual code flow (default to standard OAuth)
+    const useLinkedInDevRedirect = provider === "linkedin" && req.query.useDevRedirect === "true";
+    const redirectUri = getRedirectUri(provider, req, useLinkedInDevRedirect);
+    
     const state = generateState();
     (req.session as any).oauthState = state;
     (req.session as any).oauthProvider = provider;
-    
-    const redirectUri = getRedirectUri(provider, req);
+    (req.session as any).linkedInUseDevRedirect = useLinkedInDevRedirect;
     
     const params = new URLSearchParams({
       client_id: clientId,
@@ -204,7 +262,7 @@ router.get("/:provider/connect", async (req, res) => {
     }
     
     const authUrl = `${config.authUrl}?${params.toString()}`;
-    res.json({ authUrl, provider });
+    res.json({ authUrl, provider, useDevRedirect: useLinkedInDevRedirect });
   } catch (error: any) {
     console.error(`OAuth connect error for ${req.params.provider}:`, error);
     res.status(500).json({ error: "Failed to initiate OAuth flow" });
@@ -226,14 +284,23 @@ router.get("/:provider/callback", async (req, res) => {
     }
     
     const userId = (req.session as any)?.userId;
-    const savedState = (req.session as any)?.oauthState;
     
-    if (!userId) {
-      return res.redirect("/auth?error=not_authenticated");
-    }
-    
-    if (state !== savedState) {
-      return res.redirect("/settings?error=invalid_state");
+    // google_auth uses signed state tokens (doesn't require session)
+    if (provider === "google_auth") {
+      const stateVerification = verifySignedState(state as string);
+      if (!stateVerification.valid || stateVerification.data?.provider !== "google_auth") {
+        return res.redirect("/auth?error=invalid_state");
+      }
+    } else {
+      // Other providers use session-based state
+      if (!userId) {
+        return res.redirect("/auth?error=not_authenticated");
+      }
+      
+      const savedState = (req.session as any)?.oauthState;
+      if (state !== savedState) {
+        return res.redirect("/settings?error=invalid_state");
+      }
     }
     
     const clientId = process.env[config.clientIdEnv];
@@ -243,7 +310,9 @@ router.get("/:provider/callback", async (req, res) => {
       return res.redirect("/settings?error=integration_not_configured");
     }
     
-    const redirectUri = getRedirectUri(provider, req);
+    // For LinkedIn, use the stored flag to determine which redirect URI was used
+    const useLinkedInDevRedirect = provider === "linkedin" && (req.session as any)?.linkedInUseDevRedirect;
+    const redirectUri = getRedirectUri(provider, req, useLinkedInDevRedirect);
     
     const tokenResponse = await fetch(config.tokenUrl, {
       method: "POST",
@@ -285,9 +354,21 @@ router.get("/:provider/callback", async (req, res) => {
       console.error(`Failed to fetch profile for ${provider}:`, profileError);
     }
     
+    // google_auth is for authentication, not integration storage
+    if (provider === "google_auth") {
+      delete (req.session as any).oauthState;
+      delete (req.session as any).oauthProvider;
+      
+      // Handle Google sign-in/sign-up flow
+      return await handleGoogleAuthCallback(req, res, providerEmail, providerData, providerUserId);
+    }
+    
+    // Type assertion to exclude google_auth from storage provider type
+    const storageProvider = provider as Exclude<Provider, "google_auth">;
+    
     await storage.upsertUserIntegration({
       userId,
-      provider,
+      provider: storageProvider,
       accessToken: tokenData.access_token,
       refreshToken: tokenData.refresh_token || null,
       tokenExpiresAt: expiresAt,
@@ -449,6 +530,27 @@ async function fetchProviderProfile(provider: Provider, accessToken: string): Pr
         data: { profile: {} },
         userId: "",
         email: "",
+      };
+    }
+    
+    case "google_auth": {
+      const userRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const user = await userRes.json();
+      
+      return {
+        data: {
+          profile: {
+            name: user.name,
+            email: user.email,
+            picture: user.picture,
+            given_name: user.given_name,
+            family_name: user.family_name,
+          },
+        },
+        userId: user.id || "",
+        email: user.email || "",
       };
     }
     
@@ -709,6 +811,243 @@ function deepMerge(target: any, source: any): any {
   
   return result;
 }
+
+// Handle Google Auth sign-in/sign-up callback
+async function handleGoogleAuthCallback(req: any, res: any, email: string, providerData: any, googleId: string) {
+  try {
+    if (!email) {
+      return res.redirect("/auth?error=google_no_email");
+    }
+    
+    // Check if user exists with this email
+    let user = await storage.getUserByEmail(email);
+    
+    if (user) {
+      // User exists - log them in
+      (req.session as any).userId = user.id;
+      (req.session as any).userRole = user.role;
+      
+      // Update Google ID if not set
+      if (!user.googleId) {
+        await storage.updateUser(user.id, { googleId });
+      }
+      
+      // Redirect based on role
+      if (user.role === "employer") {
+        return res.redirect("/employer/dashboard");
+      } else {
+        return res.redirect("/career-twin");
+      }
+    } else {
+      // New user - store Google data in session for signup completion
+      (req.session as any).googleSignupData = {
+        email,
+        googleId,
+        name: providerData.profile?.name || "",
+        firstName: providerData.profile?.given_name || "",
+        lastName: providerData.profile?.family_name || "",
+        picture: providerData.profile?.picture || "",
+      };
+      
+      // Redirect to complete signup (choose role, etc.)
+      return res.redirect("/auth?mode=google-signup");
+    }
+  } catch (error: any) {
+    console.error("Google auth callback error:", error);
+    return res.redirect("/auth?error=google_auth_failed");
+  }
+}
+
+// LinkedIn manual code submission (for dev redirect tool)
+router.post("/linkedin/submit-code", async (req, res) => {
+  try {
+    const { code } = req.body;
+    const userId = (req.session as any)?.userId;
+    
+    if (!userId) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+    
+    if (!code) {
+      return res.status(400).json({ error: "Authorization code is required" });
+    }
+    
+    const config = OAUTH_CONFIGS.linkedin;
+    const clientId = process.env[config.clientIdEnv];
+    const clientSecret = process.env[config.clientSecretEnv];
+    
+    if (!clientId || !clientSecret) {
+      return res.status(503).json({ error: "LinkedIn integration not configured" });
+    }
+    
+    // Use the dev redirect URI for token exchange (must match what was used in auth request)
+    const redirectUri = (config as any).devRedirectUri || "https://www.linkedin.com/developers/tools/oauth/redirect";
+    
+    const tokenResponse = await fetch(config.tokenUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+      },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        code: code,
+        redirect_uri: redirectUri,
+        grant_type: "authorization_code",
+      }),
+    });
+    
+    if (!tokenResponse.ok) {
+      const errorText = await tokenResponse.text();
+      console.error("LinkedIn token exchange failed:", errorText);
+      return res.status(400).json({ error: "Token exchange failed", details: errorText });
+    }
+    
+    const tokenData = await tokenResponse.json();
+    
+    const expiresAt = tokenData.expires_in 
+      ? new Date(Date.now() + tokenData.expires_in * 1000)
+      : null;
+    
+    // Fetch profile data
+    let providerData: any = {};
+    let providerUserId = "";
+    let providerEmail = "";
+    
+    try {
+      const profileData = await fetchProviderProfile("linkedin", tokenData.access_token);
+      providerData = profileData.data;
+      providerUserId = profileData.userId;
+      providerEmail = profileData.email;
+    } catch (profileError) {
+      console.error("Failed to fetch LinkedIn profile:", profileError);
+    }
+    
+    await storage.upsertUserIntegration({
+      userId,
+      provider: "linkedin",
+      accessToken: tokenData.access_token,
+      refreshToken: tokenData.refresh_token || null,
+      tokenExpiresAt: expiresAt,
+      providerUserId,
+      providerEmail,
+      providerData,
+      status: "connected",
+      lastSyncAt: new Date(),
+    });
+    
+    res.json({ 
+      success: true, 
+      message: "LinkedIn connected successfully",
+      providerEmail,
+    });
+  } catch (error: any) {
+    console.error("LinkedIn code submission error:", error);
+    res.status(500).json({ error: "Failed to connect LinkedIn" });
+  }
+});
+
+// Google auth connect route (for sign-in/sign-up - doesn't require existing session)
+router.get("/google_auth/connect-public", async (req, res) => {
+  try {
+    const config = OAUTH_CONFIGS.google_auth;
+    const clientId = process.env[config.clientIdEnv];
+    
+    if (!clientId) {
+      return res.status(503).json({ 
+        error: "Google authentication not configured",
+        message: "Google OAuth requires API credentials. Please configure GOOGLE_OAUTH_CLIENT_ID in your environment."
+      });
+    }
+    
+    // Use signed state token for Google auth (doesn't require session)
+    const state = createSignedState("google_auth");
+    
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+    const host = req.headers["x-forwarded-host"] || req.get("host");
+    const redirectUri = `${protocol}://${host}/auth/google-auth/callback`;
+    
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: "code",
+      scope: config.scopes.join(" "),
+      state: state,
+      access_type: "offline",
+      prompt: "consent",
+    });
+    
+    const authUrl = `${config.authUrl}?${params.toString()}`;
+    res.json({ authUrl, provider: "google_auth" });
+  } catch (error: any) {
+    console.error("Google auth connect error:", error);
+    res.status(500).json({ error: "Failed to initiate Google authentication" });
+  }
+});
+
+// Complete Google signup with role selection
+router.post("/google_auth/complete-signup", async (req, res) => {
+  try {
+    const { role } = req.body;
+    const googleData = (req.session as any)?.googleSignupData;
+    
+    if (!googleData) {
+      return res.status(400).json({ error: "No Google signup data found. Please start over." });
+    }
+    
+    if (!role || !["talent", "employer"].includes(role)) {
+      return res.status(400).json({ error: "Valid role is required (talent or employer)" });
+    }
+    
+    // Create new user with Google data
+    const newUser = await storage.createUser({
+      email: googleData.email,
+      username: googleData.email.split("@")[0],
+      password: "", // No password for Google auth users
+      role: role,
+      googleId: googleData.googleId,
+    });
+    
+    // Create profile
+    const profile = await storage.createProfile({
+      userId: newUser.id,
+      fullName: googleData.name || `${googleData.firstName} ${googleData.lastName}`.trim(),
+      email: googleData.email,
+      avatar: googleData.picture || null,
+    });
+    
+    // If talent, create talent data record
+    if (role === "talent") {
+      await storage.createTalentData({
+        profileId: profile.id,
+        careerDigitalTwin: {
+          personal_info: {
+            full_name: googleData.name,
+            email: googleData.email,
+          },
+        },
+      });
+    }
+    
+    // Log them in
+    (req.session as any).userId = newUser.id;
+    (req.session as any).userRole = newUser.role;
+    delete (req.session as any).googleSignupData;
+    
+    res.json({ 
+      success: true, 
+      user: { id: newUser.id, email: newUser.email, role: newUser.role },
+      redirectTo: role === "employer" ? "/employer/dashboard" : "/career-twin",
+    });
+  } catch (error: any) {
+    console.error("Google signup completion error:", error);
+    if (error.message?.includes("duplicate") || error.code === "23505") {
+      return res.status(400).json({ error: "An account with this email already exists" });
+    }
+    res.status(500).json({ error: "Failed to complete signup" });
+  }
+});
 
 router.get("/all/status", async (req, res) => {
   try {

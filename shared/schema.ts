@@ -6,8 +6,10 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").notNull().unique(),
-  password: text("password").notNull(),
+  username: text("username"),
+  password: text("password"),
   role: varchar("role", { enum: ["talent", "employer"] }).notNull(),
+  googleId: text("google_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -17,6 +19,7 @@ export const profiles = pgTable("profiles", {
   fullName: text("full_name"),
   location: text("location"),
   email: text("email"),
+  avatar: text("avatar"),
   cultureArchetype: varchar("culture_archetype", { enum: ["innovator", "collaborator", "analyst"] }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -263,8 +266,10 @@ export const interviewQuestions = pgTable("interview_questions", {
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).pick({
   email: true,
+  username: true,
   password: true,
   role: true,
+  googleId: true,
 });
 
 export const insertProfileSchema = createInsertSchema(profiles).omit({
