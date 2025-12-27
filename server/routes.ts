@@ -13,6 +13,7 @@ import { parseCVWithAI } from "./cvParser";
 import { registerAIRoutes } from "./aiRoutes";
 import culturalAssessmentRoutes from "./culturalAssessmentRoutes";
 import oauthRoutes from "./oauthRoutes";
+import { analyzeTalentActivity, runDailyActivityAnalysis, startDailyAnalysisScheduler } from "./activityAnalysisService";
 
 // Configure multer for file uploads
 const storage_config = multer.memoryStorage(); // Store files in memory for simplicity
@@ -1213,6 +1214,182 @@ Requirements:
       res.status(500).json({ error: "Failed to get status" });
     }
   });
+
+  // Activity Insights API - Get latest insight for a talent
+  // Talent can view own insights, employers can view any talent insights
+  app.get("/api/activity-insights/:userId", async (req, res) => {
+    try {
+      const requestingUserId = (req.session as any)?.userId;
+      if (!requestingUserId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { userId } = req.params;
+      
+      // Authorization: talent can only view own, employers can view any
+      const requestingUser = await storage.getUserById(requestingUserId);
+      if (!requestingUser) {
+        return res.status(401).json({ error: "User not found" });
+      }
+      
+      if (requestingUser.role !== "employer" && requestingUserId !== userId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      
+      const insight = await storage.getLatestActivityInsight(userId);
+      
+      if (!insight) {
+        return res.json({ message: "No activity insights available yet" });
+      }
+      
+      res.json(insight);
+    } catch (error) {
+      console.error("Failed to get activity insight:", error);
+      res.status(500).json({ error: "Failed to get activity insight" });
+    }
+  });
+
+  // Activity Insights API - Get history for a talent
+  // Talent can view own history, employers can view any talent history
+  app.get("/api/activity-insights/:userId/history", async (req, res) => {
+    try {
+      const requestingUserId = (req.session as any)?.userId;
+      if (!requestingUserId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { userId } = req.params;
+      
+      // Authorization check
+      const requestingUser = await storage.getUserById(requestingUserId);
+      if (!requestingUser) {
+        return res.status(401).json({ error: "User not found" });
+      }
+      
+      if (requestingUser.role !== "employer" && requestingUserId !== userId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      
+      const limit = parseInt(req.query.limit as string) || 30;
+      const history = await storage.getActivityInsightHistory(userId, limit);
+      
+      res.json(history);
+    } catch (error) {
+      console.error("Failed to get activity insight history:", error);
+      res.status(500).json({ error: "Failed to get activity insight history" });
+    }
+  });
+
+  // Activity Insights API - Trigger manual analysis (employer or self only)
+  app.post("/api/activity-insights/:userId/analyze", async (req, res) => {
+    try {
+      const requestingUserId = (req.session as any)?.userId;
+      if (!requestingUserId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { userId } = req.params;
+      
+      // Authorization: Only employers or the talent themselves can trigger analysis
+      const requestingUser = await storage.getUserById(requestingUserId);
+      if (!requestingUser) {
+        return res.status(401).json({ error: "User not found" });
+      }
+      
+      if (requestingUser.role !== "employer" && requestingUserId !== userId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      
+      const result = await analyzeTalentActivity(userId);
+      
+      if (!result) {
+        return res.status(404).json({ error: "Could not analyze talent activity" });
+      }
+      
+      const saved = await storage.createActivityInsight({
+        userId,
+        analysisDate: new Date(),
+        activityScore: result.activityScore,
+        profileCompleteness: result.profileCompleteness,
+        engagementLevel: result.engagementLevel,
+        lastActivityDate: result.lastActivityDate,
+        connectionPointsAnalyzed: result.connectionPointsAnalyzed,
+        insights: result.insights,
+      });
+      
+      res.json(saved);
+    } catch (error) {
+      console.error("Failed to analyze talent activity:", error);
+      res.status(500).json({ error: "Failed to analyze activity" });
+    }
+  });
+
+  // Employer API - Get all talent activity insights (for employer dashboard)
+  app.get("/api/employer/talent-insights", async (req, res) => {
+    try {
+      const employerId = (req.session as any)?.userId;
+      if (!employerId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const user = await storage.getUserById(employerId);
+      if (!user || user.role !== "employer") {
+        return res.status(403).json({ error: "Only employers can access talent insights" });
+      }
+      
+      const allTalentProfiles = await storage.getAllTalentProfiles();
+      
+      const talentWithInsights = await Promise.all(
+        allTalentProfiles.map(async ({ profile, talentData }) => {
+          const user = await storage.getUserById(profile.userId);
+          const insight = await storage.getLatestActivityInsight(profile.userId);
+          
+          return {
+            userId: profile.userId,
+            fullName: profile.fullName,
+            email: profile.email,
+            cultureArchetype: profile.cultureArchetype,
+            title: talentData?.careerDigitalTwin?.professional_summary?.title,
+            discipline: talentData?.careerDigitalTwin?.professional_summary?.discipline,
+            yearsExperience: talentData?.careerDigitalTwin?.professional_summary?.years_of_experience,
+            activityInsight: insight ? {
+              activityScore: insight.activityScore,
+              engagementLevel: insight.engagementLevel,
+              profileCompleteness: insight.profileCompleteness,
+              lastActivityDate: insight.lastActivityDate,
+              connectionPointsAnalyzed: insight.connectionPointsAnalyzed,
+              summary: insight.insights?.summary,
+              analysisDate: insight.analysisDate,
+            } : null,
+          };
+        })
+      );
+      
+      res.json(talentWithInsights);
+    } catch (error) {
+      console.error("Failed to get talent insights:", error);
+      res.status(500).json({ error: "Failed to get talent insights" });
+    }
+  });
+
+  // Trigger daily analysis run (admin only, for testing)
+  app.post("/api/admin/run-daily-analysis", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId;
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const result = await runDailyActivityAnalysis();
+      res.json({ success: true, ...result });
+    } catch (error) {
+      console.error("Failed to run daily analysis:", error);
+      res.status(500).json({ error: "Failed to run daily analysis" });
+    }
+  });
+
+  // Start the daily activity analysis scheduler
+  startDailyAnalysisScheduler();
 
   const httpServer = createServer(app);
   return httpServer;

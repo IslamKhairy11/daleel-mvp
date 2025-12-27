@@ -3,6 +3,7 @@ import EmployerProfile from "@/components/EmployerProfile";
 import JobPosting from "@/components/JobPosting";
 import CandidateResults from "@/components/CandidateResults";
 import CulturalAssessment from "@/components/CulturalAssessment";
+import TalentInsights from "@/components/TalentInsights";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Briefcase } from "lucide-react";
@@ -53,6 +54,8 @@ export default function EmployerDashboard({ user, profile, onProfileUpdate }: Em
           />
           
           <JobPosting user={user} onJobPosted={handleJobPosted} />
+          
+          <TalentInsights />
         </div>
 
         <div className="space-y-6">

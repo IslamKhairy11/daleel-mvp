@@ -3,12 +3,13 @@ import postgres from "postgres";
 import { 
   users, profiles, talentData, employerData, assessmentSessions, jobPostings,
   syncEvents, aiMatchResults, skillGapAnalysis, culturalAssessments, userIntegrations, userSettings,
+  activityInsights,
   type User, type InsertUser, type Profile, type TalentData, type EmployerData,
   type AssessmentSession, type JobPosting, type SyncEvent, type AiMatchResult, type SkillGapAnalysisRecord,
   type CulturalAssessment, type InsertCulturalAssessment, type UserIntegration, type InsertUserIntegration,
-  type UserSettings
+  type UserSettings, type ActivityInsight, type InsertActivityInsight
 } from "@shared/schema";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, gte } from "drizzle-orm";
 import bcrypt from "bcrypt";
 
 const connection = postgres(process.env.DATABASE_URL!);
@@ -103,6 +104,12 @@ export interface IStorage {
   // User settings
   getUserSettings(userId: string): Promise<UserSettings | undefined>;
   upsertUserSettings(userId: string, settings: Partial<UserSettings>): Promise<UserSettings>;
+
+  // Activity insights
+  createActivityInsight(data: InsertActivityInsight): Promise<ActivityInsight>;
+  getLatestActivityInsight(userId: string): Promise<ActivityInsight | undefined>;
+  getActivityInsightHistory(userId: string, limit?: number): Promise<ActivityInsight[]>;
+  getAllTalentUsers(): Promise<User[]>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -507,6 +514,30 @@ export class DrizzleStorage implements IStorage {
       ...settings,
     } as any).returning();
     return created;
+  }
+
+  async createActivityInsight(data: InsertActivityInsight): Promise<ActivityInsight> {
+    const [insight] = await db.insert(activityInsights).values(data as any).returning();
+    return insight;
+  }
+
+  async getLatestActivityInsight(userId: string): Promise<ActivityInsight | undefined> {
+    const [insight] = await db.select().from(activityInsights)
+      .where(eq(activityInsights.userId, userId))
+      .orderBy(desc(activityInsights.analysisDate))
+      .limit(1);
+    return insight;
+  }
+
+  async getActivityInsightHistory(userId: string, limit: number = 30): Promise<ActivityInsight[]> {
+    return await db.select().from(activityInsights)
+      .where(eq(activityInsights.userId, userId))
+      .orderBy(desc(activityInsights.analysisDate))
+      .limit(limit);
+  }
+
+  async getAllTalentUsers(): Promise<User[]> {
+    return await db.select().from(users).where(eq(users.role, "talent"));
   }
 }
 

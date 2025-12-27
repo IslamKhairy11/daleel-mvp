@@ -484,6 +484,44 @@ export const completeAssessmentRequestSchema = z.object({
   score: z.number().min(0).max(100).optional(),
 });
 
+// Activity Insights table - stores AI-analyzed talent activity for employer review
+export const activityInsights = pgTable("activity_insights", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  analysisDate: timestamp("analysis_date").notNull().defaultNow(),
+  activityScore: real("activity_score"),
+  profileCompleteness: real("profile_completeness"),
+  engagementLevel: varchar("engagement_level", { enum: ["high", "medium", "low", "inactive"] }),
+  lastActivityDate: timestamp("last_activity_date"),
+  connectionPointsAnalyzed: integer("connection_points_analyzed"),
+  insights: jsonb("insights").$type<{
+    summary: string;
+    strengths: string[];
+    areas_for_improvement: string[];
+    recent_activities: { type: string; date: string; description: string }[];
+    linkedin_data?: {
+      profile_strength: string;
+      interests_extracted: string[];
+      culture_indicators: string[];
+    };
+    github_data?: {
+      coding_activity: string;
+      tech_focus: string[];
+      collaboration_level: string;
+    };
+    recommendations: string[];
+  }>(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertActivityInsightSchema = createInsertSchema(activityInsights).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type ActivityInsight = typeof activityInsights.$inferSelect;
+export type InsertActivityInsight = z.infer<typeof insertActivityInsightSchema>;
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
