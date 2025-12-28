@@ -36,6 +36,7 @@ import EmployerCompany from "@/pages/employer/company";
 import EmployerTeam from "@/pages/employer/team";
 import EmployerSettings from "@/pages/employer/settings";
 import CulturalAssessment from "@/pages/talent/cultural-assessment";
+import AdminAnalytics from "@/pages/admin/analytics";
 
 function Router() {
   const [user, setUser] = useState<any>(null);
@@ -182,6 +183,9 @@ function Router() {
           {/* Legacy Employer Routes */}
           <Route path="/employer/home" component={EmployerHome} />
           <Route path="/employer/talent-pool" component={TalentPool} />
+          
+          {/* Admin Routes */}
+          <Route path="/admin/analytics" component={AdminAnalytics} />
           
           <Route component={NotFound} />
         </Switch>
