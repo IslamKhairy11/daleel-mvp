@@ -36,6 +36,51 @@ export default function LandingPage({ onRoleSelect }: LandingPageProps) {
         <div className="absolute top-20 left-10 w-72 h-72 bg-primary/10 rounded-full blur-3xl animate-pulse" />
         <div className="absolute bottom-20 right-10 w-96 h-96 bg-primary/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
         
+        {/* Floating animated icons */}
+        <motion.div 
+          className="absolute top-32 left-[15%] hidden lg:block"
+          animate={{ y: [0, -15, 0], rotate: [0, 5, 0] }}
+          transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+        >
+          <div className="p-4 bg-white/80 rounded-2xl shadow-lg border border-primary/20">
+            <Brain className="w-8 h-8 text-primary" />
+          </div>
+        </motion.div>
+        
+        <motion.div 
+          className="absolute top-48 right-[12%] hidden lg:block"
+          animate={{ y: [0, -20, 0], rotate: [0, -5, 0] }}
+          transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
+        >
+          <div className="p-4 bg-white/80 rounded-2xl shadow-lg border border-primary/20 animate-glow-pulse">
+            <Shield className="w-8 h-8 text-primary" />
+          </div>
+        </motion.div>
+        
+        <motion.div 
+          className="absolute bottom-40 left-[10%] hidden lg:block"
+          animate={{ y: [0, -12, 0], x: [0, 5, 0] }}
+          transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+        >
+          <div className="p-3 bg-white/80 rounded-xl shadow-lg border border-primary/20">
+            <BarChart3 className="w-6 h-6 text-primary" />
+          </div>
+        </motion.div>
+        
+        <motion.div 
+          className="absolute bottom-32 right-[18%] hidden lg:block"
+          animate={{ y: [0, -18, 0], rotate: [0, 10, 0] }}
+          transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 0.3 }}
+        >
+          <div className="p-3 bg-white/80 rounded-xl shadow-lg border border-primary/20">
+            <Target className="w-6 h-6 text-primary" />
+          </div>
+        </motion.div>
+        
+        {/* Decorative rings */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] border border-primary/5 rounded-full animate-rotate-slow hidden lg:block" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] border border-primary/5 rounded-full animate-rotate-slow hidden lg:block" style={{ animationDirection: 'reverse', animationDuration: '30s' }} />
+        
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           {/* Credibility Badge */}
           <motion.div 
@@ -57,12 +102,30 @@ export default function LandingPage({ onRoleSelect }: LandingPageProps) {
             transition={{ duration: 0.7, delay: 0.2 }}
           >
             <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold mb-6 text-foreground leading-tight">
-              Redefining{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-teal-400">
-                Talent Intelligence
+              Build Your{" "}
+              <span className="relative inline-block">
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-teal-400 to-primary animate-gradient-x">
+                  Career Digital Twin
+                </span>
+                <motion.span 
+                  className="absolute -bottom-2 left-0 w-full h-1 bg-gradient-to-r from-primary to-teal-400 rounded-full"
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 0.8, delay: 0.5 }}
+                />
+                <motion.div
+                  className="absolute -top-2 -right-2"
+                  initial={{ scale: 0, rotate: -20 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={{ duration: 0.5, delay: 1 }}
+                >
+                  <Sparkles className="w-6 h-6 text-yellow-500 animate-pulse" />
+                </motion.div>
               </span>
-              {" "}in AEC
             </h1>
+            <p className="text-lg md:text-xl text-primary font-medium mb-4">
+              The Future of AEC Talent Intelligence
+            </p>
             <p className="text-xl md:text-2xl mb-8 text-muted-foreground max-w-3xl mx-auto leading-relaxed">
               From CV parsing to skill verification, daleel.ai creates Career Digital Twins 
               that transform how AEC companies discover, evaluate, and hire talent.
