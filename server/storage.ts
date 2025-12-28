@@ -141,6 +141,7 @@ export interface IStorage {
   // Admin users
   createAdminUser(data: InsertAdminUser): Promise<AdminUser>;
   getAdminByEmail(email: string): Promise<AdminUser | undefined>;
+  getAdminById(adminId: string): Promise<AdminUser | undefined>;
   verifyAdminPassword(email: string, password: string): Promise<AdminUser | null>;
   updateAdminLastLogin(adminId: string): Promise<void>;
 }
@@ -776,6 +777,12 @@ export class DrizzleStorage implements IStorage {
   async getAdminByEmail(email: string): Promise<AdminUser | undefined> {
     const [admin] = await db.select().from(adminUsers)
       .where(eq(adminUsers.email, email));
+    return admin;
+  }
+
+  async getAdminById(adminId: string): Promise<AdminUser | undefined> {
+    const [admin] = await db.select().from(adminUsers)
+      .where(eq(adminUsers.id, adminId));
     return admin;
   }
 

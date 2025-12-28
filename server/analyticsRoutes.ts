@@ -1,16 +1,49 @@
 import { Router } from "express";
 import { storage } from "./storage";
+import { z } from "zod";
 
 const router = Router();
+
+// Validation schemas
+const sessionSchema = z.object({
+  sessionId: z.string().min(1),
+  userAgent: z.string().optional().nullable(),
+  referrer: z.string().optional().nullable(),
+  landingPage: z.string().optional().nullable(),
+  device: z.string().optional().nullable(),
+  browser: z.string().optional().nullable(),
+  os: z.string().optional().nullable(),
+});
+
+const pageViewSchema = z.object({
+  sessionId: z.string().min(1),
+  path: z.string().min(1),
+  title: z.string().optional().nullable(),
+  referrer: z.string().optional().nullable(),
+  duration: z.number().optional().nullable(),
+  scrollDepth: z.number().optional().nullable(),
+});
+
+const eventSchema = z.object({
+  sessionId: z.string().min(1),
+  eventType: z.string().min(1),
+  eventCategory: z.string().optional().nullable(),
+  elementId: z.string().optional().nullable(),
+  elementText: z.string().max(200).optional().nullable(),
+  elementPath: z.string().max(500).optional().nullable(),
+  path: z.string().optional().nullable(),
+  metadata: z.any().optional().nullable(),
+});
 
 // Track session start
 router.post("/api/analytics/session", async (req, res) => {
   try {
-    const { sessionId, userAgent, referrer, landingPage, device, browser, os } = req.body;
-    
-    if (!sessionId) {
-      return res.status(400).json({ error: "Session ID required" });
+    const parseResult = sessionSchema.safeParse(req.body);
+    if (!parseResult.success) {
+      return res.status(400).json({ error: "Invalid session data", details: parseResult.error.errors });
     }
+
+    const { sessionId, userAgent, referrer, landingPage, device, browser, os } = parseResult.data;
 
     const existingSession = await storage.getAnalyticsSession(sessionId);
     if (existingSession) {
@@ -40,12 +73,12 @@ router.post("/api/analytics/session", async (req, res) => {
 // Track page view
 router.post("/api/analytics/pageview", async (req, res) => {
   try {
-    const { sessionId, path, title, referrer, duration, scrollDepth } = req.body;
-    
-    if (!sessionId || !path) {
-      return res.status(400).json({ error: "Session ID and path required" });
+    const parseResult = pageViewSchema.safeParse(req.body);
+    if (!parseResult.success) {
+      return res.status(400).json({ error: "Invalid page view data", details: parseResult.error.errors });
     }
 
+    const { sessionId, path, title, referrer, duration, scrollDepth } = parseResult.data;
     const userId = (req.session as any)?.userId || null;
 
     const pageView = await storage.createPageView({
@@ -68,12 +101,12 @@ router.post("/api/analytics/pageview", async (req, res) => {
 // Track event (button click, form submit, etc.)
 router.post("/api/analytics/event", async (req, res) => {
   try {
-    const { sessionId, eventType, eventCategory, elementId, elementText, elementPath, path, metadata } = req.body;
-    
-    if (!sessionId || !eventType) {
-      return res.status(400).json({ error: "Session ID and event type required" });
+    const parseResult = eventSchema.safeParse(req.body);
+    if (!parseResult.success) {
+      return res.status(400).json({ error: "Invalid event data", details: parseResult.error.errors });
     }
 
+    const { sessionId, eventType, eventCategory, elementId, elementText, elementPath, path, metadata } = parseResult.data;
     const userId = (req.session as any)?.userId || null;
 
     const event = await storage.createEvent({
@@ -152,13 +185,20 @@ router.get("/api/admin/me", async (req, res) => {
   }
 
   try {
-    const admin = await storage.getAdminByEmail(""); // We need to get by ID
+    const admin = await storage.getAdminById(adminId);
+    if (!admin) {
+      return res.status(401).json({ error: "Admin not found" });
+    }
+    
     res.json({ 
       authenticated: true,
-      adminId,
-      role: (req.session as any)?.adminRole
+      adminId: admin.id,
+      email: admin.email,
+      name: admin.name,
+      role: admin.role
     });
   } catch (error) {
+    console.error("Failed to get admin info:", error);
     res.status(500).json({ error: "Failed to get admin info" });
   }
 });
@@ -232,16 +272,16 @@ router.post("/api/admin/setup", async (req, res) => {
       return res.status(400).json({ error: "Email and password required" });
     }
 
-    // Check if any admin exists
+    // Check if any admin exists with this email
     const existingAdmin = await storage.getAdminByEmail(email);
     if (existingAdmin) {
-      return res.status(400).json({ error: "Admin already exists" });
+      return res.status(400).json({ error: "Admin already exists with this email" });
     }
 
     const admin = await storage.createAdminUser({
       email,
       password,
-      name,
+      name: name || "Admin",
       role: "super_admin",
     });
 

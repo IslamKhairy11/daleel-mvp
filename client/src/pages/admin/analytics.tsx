@@ -200,14 +200,35 @@ function AnalyticsDashboard() {
 
   const { data: summary, isLoading: summaryLoading, refetch: refetchSummary } = useQuery<AnalyticsSummary>({
     queryKey: ["/api/admin/analytics/summary", startDate, endDate],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/analytics/summary?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`, {
+        credentials: "include"
+      });
+      if (!res.ok) throw new Error("Failed to fetch summary");
+      return res.json();
+    }
   });
 
   const { data: pageViews, isLoading: pageViewsLoading } = useQuery<PageView[]>({
     queryKey: ["/api/admin/analytics/pageviews", startDate, endDate],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/analytics/pageviews?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`, {
+        credentials: "include"
+      });
+      if (!res.ok) throw new Error("Failed to fetch page views");
+      return res.json();
+    }
   });
 
   const { data: events, isLoading: eventsLoading } = useQuery<EventRecord[]>({
     queryKey: ["/api/admin/analytics/events", startDate, endDate],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/analytics/events?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`, {
+        credentials: "include"
+      });
+      if (!res.ok) throw new Error("Failed to fetch events");
+      return res.json();
+    }
   });
 
   const logoutMutation = useMutation({
