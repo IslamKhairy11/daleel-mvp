@@ -13,6 +13,7 @@ import { parseCVWithAI } from "./cvParser";
 import { registerAIRoutes } from "./aiRoutes";
 import culturalAssessmentRoutes from "./culturalAssessmentRoutes";
 import oauthRoutes from "./oauthRoutes";
+import analyticsRoutes from "./analyticsRoutes";
 import { analyzeTalentActivity, runDailyActivityAnalysis, startDailyAnalysisScheduler } from "./activityAnalysisService";
 
 // Configure multer for file uploads
@@ -1048,6 +1049,9 @@ Requirements:
 
   // OAuth routes for external integrations
   app.use("/api/oauth", oauthRoutes);
+  
+  // Analytics routes for tracking and admin dashboard
+  app.use(analyticsRoutes);
   
   // Redirect auth callback routes to OAuth handler (to match OAuth app configurations)
   app.get("/auth/github/callback", (req, res) => {

@@ -3,13 +3,15 @@ import postgres from "postgres";
 import { 
   users, profiles, talentData, employerData, assessmentSessions, jobPostings,
   syncEvents, aiMatchResults, skillGapAnalysis, culturalAssessments, userIntegrations, userSettings,
-  activityInsights,
+  activityInsights, analyticsSessions, analyticsPageViews, analyticsEvents, adminUsers,
   type User, type InsertUser, type Profile, type TalentData, type EmployerData,
   type AssessmentSession, type JobPosting, type SyncEvent, type AiMatchResult, type SkillGapAnalysisRecord,
   type CulturalAssessment, type InsertCulturalAssessment, type UserIntegration, type InsertUserIntegration,
-  type UserSettings, type ActivityInsight, type InsertActivityInsight
+  type UserSettings, type ActivityInsight, type InsertActivityInsight,
+  type AnalyticsSession, type AnalyticsPageView, type AnalyticsEvent, type AdminUser,
+  type InsertAnalyticsSession, type InsertAnalyticsPageView, type InsertAnalyticsEvent, type InsertAdminUser
 } from "@shared/schema";
-import { eq, and, desc, gte } from "drizzle-orm";
+import { eq, and, desc, gte, lte, sql, count } from "drizzle-orm";
 import bcrypt from "bcrypt";
 
 const connection = postgres(process.env.DATABASE_URL!);
@@ -110,6 +112,37 @@ export interface IStorage {
   getLatestActivityInsight(userId: string): Promise<ActivityInsight | undefined>;
   getActivityInsightHistory(userId: string, limit?: number): Promise<ActivityInsight[]>;
   getAllTalentUsers(): Promise<User[]>;
+
+  // Analytics - Sessions
+  createAnalyticsSession(data: InsertAnalyticsSession): Promise<AnalyticsSession>;
+  getAnalyticsSession(sessionId: string): Promise<AnalyticsSession | undefined>;
+  updateAnalyticsSession(sessionId: string, updates: Partial<AnalyticsSession>): Promise<AnalyticsSession>;
+  
+  // Analytics - Page Views
+  createPageView(data: InsertAnalyticsPageView): Promise<AnalyticsPageView>;
+  getPageViews(startDate?: Date, endDate?: Date): Promise<AnalyticsPageView[]>;
+  getPageViewsByPath(path: string, startDate?: Date, endDate?: Date): Promise<AnalyticsPageView[]>;
+  
+  // Analytics - Events
+  createEvent(data: InsertAnalyticsEvent): Promise<AnalyticsEvent>;
+  getEvents(startDate?: Date, endDate?: Date): Promise<AnalyticsEvent[]>;
+  getEventsByType(eventType: string, startDate?: Date, endDate?: Date): Promise<AnalyticsEvent[]>;
+  
+  // Analytics - Aggregations
+  getAnalyticsSummary(startDate?: Date, endDate?: Date): Promise<{
+    totalSessions: number;
+    totalPageViews: number;
+    totalEvents: number;
+    uniqueVisitors: number;
+    topPages: { path: string; views: number }[];
+    topEvents: { eventType: string; elementId: string; count: number }[];
+  }>;
+  
+  // Admin users
+  createAdminUser(data: InsertAdminUser): Promise<AdminUser>;
+  getAdminByEmail(email: string): Promise<AdminUser | undefined>;
+  verifyAdminPassword(email: string, password: string): Promise<AdminUser | null>;
+  updateAdminLastLogin(adminId: string): Promise<void>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -538,6 +571,228 @@ export class DrizzleStorage implements IStorage {
 
   async getAllTalentUsers(): Promise<User[]> {
     return await db.select().from(users).where(eq(users.role, "talent"));
+  }
+
+  // Analytics - Sessions
+  async createAnalyticsSession(data: InsertAnalyticsSession): Promise<AnalyticsSession> {
+    const [session] = await db.insert(analyticsSessions).values(data as any).returning();
+    return session;
+  }
+
+  async getAnalyticsSession(sessionId: string): Promise<AnalyticsSession | undefined> {
+    const [session] = await db.select().from(analyticsSessions)
+      .where(eq(analyticsSessions.sessionId, sessionId));
+    return session;
+  }
+
+  async updateAnalyticsSession(sessionId: string, updates: Partial<AnalyticsSession>): Promise<AnalyticsSession> {
+    const [session] = await db.update(analyticsSessions)
+      .set({ ...updates, lastActivityAt: new Date() })
+      .where(eq(analyticsSessions.sessionId, sessionId))
+      .returning();
+    return session;
+  }
+
+  // Analytics - Page Views
+  async createPageView(data: InsertAnalyticsPageView): Promise<AnalyticsPageView> {
+    const [pageView] = await db.insert(analyticsPageViews).values(data as any).returning();
+    // Update session page view count
+    await db.update(analyticsSessions)
+      .set({ 
+        pageViews: sql`${analyticsSessions.pageViews} + 1`,
+        lastActivityAt: new Date()
+      })
+      .where(eq(analyticsSessions.sessionId, data.sessionId));
+    return pageView;
+  }
+
+  async getPageViews(startDate?: Date, endDate?: Date): Promise<AnalyticsPageView[]> {
+    let query = db.select().from(analyticsPageViews).orderBy(desc(analyticsPageViews.viewedAt));
+    
+    if (startDate && endDate) {
+      return await db.select().from(analyticsPageViews)
+        .where(and(
+          gte(analyticsPageViews.viewedAt, startDate),
+          lte(analyticsPageViews.viewedAt, endDate)
+        ))
+        .orderBy(desc(analyticsPageViews.viewedAt));
+    }
+    
+    return await query;
+  }
+
+  async getPageViewsByPath(path: string, startDate?: Date, endDate?: Date): Promise<AnalyticsPageView[]> {
+    if (startDate && endDate) {
+      return await db.select().from(analyticsPageViews)
+        .where(and(
+          eq(analyticsPageViews.path, path),
+          gte(analyticsPageViews.viewedAt, startDate),
+          lte(analyticsPageViews.viewedAt, endDate)
+        ))
+        .orderBy(desc(analyticsPageViews.viewedAt));
+    }
+    
+    return await db.select().from(analyticsPageViews)
+      .where(eq(analyticsPageViews.path, path))
+      .orderBy(desc(analyticsPageViews.viewedAt));
+  }
+
+  // Analytics - Events
+  async createEvent(data: InsertAnalyticsEvent): Promise<AnalyticsEvent> {
+    const [event] = await db.insert(analyticsEvents).values(data as any).returning();
+    // Update session event count
+    await db.update(analyticsSessions)
+      .set({ 
+        totalEvents: sql`${analyticsSessions.totalEvents} + 1`,
+        lastActivityAt: new Date()
+      })
+      .where(eq(analyticsSessions.sessionId, data.sessionId));
+    return event;
+  }
+
+  async getEvents(startDate?: Date, endDate?: Date): Promise<AnalyticsEvent[]> {
+    if (startDate && endDate) {
+      return await db.select().from(analyticsEvents)
+        .where(and(
+          gte(analyticsEvents.createdAt, startDate),
+          lte(analyticsEvents.createdAt, endDate)
+        ))
+        .orderBy(desc(analyticsEvents.createdAt));
+    }
+    
+    return await db.select().from(analyticsEvents).orderBy(desc(analyticsEvents.createdAt));
+  }
+
+  async getEventsByType(eventType: string, startDate?: Date, endDate?: Date): Promise<AnalyticsEvent[]> {
+    if (startDate && endDate) {
+      return await db.select().from(analyticsEvents)
+        .where(and(
+          eq(analyticsEvents.eventType, eventType),
+          gte(analyticsEvents.createdAt, startDate),
+          lte(analyticsEvents.createdAt, endDate)
+        ))
+        .orderBy(desc(analyticsEvents.createdAt));
+    }
+    
+    return await db.select().from(analyticsEvents)
+      .where(eq(analyticsEvents.eventType, eventType))
+      .orderBy(desc(analyticsEvents.createdAt));
+  }
+
+  // Analytics - Aggregations
+  async getAnalyticsSummary(startDate?: Date, endDate?: Date): Promise<{
+    totalSessions: number;
+    totalPageViews: number;
+    totalEvents: number;
+    uniqueVisitors: number;
+    topPages: { path: string; views: number }[];
+    topEvents: { eventType: string; elementId: string; count: number }[];
+  }> {
+    const start = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const end = endDate || new Date();
+
+    // Get total sessions
+    const [sessionsResult] = await db.select({ count: count() }).from(analyticsSessions)
+      .where(and(
+        gte(analyticsSessions.startedAt, start),
+        lte(analyticsSessions.startedAt, end)
+      ));
+
+    // Get total page views
+    const [pageViewsResult] = await db.select({ count: count() }).from(analyticsPageViews)
+      .where(and(
+        gte(analyticsPageViews.viewedAt, start),
+        lte(analyticsPageViews.viewedAt, end)
+      ));
+
+    // Get total events
+    const [eventsResult] = await db.select({ count: count() }).from(analyticsEvents)
+      .where(and(
+        gte(analyticsEvents.createdAt, start),
+        lte(analyticsEvents.createdAt, end)
+      ));
+
+    // Get unique visitors (unique session IDs)
+    const uniqueSessionsResult = await db.selectDistinct({ sessionId: analyticsSessions.sessionId })
+      .from(analyticsSessions)
+      .where(and(
+        gte(analyticsSessions.startedAt, start),
+        lte(analyticsSessions.startedAt, end)
+      ));
+
+    // Get top pages
+    const topPagesResult = await db.select({
+      path: analyticsPageViews.path,
+      views: count()
+    })
+      .from(analyticsPageViews)
+      .where(and(
+        gte(analyticsPageViews.viewedAt, start),
+        lte(analyticsPageViews.viewedAt, end)
+      ))
+      .groupBy(analyticsPageViews.path)
+      .orderBy(desc(count()))
+      .limit(10);
+
+    // Get top events (button clicks, etc.)
+    const topEventsResult = await db.select({
+      eventType: analyticsEvents.eventType,
+      elementId: analyticsEvents.elementId,
+      count: count()
+    })
+      .from(analyticsEvents)
+      .where(and(
+        gte(analyticsEvents.createdAt, start),
+        lte(analyticsEvents.createdAt, end)
+      ))
+      .groupBy(analyticsEvents.eventType, analyticsEvents.elementId)
+      .orderBy(desc(count()))
+      .limit(20);
+
+    return {
+      totalSessions: sessionsResult?.count || 0,
+      totalPageViews: pageViewsResult?.count || 0,
+      totalEvents: eventsResult?.count || 0,
+      uniqueVisitors: uniqueSessionsResult.length,
+      topPages: topPagesResult.map(p => ({ path: p.path, views: Number(p.views) })),
+      topEvents: topEventsResult.map(e => ({ 
+        eventType: e.eventType, 
+        elementId: e.elementId || 'unknown', 
+        count: Number(e.count) 
+      })),
+    };
+  }
+
+  // Admin users
+  async createAdminUser(data: InsertAdminUser): Promise<AdminUser> {
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+    const [admin] = await db.insert(adminUsers).values({
+      ...data,
+      password: hashedPassword,
+    } as any).returning();
+    return admin;
+  }
+
+  async getAdminByEmail(email: string): Promise<AdminUser | undefined> {
+    const [admin] = await db.select().from(adminUsers)
+      .where(eq(adminUsers.email, email));
+    return admin;
+  }
+
+  async verifyAdminPassword(email: string, password: string): Promise<AdminUser | null> {
+    const admin = await this.getAdminByEmail(email);
+    if (!admin) return null;
+    
+    const isValid = await bcrypt.compare(password, admin.password);
+    if (!isValid) return null;
+    
+    return admin;
+  }
+
+  async updateAdminLastLogin(adminId: string): Promise<void> {
+    await db.update(adminUsers)
+      .set({ lastLoginAt: new Date() })
+      .where(eq(adminUsers.id, adminId));
   }
 }
 
