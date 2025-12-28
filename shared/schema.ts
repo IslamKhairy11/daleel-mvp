@@ -522,6 +522,91 @@ export const insertActivityInsightSchema = createInsertSchema(activityInsights).
 export type ActivityInsight = typeof activityInsights.$inferSelect;
 export type InsertActivityInsight = z.infer<typeof insertActivityInsightSchema>;
 
+// Analytics Tables - Admin tracking for page views, button clicks, and sessions
+export const analyticsSessions = pgTable("analytics_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sessionId: text("session_id").notNull().unique(),
+  userId: varchar("user_id").references(() => users.id),
+  userAgent: text("user_agent"),
+  ipAddress: text("ip_address"),
+  referrer: text("referrer"),
+  landingPage: text("landing_page"),
+  country: text("country"),
+  city: text("city"),
+  device: text("device"),
+  browser: text("browser"),
+  os: text("os"),
+  startedAt: timestamp("started_at").defaultNow(),
+  lastActivityAt: timestamp("last_activity_at").defaultNow(),
+  pageViews: integer("page_views").default(0),
+  totalEvents: integer("total_events").default(0),
+});
+
+export const analyticsPageViews = pgTable("analytics_page_views", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sessionId: text("session_id").notNull(),
+  userId: varchar("user_id").references(() => users.id),
+  path: text("path").notNull(),
+  title: text("title"),
+  referrer: text("referrer"),
+  duration: integer("duration"),
+  scrollDepth: integer("scroll_depth"),
+  viewedAt: timestamp("viewed_at").defaultNow(),
+});
+
+export const analyticsEvents = pgTable("analytics_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sessionId: text("session_id").notNull(),
+  userId: varchar("user_id").references(() => users.id),
+  eventType: text("event_type").notNull(),
+  eventCategory: text("event_category"),
+  elementId: text("element_id"),
+  elementText: text("element_text"),
+  elementPath: text("element_path"),
+  path: text("path"),
+  metadata: jsonb("metadata").$type<Record<string, any>>(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAnalyticsSessionSchema = createInsertSchema(analyticsSessions).omit({
+  id: true,
+});
+
+export const insertAnalyticsPageViewSchema = createInsertSchema(analyticsPageViews).omit({
+  id: true,
+});
+
+export const insertAnalyticsEventSchema = createInsertSchema(analyticsEvents).omit({
+  id: true,
+});
+
+export type AnalyticsSession = typeof analyticsSessions.$inferSelect;
+export type AnalyticsPageView = typeof analyticsPageViews.$inferSelect;
+export type AnalyticsEvent = typeof analyticsEvents.$inferSelect;
+export type InsertAnalyticsSession = z.infer<typeof insertAnalyticsSessionSchema>;
+export type InsertAnalyticsPageView = z.infer<typeof insertAnalyticsPageViewSchema>;
+export type InsertAnalyticsEvent = z.infer<typeof insertAnalyticsEventSchema>;
+
+// Admin users table for analytics portal access
+export const adminUsers = pgTable("admin_users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: text("email").notNull().unique(),
+  password: text("password").notNull(),
+  name: text("name"),
+  role: varchar("admin_role", { enum: ["super_admin", "admin", "viewer"] }).default("viewer"),
+  createdAt: timestamp("created_at").defaultNow(),
+  lastLoginAt: timestamp("last_login_at"),
+});
+
+export const insertAdminUserSchema = createInsertSchema(adminUsers).omit({
+  id: true,
+  createdAt: true,
+  lastLoginAt: true,
+});
+
+export type AdminUser = typeof adminUsers.$inferSelect;
+export type InsertAdminUser = z.infer<typeof insertAdminUserSchema>;
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
