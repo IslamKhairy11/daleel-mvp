@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Header from "@/components/Header";
+import { initAnalytics } from "@/lib/analytics";
 import AuthForm from "@/components/AuthForm";
 import LandingPage from "@/pages/landing";
 import About from "@/pages/about";
@@ -42,6 +43,11 @@ function Router() {
   const [showAuth, setShowAuth] = useState(false);
   const [authRole, setAuthRole] = useState<"talent" | "employer" | undefined>();
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+
+  // Initialize analytics on mount
+  useEffect(() => {
+    initAnalytics();
+  }, []);
 
   // Check for existing session on mount
   useEffect(() => {
