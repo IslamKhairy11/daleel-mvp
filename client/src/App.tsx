@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -44,11 +44,18 @@ function Router() {
   const [showAuth, setShowAuth] = useState(false);
   const [authRole, setAuthRole] = useState<"talent" | "employer" | undefined>();
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const [location, setLocation] = useLocation();
+
+  // Check if current route is admin
+  const isAdminRoute = location.startsWith('/admin');
 
   // Initialize analytics on mount
   useEffect(() => {
     initAnalytics();
   }, []);
+
+  // Public routes that don't require authentication
+  const publicRoutes = ['/', '/about', '/contact'];
 
   // Check for existing session on mount
   useEffect(() => {
@@ -62,9 +69,18 @@ function Router() {
           const data = await response.json();
           setUser(data.user);
           setProfile(data.profile);
+        } else {
+          // No authenticated session - redirect to home if on a protected route
+          if (!isAdminRoute && !publicRoutes.includes(location)) {
+            setLocation('/');
+          }
         }
       } catch (error) {
         console.error('Failed to check authentication:', error);
+        // On error, redirect to home if on a protected route
+        if (!isAdminRoute && !publicRoutes.includes(location)) {
+          setLocation('/');
+        }
       } finally {
         setIsCheckingAuth(false);
       }
@@ -90,6 +106,7 @@ function Router() {
     } finally {
       setUser(null);
       setProfile(null);
+      setLocation('/');
     }
   };
 
@@ -144,12 +161,14 @@ function Router() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header 
-        user={user} 
-        profile={profile}
-        onSignOut={handleSignOut} 
-        onShowAuth={handleShowAuth} 
-      />
+      {!isAdminRoute && (
+        <Header 
+          user={user} 
+          profile={profile}
+          onSignOut={handleSignOut} 
+          onShowAuth={handleShowAuth} 
+        />
+      )}
       
       <main>
         <Switch>
@@ -191,12 +210,14 @@ function Router() {
         </Switch>
       </main>
 
-      <AuthForm
-        isOpen={showAuth}
-        onClose={() => setShowAuth(false)}
-        onSuccess={handleAuthSuccess}
-        initialRole={authRole}
-      />
+      {!isAdminRoute && (
+        <AuthForm
+          isOpen={showAuth}
+          onClose={() => setShowAuth(false)}
+          onSuccess={handleAuthSuccess}
+          initialRole={authRole}
+        />
+      )}
     </div>
   );
 }
