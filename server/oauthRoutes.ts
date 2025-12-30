@@ -45,12 +45,11 @@ const OAUTH_CONFIGS = {
     authUrl: "https://www.linkedin.com/oauth/v2/authorization",
     tokenUrl: "https://www.linkedin.com/oauth/v2/accessToken",
     apiBaseUrl: "https://api.linkedin.com/v2",
-    scopes: ["openid", "profile", "email"],
+    scopes: ["openid", "profile", "email", "w_member_social"],
     clientIdEnv: "LINKEDIN_CLIENT_ID",
     clientSecretEnv: "LINKEDIN_CLIENT_SECRET",
     supportsRefresh: true,
-    useDevRedirect: true,
-    devRedirectUri: "https://www.linkedin.com/developers/tools/oauth/redirect",
+    useDevRedirect: false,
   },
   github: {
     authUrl: "https://github.com/login/oauth/authorize",
@@ -454,25 +453,57 @@ async function fetchProviderProfile(provider: Provider, accessToken: string): Pr
     }
     
     case "linkedin": {
-      // Use OpenID Connect userinfo endpoint (works with openid, profile, email scopes)
+      // Use OpenID Connect userinfo endpoint (most reliable with current scopes)
       const userInfoRes = await fetch("https://api.linkedin.com/v2/userinfo", {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       
+      if (!userInfoRes.ok) {
+        console.error("LinkedIn userinfo fetch failed:", userInfoRes.status, await userInfoRes.text());
+        return { data: { profile: {} }, userId: "", email: "" };
+      }
+      
       const userInfo = await userInfoRes.json();
+      
+      // Try to get additional profile data from /me endpoint (may fail without r_liteprofile)
+      let meData: any = {};
+      try {
+        const meRes = await fetch("https://api.linkedin.com/v2/me?projection=(id,localizedFirstName,localizedLastName,localizedHeadline,vanityName,profilePicture(displayImage~:playableStreams))", {
+          headers: { 
+            Authorization: `Bearer ${accessToken}`,
+            "X-Restli-Protocol-Version": "2.0.0",
+          },
+        });
+        if (meRes.ok) {
+          meData = await meRes.json();
+        }
+      } catch (e) {
+        console.log("LinkedIn /me endpoint not available with current scopes");
+      }
+      
+      // Extract headline from either endpoint
+      const headline = meData.localizedHeadline || userInfo.headline || "";
+      
+      // Get profile picture URL
+      let pictureUrl = userInfo.picture || "";
+      if (meData.profilePicture?.["displayImage~"]?.elements?.[0]?.identifiers?.[0]?.identifier) {
+        pictureUrl = meData.profilePicture["displayImage~"].elements[0].identifiers[0].identifier;
+      }
       
       return {
         data: {
           profile: {
-            firstName: userInfo.given_name || "",
-            lastName: userInfo.family_name || "",
-            fullName: userInfo.name || "",
-            picture: userInfo.picture || "",
-            headline: userInfo.headline || "",
+            firstName: userInfo.given_name || meData.localizedFirstName || "",
+            lastName: userInfo.family_name || meData.localizedLastName || "",
+            fullName: userInfo.name || `${meData.localizedFirstName || ""} ${meData.localizedLastName || ""}`.trim(),
+            picture: pictureUrl,
+            headline: headline,
+            vanityName: meData.vanityName || "",
             locale: userInfo.locale?.language || "en",
+            linkedInId: meData.id || userInfo.sub || "",
           },
         },
-        userId: userInfo.sub || "",
+        userId: userInfo.sub || meData.id || "",
         email: userInfo.email || "",
       };
     }

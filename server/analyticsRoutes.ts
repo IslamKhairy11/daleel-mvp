@@ -29,11 +29,11 @@ const eventSchema = z.object({
   eventType: z.string().min(1),
   eventCategory: z.string().optional().nullable(),
   elementId: z.string().optional().nullable(),
-  elementText: z.string().max(200).optional().nullable(),
-  elementPath: z.string().max(500).optional().nullable(),
+  elementText: z.string().optional().nullable().transform(val => val ? val.slice(0, 500) : val),
+  elementPath: z.string().optional().nullable().transform(val => val ? val.slice(0, 1000) : val),
   path: z.string().optional().nullable(),
   metadata: z.any().optional().nullable(),
-});
+}).passthrough();
 
 // Track session start
 router.post("/api/analytics/session", async (req, res) => {
