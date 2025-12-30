@@ -382,6 +382,8 @@ export const userIntegrations = pgTable("user_integrations", {
     education?: any[];
     courses?: any[];
     certifications?: any[];
+    hubs?: { id: string; name: string; region?: string }[];
+    projects?: { id: string; name: string; hubId: string; type?: string }[];
   }>(),
   lastSyncAt: timestamp("last_sync_at"),
   status: varchar("status", { enum: ["connected", "expired", "disconnected"] }).notNull().default("connected"),
@@ -586,6 +588,57 @@ export type AnalyticsEvent = typeof analyticsEvents.$inferSelect;
 export type InsertAnalyticsSession = z.infer<typeof insertAnalyticsSessionSchema>;
 export type InsertAnalyticsPageView = z.infer<typeof insertAnalyticsPageViewSchema>;
 export type InsertAnalyticsEvent = z.infer<typeof insertAnalyticsEventSchema>;
+
+// Autodesk Career Signals table - stores extracted career features from Autodesk data
+export const autodeskCareerSignals = pgTable("autodesk_career_signals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  syncedAt: timestamp("synced_at").defaultNow(),
+  hubsCount: integer("hubs_count").default(0),
+  projectsCount: integer("projects_count").default(0),
+  revitExperience: varchar("revit_experience", { enum: ["beginner", "intermediate", "advanced", "expert"] }),
+  projectScale: varchar("project_scale", { enum: ["small", "medium", "large", "enterprise"] }),
+  toolConsistency: varchar("tool_consistency", { enum: ["low", "medium", "high"] }),
+  bimMaturityLevel: varchar("bim_maturity_level", { enum: ["level_1", "level_2", "level_3", "level_4", "level_5"] }),
+  primaryDisciplines: text("primary_disciplines").array(),
+  softwareUsed: text("software_used").array(),
+  collaborationScore: real("collaboration_score"),
+  projectTypes: jsonb("project_types").$type<string[]>(),
+  signals: jsonb("signals").$type<{
+    revit_experience: string;
+    project_scale: string;
+    tool_consistency: string;
+    collaboration_level: string;
+    bim_coordination: string;
+    model_complexity: string;
+    team_size_indicator: string;
+    activity_frequency: string;
+    software_proficiency: { software: string; level: string }[];
+  }>(),
+  rawMetadata: jsonb("raw_metadata").$type<{
+    hubs: { id: string; name: string; region?: string }[];
+    projects: { id: string; name: string; hubId: string; type?: string }[];
+    userProfile?: { name?: string; email?: string; autodeskId?: string };
+  }>(),
+  llmAnalysis: jsonb("llm_analysis").$type<{
+    bimMaturityAssessment: string;
+    strengths: string[];
+    developmentAreas: string[];
+    recommendedRoles: string[];
+    industryFit: string[];
+  }>(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAutodeskCareerSignalsSchema = createInsertSchema(autodeskCareerSignals).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type AutodeskCareerSignals = typeof autodeskCareerSignals.$inferSelect;
+export type InsertAutodeskCareerSignals = z.infer<typeof insertAutodeskCareerSignalsSchema>;
 
 // Admin users table for analytics portal access
 export const adminUsers = pgTable("admin_users", {

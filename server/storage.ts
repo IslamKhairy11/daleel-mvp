@@ -3,13 +3,14 @@ import postgres from "postgres";
 import { 
   users, profiles, talentData, employerData, assessmentSessions, jobPostings,
   syncEvents, aiMatchResults, skillGapAnalysis, culturalAssessments, userIntegrations, userSettings,
-  activityInsights, analyticsSessions, analyticsPageViews, analyticsEvents, adminUsers,
+  activityInsights, analyticsSessions, analyticsPageViews, analyticsEvents, adminUsers, autodeskCareerSignals,
   type User, type InsertUser, type Profile, type TalentData, type EmployerData,
   type AssessmentSession, type JobPosting, type SyncEvent, type AiMatchResult, type SkillGapAnalysisRecord,
   type CulturalAssessment, type InsertCulturalAssessment, type UserIntegration, type InsertUserIntegration,
   type UserSettings, type ActivityInsight, type InsertActivityInsight,
   type AnalyticsSession, type AnalyticsPageView, type AnalyticsEvent, type AdminUser,
-  type InsertAnalyticsSession, type InsertAnalyticsPageView, type InsertAnalyticsEvent, type InsertAdminUser
+  type InsertAnalyticsSession, type InsertAnalyticsPageView, type InsertAnalyticsEvent, type InsertAdminUser,
+  type AutodeskCareerSignals, type InsertAutodeskCareerSignals
 } from "@shared/schema";
 import { eq, and, desc, gte, lte, sql, count } from "drizzle-orm";
 import bcrypt from "bcrypt";
@@ -144,6 +145,10 @@ export interface IStorage {
   getAdminById(adminId: string): Promise<AdminUser | undefined>;
   verifyAdminPassword(email: string, password: string): Promise<AdminUser | null>;
   updateAdminLastLogin(adminId: string): Promise<void>;
+
+  // Autodesk career signals
+  upsertAutodeskCareerSignals(data: InsertAutodeskCareerSignals): Promise<AutodeskCareerSignals>;
+  getAutodeskCareerSignals(userId: string): Promise<AutodeskCareerSignals | undefined>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -800,6 +805,36 @@ export class DrizzleStorage implements IStorage {
     await db.update(adminUsers)
       .set({ lastLoginAt: new Date() })
       .where(eq(adminUsers.id, adminId));
+  }
+
+  // Autodesk career signals
+  async upsertAutodeskCareerSignals(data: InsertAutodeskCareerSignals): Promise<AutodeskCareerSignals> {
+    const existing = await this.getAutodeskCareerSignals(data.userId);
+    
+    if (existing) {
+      const [updated] = await db.update(autodeskCareerSignals)
+        .set({
+          ...data,
+          updatedAt: new Date(),
+        } as any)
+        .where(eq(autodeskCareerSignals.userId, data.userId))
+        .returning();
+      return updated;
+    }
+    
+    const [created] = await db.insert(autodeskCareerSignals)
+      .values(data as any)
+      .returning();
+    return created;
+  }
+
+  async getAutodeskCareerSignals(userId: string): Promise<AutodeskCareerSignals | undefined> {
+    const [signals] = await db.select()
+      .from(autodeskCareerSignals)
+      .where(eq(autodeskCareerSignals.userId, userId))
+      .orderBy(desc(autodeskCareerSignals.syncedAt))
+      .limit(1);
+    return signals;
   }
 }
 

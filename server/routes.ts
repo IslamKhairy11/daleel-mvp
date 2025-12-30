@@ -15,6 +15,7 @@ import culturalAssessmentRoutes from "./culturalAssessmentRoutes";
 import oauthRoutes from "./oauthRoutes";
 import analyticsRoutes from "./analyticsRoutes";
 import { analyzeTalentActivity, runDailyActivityAnalysis, startDailyAnalysisScheduler } from "./activityAnalysisService";
+import { processAutodeskSync } from "./autodeskService";
 
 // Configure multer for file uploads
 const storage_config = multer.memoryStorage(); // Store files in memory for simplicity
@@ -1077,6 +1078,113 @@ Requirements:
   app.get("/auth/google-auth/callback", (req, res) => {
     const queryString = new URLSearchParams(req.query as any).toString();
     res.redirect(`/api/oauth/google_auth/callback?${queryString}`);
+  });
+
+  // Autodesk sync endpoint - manual sync
+  app.post("/api/autodesk/sync", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId;
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const integration = await storage.getUserIntegration(userId, "autodesk");
+      if (!integration || integration.status !== "connected") {
+        return res.status(400).json({ 
+          error: "Autodesk not connected",
+          message: "Please connect your Autodesk account first"
+        });
+      }
+
+      const result = await processAutodeskSync(userId);
+      
+      if (!result.success) {
+        return res.status(500).json({ 
+          error: "Sync failed",
+          message: result.error 
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Autodesk data synced successfully",
+        signals: result.signals,
+        bimMaturityLevel: result.bimMaturityLevel,
+        llmAnalysis: result.llmAnalysis,
+      });
+    } catch (error: any) {
+      console.error("Autodesk sync error:", error);
+      res.status(500).json({ error: "Failed to sync Autodesk data" });
+    }
+  });
+
+  // Get Autodesk career signals for a user
+  app.get("/api/autodesk/signals", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId;
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const signals = await storage.getAutodeskCareerSignals(userId);
+      
+      if (!signals) {
+        return res.status(404).json({ 
+          error: "No Autodesk data found",
+          message: "Sync your Autodesk account to see career signals"
+        });
+      }
+
+      res.json({
+        success: true,
+        signals: signals.signals,
+        bimMaturityLevel: signals.bimMaturityLevel,
+        llmAnalysis: signals.llmAnalysis,
+        syncedAt: signals.syncedAt,
+        hubsCount: signals.hubsCount,
+        projectsCount: signals.projectsCount,
+      });
+    } catch (error: any) {
+      console.error("Get Autodesk signals error:", error);
+      res.status(500).json({ error: "Failed to get Autodesk signals" });
+    }
+  });
+
+  // Get Autodesk career signals for a specific talent (employer access)
+  app.get("/api/autodesk/signals/:userId", async (req, res) => {
+    try {
+      const requesterId = (req.session as any)?.userId;
+      if (!requesterId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const requesterUser = await storage.getUserById(requesterId);
+      if (!requesterUser || requesterUser.role !== "employer") {
+        return res.status(403).json({ error: "Only employers can view talent Autodesk signals" });
+      }
+
+      const { userId } = req.params;
+      const signals = await storage.getAutodeskCareerSignals(userId);
+      
+      if (!signals) {
+        return res.status(404).json({ 
+          error: "No Autodesk data found for this talent"
+        });
+      }
+
+      res.json({
+        success: true,
+        signals: signals.signals,
+        bimMaturityLevel: signals.bimMaturityLevel,
+        llmAnalysis: signals.llmAnalysis,
+        syncedAt: signals.syncedAt,
+        hubsCount: signals.hubsCount,
+        projectsCount: signals.projectsCount,
+      });
+    } catch (error: any) {
+      console.error("Get talent Autodesk signals error:", error);
+      res.status(500).json({ error: "Failed to get talent Autodesk signals" });
+    }
   });
 
   // Save user settings (notifications and privacy)

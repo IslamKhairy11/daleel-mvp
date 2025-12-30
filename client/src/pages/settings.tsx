@@ -170,14 +170,25 @@ export default function SettingsPage({ user, profile }: SettingsPageProps) {
 
   const syncMutation = useMutation({
     mutationFn: async (provider: string) => {
-      const response = await apiRequest("POST", `/api/oauth/${provider}/sync`, {});
+      const endpoint = provider === "autodesk" 
+        ? `/api/autodesk/sync`
+        : `/api/oauth/${provider}/sync`;
+      const response = await apiRequest("POST", endpoint, {});
       return response.json();
     },
     onSuccess: (data, provider) => {
-      toast({
-        title: "Sync Complete",
-        description: `Data from ${provider} has been synced to your Career Digital Twin.`,
-      });
+      if (provider === "autodesk" && data.bimMaturityLevel) {
+        toast({
+          title: "Autodesk Sync Complete",
+          description: `BIM Maturity Level: ${data.bimMaturityLevel.replace('level_', 'Level ')}`,
+        });
+        queryClient.invalidateQueries({ queryKey: ['/api/autodesk/signals'] });
+      } else {
+        toast({
+          title: "Sync Complete",
+          description: `Data from ${provider} has been synced to your Career Digital Twin.`,
+        });
+      }
       queryClient.invalidateQueries({ queryKey: [`/api/digital-twin/${profile?.id}/status`] });
       queryClient.invalidateQueries({ predicate: (query) => {
         const key = query.queryKey[0]?.toString() || '';
@@ -191,6 +202,12 @@ export default function SettingsPage({ user, profile }: SettingsPageProps) {
         variant: "destructive",
       });
     },
+  });
+
+  const { data: autodeskSignals } = useQuery<any>({
+    queryKey: ['/api/autodesk/signals'],
+    enabled: !!user,
+    retry: false,
   });
 
   const saveSettingsMutation = useMutation({
@@ -438,6 +455,89 @@ export default function SettingsPage({ user, profile }: SettingsPageProps) {
             </div>
           </CardContent>
         </Card>
+
+        {autodeskSignals?.success && (
+          <Card data-testid="card-autodesk-bim-maturity">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Building className="h-5 w-5 text-orange-600" />
+                Autodesk BIM Maturity Analysis
+              </CardTitle>
+              <CardDescription>
+                Based on verified Autodesk activity data
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="p-4 bg-orange-50 rounded-lg text-center">
+                  <div className="text-2xl font-bold text-orange-600">
+                    {autodeskSignals.bimMaturityLevel?.replace('level_', 'Level ')}
+                  </div>
+                  <div className="text-sm text-muted-foreground">BIM Maturity</div>
+                </div>
+                <div className="p-4 bg-blue-50 rounded-lg text-center">
+                  <div className="text-2xl font-bold text-blue-600">
+                    {autodeskSignals.hubsCount || 0}
+                  </div>
+                  <div className="text-sm text-muted-foreground">Hubs</div>
+                </div>
+                <div className="p-4 bg-teal-50 rounded-lg text-center">
+                  <div className="text-2xl font-bold text-teal-600">
+                    {autodeskSignals.projectsCount || 0}
+                  </div>
+                  <div className="text-sm text-muted-foreground">Projects</div>
+                </div>
+                <div className="p-4 bg-purple-50 rounded-lg text-center">
+                  <div className="text-2xl font-bold text-purple-600 capitalize">
+                    {autodeskSignals.signals?.revit_experience || 'N/A'}
+                  </div>
+                  <div className="text-sm text-muted-foreground">Experience</div>
+                </div>
+              </div>
+
+              {autodeskSignals.llmAnalysis && (
+                <div className="space-y-3 pt-4 border-t">
+                  <div>
+                    <h4 className="font-medium mb-2">BIM Assessment</h4>
+                    <p className="text-sm text-muted-foreground">
+                      {autodeskSignals.llmAnalysis.bimMaturityAssessment}
+                    </p>
+                  </div>
+                  
+                  {autodeskSignals.llmAnalysis.strengths?.length > 0 && (
+                    <div>
+                      <h4 className="font-medium mb-2">Strengths</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {autodeskSignals.llmAnalysis.strengths.map((s: string, i: number) => (
+                          <Badge key={i} variant="secondary" className="bg-green-100 text-green-700">
+                            {s}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {autodeskSignals.llmAnalysis.recommendedRoles?.length > 0 && (
+                    <div>
+                      <h4 className="font-medium mb-2">Recommended Roles</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {autodeskSignals.llmAnalysis.recommendedRoles.map((role: string, i: number) => (
+                          <Badge key={i} variant="outline" className="border-teal-500 text-teal-700">
+                            {role}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="text-xs text-muted-foreground pt-2">
+                    Last synced: {autodeskSignals.syncedAt ? new Date(autodeskSignals.syncedAt).toLocaleString() : 'Never'}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>
