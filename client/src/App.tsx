@@ -37,6 +37,8 @@ import EmployerTeam from "@/pages/employer/team";
 import EmployerSettings from "@/pages/employer/settings";
 import CulturalAssessment from "@/pages/talent/cultural-assessment";
 import AdminAnalytics from "@/pages/admin/analytics";
+import PrivacyPolicy from "@/pages/privacy";
+import TermsOfService from "@/pages/terms";
 
 function Router() {
   const [user, setUser] = useState<any>(null);
@@ -55,7 +57,7 @@ function Router() {
   }, []);
 
   // Public routes that don't require authentication
-  const publicRoutes = ['/', '/about', '/contact'];
+  const publicRoutes = ['/', '/about', '/contact', '/privacy', '/terms'];
 
   // Check for existing session on mount
   useEffect(() => {
@@ -175,6 +177,8 @@ function Router() {
           <Route path="/" component={() => getDashboardComponent()} />
           <Route path="/about" component={About} />
           <Route path="/contact" component={Contact} />
+          <Route path="/privacy" component={PrivacyPolicy} />
+          <Route path="/terms" component={TermsOfService} />
           
           {/* Talent Routes */}
           <Route path="/talent/courses" component={Courses} />
