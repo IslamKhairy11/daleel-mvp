@@ -698,6 +698,34 @@ export default function LandingPage({ onRoleSelect }: LandingPageProps) {
           </motion.div>
         </div>
       </section>
+
+      {/* Footer with Legal Links */}
+      <footer className="py-8 bg-muted/50 border-t border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="text-sm text-muted-foreground">
+              © {new Date().getFullYear()} daleel.ai - All rights reserved
+            </div>
+            <nav className="flex items-center gap-4">
+              <a 
+                href="/privacy" 
+                className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                data-testid="link-privacy-policy"
+              >
+                Privacy Policy
+              </a>
+              <span className="text-muted-foreground">|</span>
+              <a 
+                href="/terms" 
+                className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                data-testid="link-terms-of-service"
+              >
+                Terms of Service
+              </a>
+            </nav>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
