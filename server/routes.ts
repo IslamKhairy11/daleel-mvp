@@ -86,6 +86,11 @@ function isCareerTwinComplete(careerTwin: any): boolean {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   
+  // Google site verification file
+  app.get("/google1e028559b016fa5b.html", (req, res) => {
+    res.type('text/html').send('google-site-verification: google1e028559b016fa5b.html');
+  });
+  
   // Register AI and sync routes
   registerAIRoutes(app);
   
