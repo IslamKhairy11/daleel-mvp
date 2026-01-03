@@ -4,9 +4,13 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { UserCircle, Building2 } from "lucide-react";
 import Header from "@/components/Header";
 import { initAnalytics } from "@/lib/analytics";
 import AuthForm from "@/components/AuthForm";
+import { useToast } from "@/hooks/use-toast";
 import LandingPage from "@/pages/landing";
 import About from "@/pages/about";
 import Contact from "@/pages/contact";
@@ -46,7 +50,10 @@ function Router() {
   const [showAuth, setShowAuth] = useState(false);
   const [authRole, setAuthRole] = useState<"talent" | "employer" | undefined>();
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const [showGoogleRoleSelection, setShowGoogleRoleSelection] = useState(false);
+  const [isCompletingGoogleSignup, setIsCompletingGoogleSignup] = useState(false);
   const [location, setLocation] = useLocation();
+  const { toast } = useToast();
 
   // Check if current route is admin
   const isAdminRoute = location.startsWith('/admin');
@@ -55,6 +62,73 @@ function Router() {
   useEffect(() => {
     initAnalytics();
   }, []);
+
+  // Handle Google signup flow - detect ?mode=google-signup
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const mode = urlParams.get("mode");
+    const error = urlParams.get("error");
+    
+    if (error) {
+      toast({
+        title: "Authentication Error",
+        description: error === "google_no_email" 
+          ? "Could not get email from Google. Please try again."
+          : "Authentication failed. Please try again.",
+        variant: "destructive",
+      });
+      // Clear the URL params
+      window.history.replaceState({}, "", "/");
+    } else if (mode === "google-signup") {
+      setShowGoogleRoleSelection(true);
+      // Clear the URL params
+      window.history.replaceState({}, "", "/");
+    }
+  }, []);
+
+  const handleGoogleRoleSelect = async (role: "talent" | "employer") => {
+    setIsCompletingGoogleSignup(true);
+    try {
+      const response = await fetch("/api/oauth/google_auth/complete-signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+        credentials: "include",
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to complete signup");
+      }
+      
+      const data = await response.json();
+      
+      // Fetch full user and profile data
+      const authResponse = await fetch("/api/auth/me", { credentials: "include" });
+      if (authResponse.ok) {
+        const authData = await authResponse.json();
+        setUser(authData.user);
+        setProfile(authData.profile);
+      }
+      
+      setShowGoogleRoleSelection(false);
+      toast({
+        title: "Welcome to daleel.ai!",
+        description: "Your account has been created successfully.",
+      });
+      
+      // Redirect to appropriate page
+      setLocation(data.redirectTo || (role === "employer" ? "/employer/dashboard" : "/career-twin"));
+    } catch (error: any) {
+      toast({
+        title: "Signup Error",
+        description: error.message || "Failed to complete signup. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsCompletingGoogleSignup(false);
+    }
+  };
 
   // Public routes that don't require authentication
   const publicRoutes = ['/', '/about', '/contact', '/privacy', '/terms'];
@@ -222,6 +296,51 @@ function Router() {
           initialRole={authRole}
         />
       )}
+
+      {/* Google Role Selection Dialog */}
+      <Dialog open={showGoogleRoleSelection} onOpenChange={setShowGoogleRoleSelection}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Complete Your Sign Up</DialogTitle>
+            <DialogDescription>
+              Choose how you want to use daleel.ai
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-4 py-4">
+            <Button
+              variant="outline"
+              className="flex flex-col items-center gap-3 h-auto py-6 hover:border-primary hover:bg-primary/5"
+              onClick={() => handleGoogleRoleSelect("talent")}
+              disabled={isCompletingGoogleSignup}
+              data-testid="button-google-select-talent"
+            >
+              <UserCircle className="h-10 w-10 text-primary" />
+              <div className="text-center">
+                <div className="font-semibold">I'm a Talent</div>
+                <div className="text-xs text-muted-foreground">Find opportunities</div>
+              </div>
+            </Button>
+            <Button
+              variant="outline"
+              className="flex flex-col items-center gap-3 h-auto py-6 hover:border-primary hover:bg-primary/5"
+              onClick={() => handleGoogleRoleSelect("employer")}
+              disabled={isCompletingGoogleSignup}
+              data-testid="button-google-select-employer"
+            >
+              <Building2 className="h-10 w-10 text-primary" />
+              <div className="text-center">
+                <div className="font-semibold">I'm an Employer</div>
+                <div className="text-xs text-muted-foreground">Hire talent</div>
+              </div>
+            </Button>
+          </div>
+          {isCompletingGoogleSignup && (
+            <div className="text-center text-sm text-muted-foreground">
+              Creating your account...
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
