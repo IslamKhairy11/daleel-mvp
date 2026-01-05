@@ -18,19 +18,49 @@ The frontend is built with React and TypeScript, using Vite for development and 
 
 ### Feature Specifications
 - **Career Digital Twin System**: Comprehensive profiles (`CareerDigitalTwinFull`) with 15+ sections, supporting LLM embeddings for semantic search. It includes AI-powered CV parsing that extracts structured data, auto-fills profiles, and classifies disciplines.
-- **AI Matching Algorithm**: A weighted scoring algorithm (Technical Skills: 35%, Experience Relevance: 30%, Culture Fit: 25%, Career Goals: 10%) powered by Google Gemini API for evaluating candidates against job postings.
+- **AI Matching Algorithm**: A weighted scoring algorithm (Skills: 40%, Experience: 30%, Culture Fit: 20%, Constraints: 10%) using embedding-based similarity with optional LLM explanations.
 - **Role-Based User Journeys**: Separated experiences for public users, talent, and employers, with distinct dashboards and navigation tailored to their roles.
 - **Skill Assessment Flow**: Discipline-conditional, timed assessments for Revit skills, where talent downloads a project, completes it, and uploads the result for verification.
+
+### AI Layer Architecture (Free & Open-Source)
+The AI layer (`/ai_layer`) is a modular Python microservice designed for CPU-first, low-memory environments:
+
+```
+ai_layer/
+├── schemas/           # Typed JSON schemas (CareerDigitalTwin, JobRequest, MatchResult)
+├── embeddings/        # Text → Vectors using sentence-transformers (all-MiniLM-L6-v2)
+├── vector_store/      # FAISS-based local vector storage with persistence
+├── matching_engine/   # Deterministic weighted scoring (NO LLM in scoring)
+├── llm_reasoning/     # Optional LLM explanations (Ollama/HuggingFace) with fallback
+└── api.py             # FastAPI endpoints
+```
+
+**Key Principles:**
+- No paid APIs (no OpenAI/Anthropic/Cohere)
+- CPU-first, runs on Replit free tier
+- Deterministic matching logic (LLMs only for explanations)
+- Graceful fallback if LLM unavailable
+
+**Matching Formula:**
+| Component | Weight |
+|-----------|--------|
+| Skills Similarity | 40% |
+| Experience Match | 30% |
+| Cultural Fit | 20% |
+| Constraints (location, salary) | 10% |
 
 ### System Design Choices
 - **Database**: PostgreSQL with Drizzle ORM for schema management and `postgres-js` for connections.
 - **Data Patterns**: UUID primary keys, JSONB fields for flexible data structures (e.g., `verifiedSkills`, `careerDigitalTwin`), and timestamp tracking.
 - **Authentication**: `app.set('trust proxy', 1)` is crucial for production deployments behind reverse proxies, enabling secure session management with `connect-pg-simple`.
-- **Scalability (AI)**: Currently uses Google Gemini API due to cost-effectiveness at the current scale, with provisions for self-hosted vLLM if processing volume significantly increases.
+- **AI Scalability**: Uses open-source sentence-transformers for embeddings and optional Ollama/HuggingFace for explanations. Can switch models by updating environment variables.
 
 ## External Dependencies
 
--   **Google Gemini AI**: Used for LLM-powered CV parsing (Gemini 2.0 Flash) and the comprehensive AI matching algorithm. Configured via `GOOGLE_API_KEY`.
+-   **sentence-transformers**: Python library for generating text embeddings using the all-MiniLM-L6-v2 model.
+-   **FAISS**: Facebook AI Similarity Search for efficient vector storage and similarity search.
+-   **Ollama/HuggingFace**: Optional LLM backends for generating human-readable explanations.
+-   **Google Gemini AI**: Legacy - used for CV parsing. Can be replaced with open-source alternatives. Configured via `GOOGLE_API_KEY`.
 -   **PostgreSQL**: The primary database for all application data, including user profiles, job postings, skill assessments, and session management.
 -   **Multer**: Node.js middleware for handling multipart/form-data, primarily used for CV file uploads (to `uploads/cv-files/`) and Revit assessment files.
 -   **pdf-parse**: Library used to extract text content from PDF files for AI processing.
