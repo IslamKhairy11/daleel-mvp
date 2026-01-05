@@ -1,12 +1,13 @@
 """
 Vector Store Module
 Stores embeddings using FAISS
-Local persistence to disk
+Local persistence to disk with rebuild safety
 """
 import os
 import json
+import time
 import numpy as np
-from typing import List, Dict, Optional, Tuple, Any
+from typing import List, Dict, Optional, Tuple, Any, Callable
 from pathlib import Path
 
 try:
@@ -16,11 +17,17 @@ except ImportError:
     FAISS_AVAILABLE = False
     print("[VectorStore] Warning: FAISS not installed. Run: pip install faiss-cpu")
 
+import sys
+sys.path.insert(0, str(__file__).rsplit("/", 3)[0])
+
+from ai_layer.audit_log import log_faiss_rebuild, log_index_event
+
 
 class VectorStore:
     """
     FAISS-based vector store with local persistence.
     Uses Inner Product (IP) index for cosine similarity with normalized vectors.
+    Includes rebuild safety on startup.
     """
     
     def __init__(
@@ -51,8 +58,12 @@ class VectorStore:
             return
         
         if self.index_file.exists() and self.metadata_file.exists():
-            self._load()
+            success = self._load()
+            if not success:
+                print(f"[VectorStore] Failed to load {self.index_name}, creating new index")
+                self._create_new()
         else:
+            print(f"[VectorStore] No existing index found for {self.index_name}, creating new")
             self._create_new()
     
     def _create_new(self):
@@ -61,28 +72,51 @@ class VectorStore:
         self.id_to_idx = {}
         self.idx_to_id = {}
         self.metadata = {}
+        print(f"[VectorStore] Created new {self.index_name} index")
     
-    def _load(self):
+    def _load(self) -> bool:
         if not FAISS_AVAILABLE:
-            return
+            return False
         
         try:
+            start_time = time.time()
             self.index = faiss.read_index(str(self.index_file))
             with open(self.metadata_file, "r") as f:
                 data = json.load(f)
                 self.id_to_idx = data.get("id_to_idx", {})
                 self.idx_to_id = {int(k): v for k, v in data.get("idx_to_id", {}).items()}
                 self.metadata = data.get("metadata", {})
-            print(f"[VectorStore] Loaded {len(self.id_to_idx)} vectors from {self.index_name}")
+            
+            duration_ms = (time.time() - start_time) * 1000
+            count = len(self.id_to_idx)
+            print(f"[VectorStore] Loaded {count} vectors from {self.index_name} in {duration_ms:.1f}ms")
+            
+            log_index_event(
+                event_type="index_load",
+                index_name=self.index_name,
+                count=count,
+                duration_ms=duration_ms,
+            )
+            return True
+            
         except Exception as e:
             print(f"[VectorStore] Error loading index: {e}")
+            log_faiss_rebuild(
+                index_name=self.index_name,
+                records_count=0,
+                duration_ms=0,
+                success=False,
+                error=str(e),
+            )
             self._create_new()
+            return False
     
     def save(self):
         if not FAISS_AVAILABLE:
             return
         
         try:
+            start_time = time.time()
             faiss.write_index(self.index, str(self.index_file))
             with open(self.metadata_file, "w") as f:
                 json.dump({
@@ -90,9 +124,81 @@ class VectorStore:
                     "idx_to_id": {str(k): v for k, v in self.idx_to_id.items()},
                     "metadata": self.metadata,
                 }, f)
-            print(f"[VectorStore] Saved {len(self.id_to_idx)} vectors to {self.index_name}")
+            
+            duration_ms = (time.time() - start_time) * 1000
+            count = len(self.id_to_idx)
+            print(f"[VectorStore] Saved {count} vectors to {self.index_name} in {duration_ms:.1f}ms")
+            
+            log_index_event(
+                event_type="index_save",
+                index_name=self.index_name,
+                count=count,
+                duration_ms=duration_ms,
+            )
         except Exception as e:
             print(f"[VectorStore] Error saving index: {e}")
+    
+    def rebuild_from_data(
+        self,
+        data_loader: Callable[[], List[Tuple[str, np.ndarray, Dict[str, Any]]]],
+    ) -> bool:
+        """
+        Rebuild FAISS index from data source.
+        Called when index is missing or corrupted.
+        
+        Args:
+            data_loader: Function that returns list of (id, embedding, metadata) tuples
+        
+        Returns:
+            True if rebuild successful
+        """
+        start_time = time.time()
+        print(f"[VectorStore] Starting rebuild of {self.index_name} index...")
+        
+        try:
+            self._create_new()
+            
+            data = data_loader()
+            if not data:
+                print(f"[VectorStore] No data to rebuild for {self.index_name}")
+                log_faiss_rebuild(
+                    index_name=self.index_name,
+                    records_count=0,
+                    duration_ms=(time.time() - start_time) * 1000,
+                    success=True,
+                )
+                return True
+            
+            for id, embedding, metadata in data:
+                self.add(id, embedding, metadata)
+            
+            self.save()
+            
+            duration_ms = (time.time() - start_time) * 1000
+            count = len(self.id_to_idx)
+            
+            print(f"[VectorStore] Rebuilt {self.index_name} with {count} vectors in {duration_ms:.1f}ms")
+            
+            log_faiss_rebuild(
+                index_name=self.index_name,
+                records_count=count,
+                duration_ms=duration_ms,
+                success=True,
+            )
+            return True
+            
+        except Exception as e:
+            duration_ms = (time.time() - start_time) * 1000
+            print(f"[VectorStore] Rebuild failed for {self.index_name}: {e}")
+            
+            log_faiss_rebuild(
+                index_name=self.index_name,
+                records_count=0,
+                duration_ms=duration_ms,
+                success=False,
+                error=str(e),
+            )
+            return False
     
     def add(
         self,
@@ -104,6 +210,8 @@ class VectorStore:
         embedding = embedding.astype(np.float32).reshape(1, -1)
         
         if not FAISS_AVAILABLE:
+            if not hasattr(self, '_vectors'):
+                self._vectors = {}
             self._vectors[id] = embedding.flatten()
             if metadata:
                 self.metadata[id] = metadata
@@ -136,7 +244,7 @@ class VectorStore:
             self.add(id, embeddings[i], meta)
     
     def remove(self, id: str):
-        """Remove a vector by ID."""
+        """Remove a vector by ID (marks as removed, doesn't physically delete)."""
         if id not in self.id_to_idx:
             return
         
@@ -157,9 +265,13 @@ class VectorStore:
             List of (id, similarity_score, metadata) tuples
         """
         if not FAISS_AVAILABLE:
+            if not hasattr(self, '_vectors'):
+                return []
             results = []
             query = query_embedding.flatten()
             for id, vec in self._vectors.items():
+                if id not in self.id_to_idx:
+                    continue
                 sim = float(np.dot(query, vec) / (np.linalg.norm(query) * np.linalg.norm(vec) + 1e-9))
                 results.append((id, sim, self.metadata.get(id, {})))
             results.sort(key=lambda x: x[1], reverse=True)
@@ -193,20 +305,24 @@ class VectorStore:
             return None
         
         if not FAISS_AVAILABLE:
+            if not hasattr(self, '_vectors'):
+                return None
             return self._vectors.get(id), self.metadata.get(id, {})
         
         idx = self.id_to_idx[id]
-        vector = faiss.rev_swig_ptr(
-            self.index.get_xb()[idx * self.dimension:],
-            self.dimension
-        ).copy()
-        
-        return vector, self.metadata.get(id, {})
+        try:
+            vector = faiss.rev_swig_ptr(
+                self.index.get_xb()[idx * self.dimension:],
+                self.dimension
+            ).copy()
+            return vector, self.metadata.get(id, {})
+        except:
+            return None, self.metadata.get(id, {})
     
     def count(self) -> int:
         """Return the number of vectors in the store."""
         if not FAISS_AVAILABLE:
-            return len(self._vectors)
+            return len(getattr(self, '_vectors', {}))
         return len(self.id_to_idx)
     
     def clear(self):
@@ -216,6 +332,16 @@ class VectorStore:
             os.remove(self.index_file)
         if self.metadata_file.exists():
             os.remove(self.metadata_file)
+    
+    def health_check(self) -> Dict[str, Any]:
+        """Return health status of the index."""
+        return {
+            "name": self.index_name,
+            "count": self.count(),
+            "faiss_available": FAISS_AVAILABLE,
+            "index_exists": self.index_file.exists(),
+            "metadata_exists": self.metadata_file.exists(),
+        }
 
 
 class TalentVectorStore(VectorStore):

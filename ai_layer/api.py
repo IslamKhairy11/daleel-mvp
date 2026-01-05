@@ -1,9 +1,11 @@
 """
 FastAPI Application for AI Layer
 Exposes matching, embedding, and explanation endpoints
+100% deterministic scoring - NO LLM in scoring path
 """
 import os
 import sys
+import time
 from typing import List, Optional, Dict, Any
 from contextlib import asynccontextmanager
 
@@ -17,12 +19,13 @@ from ai_layer.schemas import (
     CareerDigitalTwin,
     JobRequest,
     MatchResult,
-    MATCH_WEIGHTS,
 )
+from ai_layer.config import get_flags, get_weights, reload_flags
+from ai_layer.audit_log import get_match_stats, get_recent_logs
 from ai_layer.embeddings import get_embedding, get_embeddings_batch
 from ai_layer.vector_store import TalentVectorStore, JobVectorStore
 from ai_layer.matching_engine import MatchingEngine, rank_candidates, rank_jobs
-from ai_layer.llm_reasoning import generate_explanation, LLMConfig
+from ai_layer.explainability import generate_explanation_for_match
 
 
 talent_store: Optional[TalentVectorStore] = None
@@ -35,11 +38,15 @@ async def lifespan(app: FastAPI):
     global talent_store, job_store, matching_engine
     print("[AI Layer] Initializing...")
     
+    flags = get_flags()
+    print(f"[AI Layer] Feature flags: {flags.to_dict()}")
+    
     talent_store = TalentVectorStore()
     job_store = JobVectorStore()
     matching_engine = MatchingEngine()
     
     print(f"[AI Layer] Loaded {talent_store.count()} talents, {job_store.count()} jobs")
+    print("[AI Layer] Scoring mode: 100% DETERMINISTIC (no LLM)")
     yield
     
     if talent_store:
@@ -51,8 +58,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="daleel.ai AI Layer",
-    description="Free and open-source AI matching engine for AEC talent platform",
-    version="0.1.0",
+    description="Free and open-source AI matching engine for AEC talent platform. 100% deterministic scoring.",
+    version="1.0.0",
     lifespan=lifespan,
 )
 
@@ -177,28 +184,66 @@ def _input_to_job(input: JobInput) -> JobRequest:
     })
 
 
+def _get_matched_skills(talent_input: TalentInput, job_input: JobInput) -> List[str]:
+    talent_skills = set(s.lower() for s in talent_input.skills.technical_skills)
+    job_skills = set(s.lower() for s in job_input.required_skills.technical_skills)
+    return list(talent_skills & job_skills)
+
+
+def _get_matched_experience(talent_input: TalentInput, job_input: JobInput) -> List[str]:
+    talent_exp = set(d.lower() for d in talent_input.experience.disciplines)
+    job_exp = set(d.lower() for d in job_input.required_experience.disciplines)
+    return list(talent_exp & job_exp)
+
+
 @app.get("/health")
 async def health_check():
+    flags = get_flags()
     return {
         "status": "healthy",
+        "scoring_mode": "deterministic",
         "talents_indexed": talent_store.count() if talent_store else 0,
         "jobs_indexed": job_store.count() if job_store else 0,
+        "feature_flags": flags.to_dict(),
     }
 
 
 @app.get("/config")
 async def get_config():
+    flags = get_flags()
     return {
-        "weights": MATCH_WEIGHTS,
+        "weights": get_weights(),
         "embedding_model": "all-MiniLM-L6-v2",
         "embedding_dim": 384,
-        "llm_backend": os.getenv("LLM_BACKEND", "ollama"),
+        "scoring_mode": "deterministic",
+        "llm_explanations_enabled": flags.llm_explanations_enabled,
+        "feature_flags": flags.to_dict(),
     }
+
+
+@app.post("/config/reload")
+async def reload_config():
+    flags = reload_flags()
+    return {"status": "reloaded", "flags": flags.to_dict()}
+
+
+@app.get("/stats")
+async def get_stats():
+    return {
+        "match_stats_24h": get_match_stats(24),
+        "talent_count": talent_store.count() if talent_store else 0,
+        "job_count": job_store.count() if job_store else 0,
+    }
+
+
+@app.get("/audit/recent")
+async def get_recent_audit_logs(limit: int = 50):
+    return {"logs": get_recent_logs(limit)}
 
 
 @app.post("/match")
 async def compute_match(request: MatchRequest):
-    """Compute match between a single talent and job."""
+    """Compute match between a single talent and job. 100% deterministic."""
     try:
         talent = _input_to_talent(request.talent)
         job = _input_to_job(request.job)
@@ -207,8 +252,17 @@ async def compute_match(request: MatchRequest):
         response = result.to_dict()
         
         if request.include_explanation:
-            explanation = generate_explanation(talent, job, result)
-            response["explanation_data"] = explanation.to_dict()
+            explanation = generate_explanation_for_match(
+                talent_id=talent.id,
+                talent_name=talent.full_name,
+                job_id=job.id,
+                job_title=job.title,
+                company_name=job.company,
+                scores=result.score.to_dict(),
+                matched_skills=_get_matched_skills(request.talent, request.job),
+                matched_experience=_get_matched_experience(request.talent, request.job),
+            )
+            response["explanation_data"] = explanation
         
         return response
     except Exception as e:
@@ -217,7 +271,7 @@ async def compute_match(request: MatchRequest):
 
 @app.post("/rank/candidates")
 async def rank_candidates_endpoint(request: RankCandidatesRequest):
-    """Rank multiple candidates for a single job."""
+    """Rank multiple candidates for a single job. 100% deterministic."""
     try:
         talents = [_input_to_talent(t) for t in request.talents]
         job = _input_to_job(request.job)
@@ -225,13 +279,22 @@ async def rank_candidates_endpoint(request: RankCandidatesRequest):
         results = rank_candidates(talents, job, top_k=request.top_k)
         
         response = []
-        for result in results:
+        for i, result in enumerate(results):
             item = result.to_dict()
             if request.include_explanations:
-                talent = next((t for t in talents if t.id == result.talent_id), None)
-                if talent:
-                    explanation = generate_explanation(talent, job, result)
-                    item["explanation_data"] = explanation.to_dict()
+                talent_input = request.talents[i] if i < len(request.talents) else None
+                if talent_input:
+                    explanation = generate_explanation_for_match(
+                        talent_id=result.talent_id,
+                        talent_name=talent_input.full_name,
+                        job_id=job.id,
+                        job_title=job.title,
+                        company_name=job.company,
+                        scores=result.score.to_dict(),
+                        matched_skills=_get_matched_skills(talent_input, request.job),
+                        matched_experience=_get_matched_experience(talent_input, request.job),
+                    )
+                    item["explanation_data"] = explanation
             response.append(item)
         
         return {"matches": response, "total": len(response)}
@@ -241,7 +304,7 @@ async def rank_candidates_endpoint(request: RankCandidatesRequest):
 
 @app.post("/rank/jobs")
 async def rank_jobs_endpoint(request: RankJobsRequest):
-    """Rank multiple jobs for a single talent."""
+    """Rank multiple jobs for a single talent. 100% deterministic."""
     try:
         talent = _input_to_talent(request.talent)
         jobs = [_input_to_job(j) for j in request.jobs]
@@ -249,13 +312,22 @@ async def rank_jobs_endpoint(request: RankJobsRequest):
         results = rank_jobs(talent, jobs, top_k=request.top_k)
         
         response = []
-        for result in results:
+        for i, result in enumerate(results):
             item = result.to_dict()
             if request.include_explanations:
-                job = next((j for j in jobs if j.id == result.job_id), None)
-                if job:
-                    explanation = generate_explanation(talent, job, result)
-                    item["explanation_data"] = explanation.to_dict()
+                job_input = request.jobs[i] if i < len(request.jobs) else None
+                if job_input:
+                    explanation = generate_explanation_for_match(
+                        talent_id=talent.id,
+                        talent_name=talent.full_name,
+                        job_id=result.job_id,
+                        job_title=job_input.title,
+                        company_name=job_input.company,
+                        scores=result.score.to_dict(),
+                        matched_skills=_get_matched_skills(request.talent, job_input),
+                        matched_experience=_get_matched_experience(request.talent, job_input),
+                    )
+                    item["explanation_data"] = explanation
             response.append(item)
         
         return {"matches": response, "total": len(response)}

@@ -1,17 +1,19 @@
 import { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { createMockDigitalTwin, careerDigitalTwinFullSchema } from "@shared/digitalTwinTypes";
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import { 
   evaluateCandidateWithLLM, 
   evaluateMultipleCandidates, 
   prepareJobForMatching, 
   prepareCandidateForMatching,
   MATCH_WEIGHTS,
-  CandidateMatchResult 
+  DETERMINISTIC_WEIGHTS,
+  CandidateMatchResult,
+  deterministicMatchingService,
+  DeterministicMatchResult 
 } from "./aiMatchingService";
 
-const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || "");
+const USE_DETERMINISTIC_SCORING = process.env.USE_DETERMINISTIC_SCORING !== 'false';
 
 export function registerAIRoutes(app: Express) {
   // ==========================================
@@ -223,77 +225,153 @@ export function registerAIRoutes(app: Express) {
   });
 
   // ==========================================
-  // AI MATCHING ENDPOINTS
+  // AI MATCHING ENDPOINTS - 100% DETERMINISTIC SCORING
+  // CRITICAL: LLMs are NEVER used in any scoring path
   // ==========================================
   
-  // POST /ai/match - Match talent to jobs
+  // POST /ai/match - Match talent to jobs using DETERMINISTIC Python AI service
+  // CRITICAL: All scoring MUST go through the Python deterministic service
   app.post("/api/ai/match", async (req: Request, res: Response) => {
     try {
       const { talentId, profileId } = req.body;
       
-      // Get talent's digital twin
       const talentData = await storage.getTalentDataByProfileId(profileId);
       if (!talentData) {
         return res.status(404).json({ error: "Talent not found" });
       }
       
       const twin = talentData.careerDigitalTwin as any || createMockDigitalTwin(profileId);
+      const profile = await storage.getProfileById(profileId);
       
-      // Get all active jobs
+      const isAvailable = await deterministicMatchingService.isAvailable();
+      if (!isAvailable) {
+        const started = await deterministicMatchingService.start();
+        if (!started) {
+          return res.status(503).json({ 
+            error: "AI matching service temporarily unavailable",
+            message: "The deterministic scoring engine is not available. Please try again in a few moments.",
+            retryAfter: 30,
+          });
+        }
+        return res.status(503).json({ 
+          error: "AI matching service starting",
+          message: "The scoring engine is initializing. Please retry your request.",
+          retryAfter: 10,
+        });
+      }
+      
       const jobs = await storage.getAllActiveJobPostings();
       
-      // Calculate matches for each job
+      if (jobs.length === 0) {
+        return res.json({
+          success: true,
+          matches: [],
+          totalJobs: 0,
+          weights: DETERMINISTIC_WEIGHTS,
+          scoringMethod: 'deterministic',
+          timestamp: new Date().toISOString(),
+        });
+      }
+      
+      const culturalAssessment = profile ? await storage.getCulturalAssessmentByUserId(profile.userId) : null;
+      const skills = twin.technical_skills || twin.skills || {};
+      const experience = twin.work_experience || [];
+      let totalYears = 0;
+      if (Array.isArray(experience)) {
+        for (const exp of experience) {
+          if (exp.duration_years) totalYears += exp.duration_years;
+        }
+      }
+      
+      const talentForAI = {
+        id: profileId,
+        full_name: profile?.fullName || twin.personal_info?.full_name || '',
+        email: profile?.email || '',
+        skills: {
+          technical_skills: skills.primary_skills || [],
+          software_proficiency: skills.software || [],
+          certifications: skills.certifications || [],
+        },
+        experience: {
+          years_experience: totalYears || talentData?.yearsExperience || 0,
+          disciplines: twin.discipline ? [twin.discipline] : [],
+          project_types: skills.project_types || [],
+          seniority_level: twin.seniority_level || '',
+        },
+        culture: {
+          work_style: typeof culturalAssessment?.workPersonality === 'string' ? culturalAssessment.workPersonality : '',
+          values: Array.isArray(culturalAssessment?.motivationDrivers) ? culturalAssessment.motivationDrivers : [],
+          preferences: [],
+          archetype: typeof twin.cultural_fit?.archetype === 'string' ? twin.cultural_fit.archetype : '',
+        },
+        location: twin.personal_info?.location || '',
+        salary_expectation_min: twin.salary_expectations?.minimum,
+        salary_expectation_max: twin.salary_expectations?.maximum,
+      };
+      
       const matches = await Promise.all(jobs.map(async (job) => {
-        const talentSkills = twin.skills?.technical_skills?.map((s: any) => s.name.toLowerCase()) || [];
-        const requiredSkills = job.requiredSkills || [];
-        
-        // Calculate skill match
-        const matchingSkills = requiredSkills.filter((skill: string) =>
-          talentSkills.some((ts: string) => ts.includes(skill.toLowerCase()) || skill.toLowerCase().includes(ts))
-        );
-        const missingSkills = requiredSkills.filter((skill: string) =>
-          !talentSkills.some((ts: string) => ts.includes(skill.toLowerCase()) || skill.toLowerCase().includes(ts))
-        );
-        
-        // Calculate experience match
-        const requiredExp = job.requiredExperience || 0;
-        const talentExp = twin.experience?.total_years || 0;
-        const expMatch = talentExp >= requiredExp ? 1 : talentExp / requiredExp;
-        
-        // Calculate overall match score
-        const skillScore = requiredSkills.length > 0 ? (matchingSkills.length / requiredSkills.length) * 60 : 60;
-        const expScore = expMatch * 25;
-        const culturalScore = twin.cultural_fit?.archetype ? 15 : 0;
-        
-        const matchScore = Math.min(100, Math.round(skillScore + expScore + culturalScore));
-        const confidence = Math.min(100, Math.round((matchingSkills.length / Math.max(requiredSkills.length, 1)) * 100));
-        
-        // Identify risk factors
-        const riskFactors: string[] = [];
-        if (talentExp < requiredExp) riskFactors.push("Experience gap");
-        if (missingSkills.length > 2) riskFactors.push("Multiple skill gaps");
-        if (!twin.certifications?.items?.length) riskFactors.push("No verified certifications");
-        
-        return {
-          jobId: job.id,
-          jobTitle: job.title,
-          companyName: job.companyName || "Unknown Company",
-          matchScore,
-          confidence,
-          missingSkills,
-          matchingSkills,
-          riskFactors,
-          explanation: `${matchScore}% match based on ${matchingSkills.length}/${requiredSkills.length} skills and ${talentExp}/${requiredExp} years experience.`,
+        const jobForAI = {
+          id: job.id,
+          title: job.title,
+          company: job.companyName || '',
+          required_skills: {
+            technical_skills: job.requiredSkills || [],
+            software_proficiency: [],
+            certifications: [],
+          },
+          required_experience: {
+            years_experience: job.requiredExperience || 0,
+            disciplines: (job as any).discipline ? [(job as any).discipline] : [],
+            project_types: [],
+            seniority_level: job.seniority || '',
+          },
+          cultural_fit: {
+            work_style: job.workMode || '',
+            values: [],
+            preferences: [],
+            archetype: typeof job.cultureFit === 'string' ? job.cultureFit : '',
+          },
+          location: job.location || '',
+          salary_min: job.salaryMin ?? undefined,
+          salary_max: job.salaryMax ?? undefined,
+          remote_allowed: job.workMode === 'remote' || job.workMode === 'hybrid',
         };
+        
+        try {
+          const result = await deterministicMatchingService.match(talentForAI, jobForAI, false);
+          
+          return {
+            jobId: job.id,
+            jobTitle: job.title,
+            companyName: job.companyName || "Unknown Company",
+            matchScore: result.score.total_score,
+            confidence: Math.round(result.score.skills_score),
+            missingSkills: [],
+            matchingSkills: [],
+            riskFactors: [],
+            explanation: result.match_reasons.join('; '),
+            scoreBreakdown: {
+              skills: result.score.skills_score,
+              experience: result.score.experience_score,
+              culture: result.score.culture_score,
+              constraints: result.score.constraints_score,
+            },
+          };
+        } catch (e) {
+          console.error(`[Matching] Error scoring job ${job.id}:`, e);
+          return null;
+        }
       }));
       
-      // Sort by match score
-      const sortedMatches = matches.sort((a, b) => b.matchScore - a.matchScore);
+      const validMatches = matches.filter((m): m is NonNullable<typeof m> => m !== null);
+      const sortedMatches = validMatches.sort((a, b) => b.matchScore - a.matchScore);
       
       res.json({
         success: true,
         matches: sortedMatches,
         totalJobs: jobs.length,
+        weights: DETERMINISTIC_WEIGHTS,
+        scoringMethod: 'deterministic',
         timestamp: new Date().toISOString(),
       });
     } catch (error: any) {
@@ -477,7 +555,8 @@ export function registerAIRoutes(app: Express) {
   // LLM-BASED MATCHING ENDPOINTS (Advanced AI Matching)
   // ==========================================
 
-  // POST /api/employer/matches/evaluate - Evaluate candidates against a job using LLM
+  // POST /api/employer/matches/evaluate - Evaluate candidates against a job using 100% DETERMINISTIC scoring
+  // CRITICAL: LLMs are NEVER used in scoring path - only for optional text explanations
   app.post("/api/employer/matches/evaluate", async (req: Request, res: Response) => {
     try {
       const { jobId, candidateIds, topN = 10 } = req.body;
@@ -492,7 +571,6 @@ export function registerAIRoutes(app: Express) {
         return res.status(404).json({ error: "Job posting not found" });
       }
 
-      const jobForMatching = prepareJobForMatching(job);
       const allProfiles = await storage.getAllTalentProfiles();
       
       let candidatesToEvaluate = allProfiles;
@@ -507,22 +585,134 @@ export function registerAIRoutes(app: Express) {
           success: true,
           matches: [],
           message: "No candidates found to evaluate",
-          weights: MATCH_WEIGHTS,
+          weights: DETERMINISTIC_WEIGHTS,
+          scoringMethod: 'deterministic',
         });
       }
 
-      const candidatesForMatching = await Promise.all(
-        candidatesToEvaluate.map(async (item: any) => {
-          const culturalAssessment = await storage.getCulturalAssessmentByUserId(item.profile.userId);
-          return prepareCandidateForMatching(item.profile, item.talentData, culturalAssessment);
-        })
-      );
+      let results: CandidateMatchResult[];
+      let scoringMethod = 'deterministic';
 
-      const results = await evaluateMultipleCandidates(
-        candidatesForMatching, 
-        jobForMatching,
-        3
-      );
+      const isAvailable = await deterministicMatchingService.isAvailable();
+      
+      if (isAvailable) {
+        const jobForAI = {
+          id: job.id,
+          title: job.title,
+          company: job.companyName || '',
+          required_skills: {
+            technical_skills: job.requiredSkills || [],
+            software_proficiency: [],
+            certifications: [],
+          },
+          required_experience: {
+            years_experience: job.requiredExperience || 0,
+            disciplines: (job as any).discipline ? [(job as any).discipline] : [],
+            project_types: [],
+            seniority_level: job.seniority || '',
+          },
+          cultural_fit: {
+            work_style: job.workMode || '',
+            values: [],
+            preferences: [],
+            archetype: typeof job.cultureFit === 'string' ? job.cultureFit : '',
+          },
+          location: job.location || '',
+          salary_min: job.salaryMin ?? undefined,
+          salary_max: job.salaryMax ?? undefined,
+          remote_allowed: job.workMode === 'remote' || job.workMode === 'hybrid',
+        };
+
+        const talentsForAI = await Promise.all(
+          candidatesToEvaluate.map(async (item: any) => {
+            const twin = item.talentData?.careerDigitalTwin || {};
+            const culturalAssessment = await storage.getCulturalAssessmentByUserId(item.profile.userId);
+            
+            const skills = twin.technical_skills || twin.skills || {};
+            const experience = twin.work_experience || [];
+            let totalYears = 0;
+            if (Array.isArray(experience)) {
+              for (const exp of experience) {
+                if (exp.duration_years) totalYears += exp.duration_years;
+              }
+            }
+            
+            return {
+              id: item.profile.id,
+              full_name: item.profile.fullName || twin.personal_info?.full_name || '',
+              email: item.profile.email || '',
+              skills: {
+                technical_skills: skills.primary_skills || [],
+                software_proficiency: skills.software || [],
+                certifications: skills.certifications || [],
+              },
+              experience: {
+                years_experience: totalYears || item.talentData?.yearsExperience || 0,
+                disciplines: twin.discipline ? [twin.discipline] : [],
+                project_types: skills.project_types || [],
+                seniority_level: twin.seniority_level || '',
+              },
+              culture: {
+                work_style: typeof culturalAssessment?.workPersonality === 'string' 
+                  ? culturalAssessment.workPersonality 
+                  : '',
+                values: Array.isArray(culturalAssessment?.motivationDrivers) 
+                  ? culturalAssessment.motivationDrivers 
+                  : [],
+                preferences: [],
+                archetype: typeof twin.cultural_fit?.archetype === 'string' 
+                  ? twin.cultural_fit.archetype 
+                  : (typeof culturalAssessment?.teamBehavior === 'string' ? culturalAssessment.teamBehavior : ''),
+              },
+              location: twin.personal_info?.location || '',
+              salary_expectation_min: twin.salary_expectations?.minimum,
+              salary_expectation_max: twin.salary_expectations?.maximum,
+            };
+          })
+        );
+
+        const deterministicResults = await deterministicMatchingService.rankCandidates(
+          talentsForAI,
+          jobForAI,
+          topN,
+          true
+        );
+
+        results = deterministicResults.matches.map((match: DeterministicMatchResult) => {
+          const profile = candidatesToEvaluate.find((c: any) => c.profile.id === match.talent_id);
+          return {
+            candidateId: profile?.profile?.userId || match.talent_id,
+            candidateName: profile?.profile?.fullName || 'Unknown',
+            profileId: match.talent_id,
+            totalScore: match.score.total_score,
+            scoreBreakdown: {
+              technical_skills: { score: match.score.skills_score, justification: match.match_reasons[0] || '' },
+              experience_relevance: { score: match.score.experience_score, justification: match.match_reasons[1] || '' },
+              culture_fit: { score: match.score.culture_score, justification: match.match_reasons[2] || '' },
+              career_goals: { score: match.score.constraints_score, justification: match.match_reasons[3] || '' },
+            },
+            matchedAt: new Date().toISOString(),
+          };
+        });
+      } else {
+        console.log('[Matching] Deterministic Python service not available, attempting to start...');
+        
+        const started = await deterministicMatchingService.start();
+        if (!started) {
+          console.error('[Matching] Failed to start deterministic Python service');
+          return res.status(503).json({ 
+            error: "AI matching service temporarily unavailable",
+            message: "The deterministic scoring engine is not available. Please try again in a few moments.",
+            retryAfter: 30,
+          });
+        }
+        
+        return res.status(503).json({ 
+          error: "AI matching service starting",
+          message: "The scoring engine is initializing. Please retry your request.",
+          retryAfter: 10,
+        });
+      }
 
       const topResults = results.slice(0, topN);
 
@@ -548,12 +738,13 @@ export function registerAIRoutes(app: Express) {
         jobTitle: job.title,
         matches: topResults,
         totalEvaluated: candidatesToEvaluate.length,
-        weights: MATCH_WEIGHTS,
+        weights: DETERMINISTIC_WEIGHTS,
+        scoringMethod,
         evaluatedAt: new Date().toISOString(),
       });
 
     } catch (error: any) {
-      console.error("LLM matching error:", error);
+      console.error("Matching error:", error);
       res.status(500).json({ error: "AI matching failed", details: error.message });
     }
   });
@@ -590,7 +781,8 @@ export function registerAIRoutes(app: Express) {
     }
   });
 
-  // POST /api/employer/matches/single - Evaluate a single candidate
+  // POST /api/employer/matches/single - Evaluate a single candidate using Python deterministic service
+  // CRITICAL: All scoring MUST go through the Python deterministic service
   app.post("/api/employer/matches/single", async (req: Request, res: Response) => {
     try {
       const { jobId, candidateProfileId } = req.body;
@@ -611,25 +803,186 @@ export function registerAIRoutes(app: Express) {
         return res.status(404).json({ error: "Candidate not found" });
       }
 
-      const jobForMatching = prepareJobForMatching(job);
-      const candidateForMatching = prepareCandidateForMatching(profile, talentData);
-
-      const result = await evaluateCandidateWithLLM(candidateForMatching, jobForMatching);
-
-      if (!result) {
-        return res.status(500).json({ error: "Failed to evaluate candidate" });
+      const isAvailable = await deterministicMatchingService.isAvailable();
+      if (!isAvailable) {
+        const started = await deterministicMatchingService.start();
+        if (!started) {
+          return res.status(503).json({ 
+            error: "AI matching service temporarily unavailable",
+            message: "The deterministic scoring engine is not available. Please try again in a few moments.",
+            retryAfter: 30,
+          });
+        }
+        return res.status(503).json({ 
+          error: "AI matching service starting",
+          message: "The scoring engine is initializing. Please retry your request.",
+          retryAfter: 10,
+        });
       }
+
+      const twin = (talentData?.careerDigitalTwin as any) || {};
+      const culturalAssessment = await storage.getCulturalAssessmentByUserId(profile.userId);
+      
+      const skills = twin.technical_skills || twin.skills || {};
+      const experience = twin.work_experience || [];
+      let totalYears = 0;
+      if (Array.isArray(experience)) {
+        for (const exp of experience) {
+          if (exp.duration_years) totalYears += exp.duration_years;
+        }
+      }
+      
+      const talentForAI = {
+        id: candidateProfileId,
+        full_name: profile.fullName || twin.personal_info?.full_name || '',
+        email: profile.email || '',
+        skills: {
+          technical_skills: skills.primary_skills || [],
+          software_proficiency: skills.software || [],
+          certifications: skills.certifications || [],
+        },
+        experience: {
+          years_experience: totalYears || talentData?.yearsExperience || 0,
+          disciplines: twin.discipline ? [twin.discipline] : [],
+          project_types: skills.project_types || [],
+          seniority_level: twin.seniority_level || '',
+        },
+        culture: {
+          work_style: typeof culturalAssessment?.workPersonality === 'string' ? culturalAssessment.workPersonality : '',
+          values: Array.isArray(culturalAssessment?.motivationDrivers) ? culturalAssessment.motivationDrivers : [],
+          preferences: [],
+          archetype: typeof twin.cultural_fit?.archetype === 'string' ? twin.cultural_fit.archetype : '',
+        },
+        location: twin.personal_info?.location || '',
+        salary_expectation_min: twin.salary_expectations?.minimum,
+        salary_expectation_max: twin.salary_expectations?.maximum,
+      };
+      
+      const jobForAI = {
+        id: job.id,
+        title: job.title,
+        company: job.companyName || '',
+        required_skills: {
+          technical_skills: job.requiredSkills || [],
+          software_proficiency: [],
+          certifications: [],
+        },
+        required_experience: {
+          years_experience: job.requiredExperience || 0,
+          disciplines: (job as any).discipline ? [(job as any).discipline] : [],
+          project_types: [],
+          seniority_level: job.seniority || '',
+        },
+        cultural_fit: {
+          work_style: job.workMode || '',
+          values: [],
+          preferences: [],
+          archetype: typeof job.cultureFit === 'string' ? job.cultureFit : '',
+        },
+        location: job.location || '',
+        salary_min: job.salaryMin ?? undefined,
+        salary_max: job.salaryMax ?? undefined,
+        remote_allowed: job.workMode === 'remote' || job.workMode === 'hybrid',
+      };
+      
+      const matchResult = await deterministicMatchingService.match(talentForAI, jobForAI, true);
+      
+      const result = {
+        candidateId: profile.userId,
+        candidateName: profile.fullName || twin.personal_info?.full_name || 'Unknown',
+        profileId: profile.id,
+        totalScore: matchResult.score.total_score,
+        scoreBreakdown: {
+          technical_skills: { score: matchResult.score.skills_score, justification: matchResult.match_reasons[0] || '' },
+          experience_relevance: { score: matchResult.score.experience_score, justification: matchResult.match_reasons[1] || '' },
+          culture_fit: { score: matchResult.score.culture_score, justification: matchResult.match_reasons[2] || '' },
+          career_goals: { score: matchResult.score.constraints_score, justification: matchResult.match_reasons[3] || '' },
+        },
+        matchingSkills: [],
+        missingSkills: [],
+        matchedAt: new Date().toISOString(),
+      };
 
       res.json({
         success: true,
         job: { id: job.id, title: job.title },
         evaluation: result,
-        weights: MATCH_WEIGHTS,
+        weights: DETERMINISTIC_WEIGHTS,
+        scoringMethod: 'deterministic',
       });
 
     } catch (error: any) {
       console.error("Single candidate evaluation error:", error);
       res.status(500).json({ error: "Evaluation failed", details: error.message });
+    }
+  });
+
+  // ==========================================
+  // AI LAYER STATUS ENDPOINTS
+  // ==========================================
+
+  // GET /api/ai/layer/health - Check if deterministic AI layer is running
+  app.get("/api/ai/layer/health", async (req: Request, res: Response) => {
+    try {
+      const isAvailable = await deterministicMatchingService.isAvailable();
+      
+      if (isAvailable) {
+        try {
+          const config = await deterministicMatchingService.getConfig();
+          const stats = await deterministicMatchingService.getStats();
+          
+          res.json({
+            status: "healthy",
+            available: true,
+            scoringMethod: "deterministic",
+            config,
+            stats,
+            weights: DETERMINISTIC_WEIGHTS,
+            timestamp: new Date().toISOString(),
+          });
+        } catch (e) {
+          res.json({
+            status: "healthy",
+            available: true,
+            scoringMethod: "deterministic",
+            weights: DETERMINISTIC_WEIGHTS,
+            timestamp: new Date().toISOString(),
+          });
+        }
+      } else {
+        res.json({
+          status: "unavailable",
+          available: false,
+          fallback: "legacy",
+          weights: MATCH_WEIGHTS,
+          timestamp: new Date().toISOString(),
+        });
+      }
+    } catch (error: any) {
+      res.status(500).json({ 
+        status: "error", 
+        error: error.message,
+        timestamp: new Date().toISOString(),
+      });
+    }
+  });
+
+  // POST /api/ai/layer/start - Start the deterministic AI layer
+  app.post("/api/ai/layer/start", async (req: Request, res: Response) => {
+    try {
+      const started = await deterministicMatchingService.start();
+      
+      res.json({
+        success: started,
+        status: started ? "started" : "failed",
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      res.status(500).json({ 
+        success: false,
+        error: error.message,
+        timestamp: new Date().toISOString(),
+      });
     }
   });
 }

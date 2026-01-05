@@ -1,7 +1,19 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { z } from "zod";
+import { spawn, ChildProcess } from 'child_process';
+import path from 'path';
+import fs from 'fs';
 
 const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || "");
+const AI_LAYER_PORT = parseInt(process.env.AI_LAYER_PORT || '8001');
+const USE_DETERMINISTIC_SCORING = process.env.USE_DETERMINISTIC_SCORING !== 'false';
+
+export const DETERMINISTIC_WEIGHTS = {
+  skills: 0.40,
+  experience: 0.30,
+  culture: 0.20,
+  constraints: 0.10,
+};
 
 export const MATCH_WEIGHTS = {
   technical_skills: 0.35,
@@ -286,3 +298,337 @@ export function prepareCandidateForMatching(
     } : undefined,
   };
 }
+
+interface DeterministicMatchScore {
+  skills_score: number;
+  experience_score: number;
+  culture_score: number;
+  constraints_score: number;
+  total_score: number;
+}
+
+interface DeterministicMatchResult {
+  talent_id: string;
+  job_id: string;
+  score: DeterministicMatchScore;
+  match_reasons: string[];
+  explanation_data?: {
+    success: boolean;
+    explanation: string;
+    top_strengths: string[];
+    potential_gaps: string[];
+    fallback_used: boolean;
+  };
+}
+
+interface TalentProfileForAI {
+  id: string;
+  full_name: string;
+  email: string;
+  skills: {
+    technical_skills: string[];
+    software_proficiency: string[];
+    certifications: string[];
+  };
+  experience: {
+    years_experience: number;
+    disciplines: string[];
+    project_types: string[];
+    seniority_level: string;
+  };
+  culture: {
+    work_style: string;
+    values: string[];
+    preferences: string[];
+    archetype: string;
+  };
+  location: string;
+  salary_expectation_min?: number;
+  salary_expectation_max?: number;
+}
+
+interface JobProfileForAI {
+  id: string;
+  title: string;
+  company: string;
+  required_skills: {
+    technical_skills: string[];
+    software_proficiency: string[];
+    certifications: string[];
+  };
+  required_experience: {
+    years_experience: number;
+    disciplines: string[];
+    project_types: string[];
+    seniority_level: string;
+  };
+  cultural_fit: {
+    work_style: string;
+    values: string[];
+    preferences: string[];
+    archetype: string;
+  };
+  location: string;
+  salary_min?: number;
+  salary_max?: number;
+  remote_allowed: boolean;
+}
+
+class DeterministicMatchingService {
+  private process: ChildProcess | null = null;
+  private isRunning: boolean = false;
+  private startupPromise: Promise<boolean> | null = null;
+  private baseUrl: string;
+  private lastError: string | null = null;
+
+  constructor() {
+    this.baseUrl = `http://127.0.0.1:${AI_LAYER_PORT}`;
+  }
+
+  async start(): Promise<boolean> {
+    if (this.isRunning) {
+      return true;
+    }
+
+    if (this.startupPromise) {
+      return this.startupPromise;
+    }
+
+    this.startupPromise = this._startProcess();
+    const result = await this.startupPromise;
+    this.startupPromise = null;
+    return result;
+  }
+
+  private async _startProcess(): Promise<boolean> {
+    return new Promise((resolve) => {
+      console.log('[DeterministicMatching] Starting Python AI layer...');
+
+      const env = {
+        ...process.env,
+        AI_LAYER_PORT: AI_LAYER_PORT.toString(),
+        PYTHONUNBUFFERED: '1',
+      };
+
+      this.process = spawn('python3', ['-m', 'uvicorn', 'ai_layer.api:app', '--host', '0.0.0.0', '--port', AI_LAYER_PORT.toString()], {
+        cwd: process.cwd(),
+        env,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+
+      let startupOutput = '';
+
+      this.process.stdout?.on('data', (data) => {
+        startupOutput += data.toString();
+        if (startupOutput.includes('Application startup complete') || startupOutput.includes('Uvicorn running')) {
+          console.log('[DeterministicMatching] Python AI layer started');
+          this.isRunning = true;
+          resolve(true);
+        }
+      });
+
+      this.process.stderr?.on('data', (data) => {
+        startupOutput += data.toString();
+        if (startupOutput.includes('Application startup complete') || startupOutput.includes('Uvicorn running')) {
+          console.log('[DeterministicMatching] Python AI layer started');
+          this.isRunning = true;
+          resolve(true);
+        }
+      });
+
+      this.process.on('error', (err) => {
+        console.error('[DeterministicMatching] Failed to start:', err.message);
+        this.lastError = err.message;
+        this.isRunning = false;
+        resolve(false);
+      });
+
+      this.process.on('exit', (code) => {
+        console.log(`[DeterministicMatching] Process exited with code ${code}`);
+        this.isRunning = false;
+      });
+
+      setTimeout(async () => {
+        if (!this.isRunning) {
+          const healthy = await this.checkHealth();
+          if (healthy) {
+            this.isRunning = true;
+            resolve(true);
+          } else {
+            console.error('[DeterministicMatching] Startup timeout');
+            this.lastError = 'Startup timeout';
+            resolve(false);
+          }
+        }
+      }, 60000);
+    });
+  }
+
+  async checkHealth(): Promise<boolean> {
+    try {
+      const response = await fetch(`${this.baseUrl}/health`, {
+        signal: AbortSignal.timeout(5000),
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async isAvailable(): Promise<boolean> {
+    if (this.isRunning) {
+      return this.checkHealth();
+    }
+    return false;
+  }
+
+  private async request<T>(endpoint: string, method: 'GET' | 'POST' = 'GET', body?: any): Promise<T> {
+    if (!this.isRunning) {
+      const started = await this.start();
+      if (!started) {
+        throw new Error(`AI Layer not available: ${this.lastError || 'Unknown error'}`);
+      }
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+    try {
+      const response = await fetch(`${this.baseUrl}${endpoint}`, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || `AI Layer error: ${response.status}`);
+      }
+
+      return response.json();
+    } catch (error: any) {
+      clearTimeout(timeoutId);
+      if (error.name === 'AbortError') {
+        throw new Error('AI Layer request timed out');
+      }
+      throw error;
+    }
+  }
+
+  async match(
+    talent: TalentProfileForAI,
+    job: JobProfileForAI,
+    includeExplanation: boolean = false
+  ): Promise<DeterministicMatchResult> {
+    return this.request('/match', 'POST', {
+      talent,
+      job,
+      include_explanation: includeExplanation,
+    });
+  }
+
+  async rankCandidates(
+    talents: TalentProfileForAI[],
+    job: JobProfileForAI,
+    topK: number = 10,
+    includeExplanations: boolean = false
+  ): Promise<{ matches: DeterministicMatchResult[]; total: number }> {
+    return this.request('/rank/candidates', 'POST', {
+      talents,
+      job,
+      top_k: topK,
+      include_explanations: includeExplanations,
+    });
+  }
+
+  async getStats(): Promise<any> {
+    return this.request('/stats');
+  }
+
+  async getConfig(): Promise<any> {
+    return this.request('/config');
+  }
+
+  static fromCareerDigitalTwin(cdt: any, id: string, email: string): TalentProfileForAI {
+    const personal = cdt.personal_info || {};
+    const skills = cdt.technical_skills || {};
+    const experience = cdt.work_experience || [];
+    const culture = cdt.cultural_assessment || {};
+
+    let totalYears = 0;
+    if (Array.isArray(experience)) {
+      for (const exp of experience) {
+        if (exp.duration_years) {
+          totalYears += exp.duration_years;
+        } else if (exp.start_date && exp.end_date) {
+          const start = new Date(exp.start_date);
+          const end = new Date(exp.end_date);
+          totalYears += (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24 * 365);
+        }
+      }
+    }
+
+    return {
+      id,
+      full_name: personal.full_name || '',
+      email: email || personal.email || '',
+      skills: {
+        technical_skills: skills.primary_skills || [],
+        software_proficiency: skills.software || [],
+        certifications: skills.certifications || [],
+      },
+      experience: {
+        years_experience: Math.round(totalYears) || 0,
+        disciplines: cdt.discipline ? [cdt.discipline] : [],
+        project_types: skills.project_types || [],
+        seniority_level: cdt.seniority_level || '',
+      },
+      culture: {
+        work_style: culture.work_style || '',
+        values: culture.values || [],
+        preferences: culture.preferences || [],
+        archetype: culture.archetype || '',
+      },
+      location: personal.location || '',
+      salary_expectation_min: cdt.salary_expectations?.minimum,
+      salary_expectation_max: cdt.salary_expectations?.maximum,
+    };
+  }
+
+  static fromJobPosting(job: any): JobProfileForAI {
+    const requirements = job.requirements || {};
+
+    return {
+      id: job.id?.toString() || '',
+      title: job.title || '',
+      company: job.company || '',
+      required_skills: {
+        technical_skills: requirements.skills || job.skills || job.requiredSkills || [],
+        software_proficiency: requirements.software || [],
+        certifications: requirements.certifications || [],
+      },
+      required_experience: {
+        years_experience: requirements.yearsExperience || job.experienceLevel || job.requiredExperience || 0,
+        disciplines: job.discipline ? [job.discipline] : [],
+        project_types: requirements.projectTypes || [],
+        seniority_level: job.seniorityLevel || job.seniority || '',
+      },
+      cultural_fit: {
+        work_style: job.workStyle || job.workMode || '',
+        values: job.companyValues || [],
+        preferences: [],
+        archetype: job.culturalArchetype || '',
+      },
+      location: job.location || '',
+      salary_min: job.salaryMin || job.salary?.min,
+      salary_max: job.salaryMax || job.salary?.max,
+      remote_allowed: job.remoteAllowed || job.remote || job.workMode === 'remote' || false,
+    };
+  }
+}
+
+export const deterministicMatchingService = new DeterministicMatchingService();
+export { TalentProfileForAI, JobProfileForAI, DeterministicMatchResult, DeterministicMatchScore };

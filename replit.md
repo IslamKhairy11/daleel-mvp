@@ -23,23 +23,29 @@ The frontend is built with React and TypeScript, using Vite for development and 
 - **Skill Assessment Flow**: Discipline-conditional, timed assessments for Revit skills, where talent downloads a project, completes it, and uploads the result for verification.
 
 ### AI Layer Architecture (Free & Open-Source)
-The AI layer (`/ai_layer`) is a modular Python microservice designed for CPU-first, low-memory environments:
+The AI layer (`/ai_layer`) is a modular Python subsystem designed for CPU-first, low-memory environments. It is orchestrated by Node.js (via `server/aiMatchingService.ts`) and runs as a subprocess on port 8001.
 
 ```
 ai_layer/
 ├── schemas/           # Typed JSON schemas (CareerDigitalTwin, JobRequest, MatchResult)
 ├── embeddings/        # Text → Vectors using sentence-transformers (all-MiniLM-L6-v2)
-├── vector_store/      # FAISS-based local vector storage with persistence
-├── matching_engine/   # Deterministic weighted scoring (NO LLM in scoring)
-├── llm_reasoning/     # Optional LLM explanations (Ollama/HuggingFace) with fallback
+├── vector_store/      # FAISS-based local vector storage with rebuild safety
+├── matching_engine/   # 100% Deterministic weighted scoring (NO LLM in scoring path)
+├── llm_reasoning/     # Optional LLM explanations (Ollama/HuggingFace) - ONLY for text generation
+├── culture_vectors/   # Normalized cultural assessment vectors for cosine similarity
+├── explainability/    # Role-based deterministic explanation templates for AEC roles
+├── audit_log/         # Structured JSON audit logging (ai_layer/logs/audit.jsonl)
+├── config.py          # Feature flags and weights configuration
 └── api.py             # FastAPI endpoints
 ```
 
 **Key Principles:**
-- No paid APIs (no OpenAI/Anthropic/Cohere)
+- 100% Deterministic Scoring: LLMs are NEVER used in the scoring path - only for optional text explanations
+- FAISS Rebuild Safety: On startup, checks if index exists; if missing/corrupted, rebuilds from stored Career Digital Twins
+- Feature Flags: Configurable via `ai_layer/config.py` for embeddings, culture matching, LLM explanations, FAISS, audit logging
+- Role-Based Explainability: Templates for BIM Manager, Structural Engineer, MEP Engineer, Architect, Project Manager, Revit Specialist
+- Audit Logging: Tracks weights, component scores, total score, model version, timestamp, duration in JSON format
 - CPU-first, runs on Replit free tier
-- Deterministic matching logic (LLMs only for explanations)
-- Graceful fallback if LLM unavailable
 
 **Matching Formula:**
 | Component | Weight |
@@ -48,6 +54,13 @@ ai_layer/
 | Experience Match | 30% |
 | Cultural Fit | 20% |
 | Constraints (location, salary) | 10% |
+
+**Node.js Integration:**
+The `DeterministicMatchingService` class in `server/aiMatchingService.ts` spawns the Python AI layer as a subprocess and communicates via HTTP. It provides:
+- `fromCareerDigitalTwin()`: Converts Career Digital Twin data to AI layer format
+- `fromJobPosting()`: Converts job posting data to AI layer format
+- `match()`: Score a single talent against a job
+- `rankCandidates()`: Rank multiple talents for a job
 
 ### System Design Choices
 - **Database**: PostgreSQL with Drizzle ORM for schema management and `postgres-js` for connections.

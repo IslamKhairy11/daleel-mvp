@@ -1,0 +1,18 @@
+{
+  "flags": {
+    "embeddings_enabled": true,
+    "culture_matching_enabled": true,
+    "llm_explanations_enabled": false,
+    "faiss_enabled": true,
+    "audit_logging_enabled": true,
+    "deterministic_scoring_only": true,
+    "cache_enabled": true,
+    "cache_ttl_seconds": 3600
+  },
+  "weights": {
+    "skills": 0.40,
+    "experience": 0.30,
+    "culture": 0.20,
+    "constraints": 0.10
+  }
+}
