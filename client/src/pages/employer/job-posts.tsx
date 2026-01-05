@@ -62,11 +62,12 @@ export default function JobPosts() {
     }
     setIsGenerating(true);
     try {
-      const result = await apiRequest('POST', '/api/employer/generate-jd', { 
+      const response = await apiRequest('POST', '/api/employer/generate-jd', { 
         title: formData.title,
         seniority: formData.seniority,
         department: formData.department
       });
+      const result = await response.json();
       setFormData(prev => ({
         ...prev,
         description: result.description || prev.description,
