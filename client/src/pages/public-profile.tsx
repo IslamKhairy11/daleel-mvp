@@ -14,18 +14,18 @@ import {
 import logoPath from "@assets/daleel.ai_-_black_logo_1766957726297.png";
 
 export default function PublicProfilePage() {
-  const { slug } = useParams<{ slug: string }>();
+  const { username } = useParams<{ username: string }>();
 
   const { data: profileData, isLoading, error } = useQuery<any>({
-    queryKey: ['/api/public/talent', slug],
+    queryKey: ['/api/public/profile', username],
     queryFn: async () => {
-      const response = await fetch(`/api/public/talent/${slug}`);
+      const response = await fetch(`/api/public/profile/${username}`);
       if (!response.ok) {
         throw new Error('Profile not found');
       }
       return response.json();
     },
-    enabled: !!slug,
+    enabled: !!username,
   });
 
   if (isLoading) {
@@ -59,11 +59,54 @@ export default function PublicProfilePage() {
   const twin = careerDigitalTwin || {};
   const personalInfo = twin.personal_info || {};
   const professionalSummary = twin.professional_summary || {};
-  const skills = twin.skills || {};
-  const experience = twin.experience || {};
-  const education = twin.education || {};
-  const certifications = twin.certifications || {};
-  const projects = twin.projects || {};
+  const rawSkills = twin.skills || {};
+  
+  // Handle technical_skills - can be array or object
+  const technicalSkills = rawSkills.technical_skills 
+    ? (Array.isArray(rawSkills.technical_skills) 
+        ? rawSkills.technical_skills 
+        : Object.values(rawSkills.technical_skills).flat())
+    : [];
+  const skills = { technical_skills: technicalSkills };
+  
+  // Map work experience
+  const workHistory = Array.isArray(twin.work_experience) 
+    ? twin.work_experience.map((exp: any) => ({
+        title: exp.position || exp.title,
+        company: exp.company,
+        duration: exp.start_date && exp.end_date 
+          ? `${exp.start_date} - ${exp.end_date}` 
+          : exp.start_date || '',
+        description: exp.description,
+      }))
+    : [];
+  const experience = { work_history: workHistory };
+  
+  // Map education
+  const degrees = Array.isArray(twin.education) 
+    ? twin.education.map((edu: any) => ({
+        degree: edu.degree,
+        institution: edu.institution,
+        field: edu.field_of_study,
+        year: edu.graduation_date,
+      }))
+    : [];
+  const education = { degrees };
+  
+  // Map certifications
+  const certifications = { 
+    list: Array.isArray(twin.certifications) ? twin.certifications : [] 
+  };
+  
+  // Map projects
+  const projectList = Array.isArray(twin.projects) 
+    ? twin.projects.map((proj: any) => ({
+        name: proj.project_name || proj.name,
+        description: proj.key_achievements?.join(', ') || proj.description || '',
+        type: proj.role || '',
+      }))
+    : [];
+  const projects = { portfolio: projectList };
 
   const fullName = profile?.fullName || personalInfo.full_name || 'Anonymous Talent';
   const initials = fullName.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase();

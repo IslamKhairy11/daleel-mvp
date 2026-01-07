@@ -254,7 +254,7 @@ function Router() {
           <Route path="/contact" component={Contact} />
           <Route path="/privacy" component={PrivacyPolicy} />
           <Route path="/terms" component={TermsOfService} />
-          <Route path="/talent/:slug" component={PublicProfilePage} />
+          <Route path="/p/:username" component={PublicProfilePage} />
           
           {/* Talent Routes */}
           <Route path="/talent/courses" component={Courses} />

@@ -68,6 +68,8 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
     },
   });
 
+  const [localUsername, setLocalUsername] = useState<string | null>(null);
+  
   const visibilityMutation = useMutation({
     mutationFn: async (isPublic: boolean) => {
       const response = await apiRequest("PUT", `/api/talent/profile/${profile?.id}/visibility`, { isPublic });
@@ -75,6 +77,10 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: [`/api/talent/profile/${profile?.id}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
+      if (data.username) {
+        setLocalUsername(data.username);
+      }
       toast({
         title: data.isPublic ? "Profile Now Public" : "Profile Now Private",
         description: data.isPublic 
@@ -93,7 +99,8 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
 
   const isPublic = talentData?.isPublic || false;
   const publicSlug = talentData?.publicSlug;
-  const shareUrl = publicSlug ? `${window.location.origin}/talent/${publicSlug}` : '';
+  const shareUsername = localUsername || user?.username;
+  const shareUrl = shareUsername ? `${window.location.origin}/p/${shareUsername}` : '';
 
   const copyToClipboard = async () => {
     try {
@@ -132,17 +139,75 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
   };
 
   const twin = talentData?.careerDigitalTwin || {};
-  const identity = twin.identity || {};
+  
+  // Map data from CV parser structure to display structure
+  const personalInfo = twin.personal_info || {};
+  const professionalSummary = twin.professional_summary || {};
   const rawSkills = twin.skills || {};
-  const skills = {
-    technical_skills: Array.isArray(rawSkills.technical_skills) ? rawSkills.technical_skills : [],
-    soft_skills: Array.isArray(rawSkills.soft_skills) ? rawSkills.soft_skills : [],
-    certifications: Array.isArray(rawSkills.certifications) ? rawSkills.certifications : [],
+  
+  // Build identity from personal_info + professional_summary
+  const identity = {
+    full_name: personalInfo.full_name || profile?.fullName || '',
+    professional_headline: professionalSummary.title || '',
+    location: personalInfo.location || profile?.location || '',
+    email: personalInfo.contact?.email || profile?.email || '',
+    phone: personalInfo.contact?.phone || '',
+    portfolio_url: personalInfo.contact?.linkedin || '',
   };
-  const experience = twin.experience || {};
-  const certifications = twin.certifications || {};
-  const projects = twin.projects || {};
-  const education = twin.education || {};
+  
+  // Handle technical_skills - can be array or object
+  const technicalSkills = rawSkills.technical_skills 
+    ? (Array.isArray(rawSkills.technical_skills) 
+        ? rawSkills.technical_skills 
+        : Object.values(rawSkills.technical_skills).flat())
+    : [];
+    
+  const skills = {
+    technical_skills: technicalSkills,
+    soft_skills: Array.isArray(rawSkills.soft_skills) ? rawSkills.soft_skills : [],
+    certifications: Array.isArray(twin.certifications) ? twin.certifications : [],
+  };
+  
+  // Map work experience
+  const workHistory = Array.isArray(twin.work_experience) 
+    ? twin.work_experience.map((exp: any) => ({
+        title: exp.position || exp.title,
+        company: exp.company,
+        duration: exp.start_date && exp.end_date 
+          ? `${exp.start_date} - ${exp.end_date}` 
+          : exp.start_date || '',
+        description: exp.description,
+      }))
+    : [];
+  const experience = { work_history: workHistory };
+  
+  // Map certifications 
+  const certifications = { 
+    list: Array.isArray(twin.certifications) ? twin.certifications : [] 
+  };
+  
+  // Map projects
+  const projectList = Array.isArray(twin.projects) 
+    ? twin.projects.map((proj: any) => ({
+        name: proj.project_name || proj.name,
+        description: proj.key_achievements?.join(', ') || proj.description || '',
+        type: proj.role || '',
+        tools: proj.tools_used || [],
+      }))
+    : [];
+  const projects = { portfolio: projectList };
+  
+  // Map education
+  const degrees = Array.isArray(twin.education) 
+    ? twin.education.map((edu: any) => ({
+        degree: edu.degree,
+        institution: edu.institution,
+        field: edu.field_of_study,
+        year: edu.graduation_date,
+      }))
+    : [];
+  const education = { degrees };
+  
   const culturalFit = twin.cultural_fit || {};
   const performanceMetrics = twin.performance_metrics || {};
   const realTimeData = twin.real_time_data || {};
@@ -450,7 +515,7 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
                 <div className="grid grid-cols-2 gap-4 mt-4">
                   <div className="text-center p-3 bg-muted rounded-lg">
                     <div className="text-2xl font-bold text-teal-600">
-                      {experience.total_years || 0}
+                      {professionalSummary.years_of_experience || 0}
                     </div>
                     <div className="text-xs text-muted-foreground">Years Exp.</div>
                   </div>
@@ -545,13 +610,13 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
                     Work Experience
                   </CardTitle>
                   <CardDescription>
-                    {experience.total_years || 0} years of professional experience
+                    {professionalSummary.years_of_experience || experience.work_history?.length || 0} years of professional experience
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <ScrollArea className="h-[400px]">
                     <div className="space-y-6">
-                      {experience.positions?.map((position: any, index: number) => (
+                      {experience.work_history?.length > 0 ? experience.work_history.map((position: any, index: number) => (
                         <div key={index} className="relative pl-6 pb-6 border-l-2 border-teal-200 last:border-transparent last:pb-0">
                           <div className="absolute left-[-9px] top-0 w-4 h-4 rounded-full bg-teal-600" />
                           <div className="space-y-2">
@@ -560,37 +625,19 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
                                 <h4 className="font-semibold">{position.title}</h4>
                                 <p className="text-teal-600">{position.company}</p>
                               </div>
-                              {position.is_current && (
-                                <Badge className="bg-green-100 text-green-700">Current</Badge>
-                              )}
                             </div>
-                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                              <Calendar className="h-4 w-4" />
-                              <span>{position.start_date} - {position.is_current ? "Present" : position.end_date}</span>
-                              <span className="text-teal-600">({position.duration})</span>
-                            </div>
-                            {position.location && (
+                            {position.duration && (
                               <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                <MapPin className="h-4 w-4" />
-                                <span>{position.location}</span>
+                                <Calendar className="h-4 w-4" />
+                                <span>{position.duration}</span>
                               </div>
                             )}
                             {position.description && (
                               <p className="text-sm mt-2">{position.description}</p>
                             )}
-                            {position.key_achievements?.length > 0 && (
-                              <ul className="mt-2 space-y-1">
-                                {position.key_achievements.map((achievement: string, i: number) => (
-                                  <li key={i} className="text-sm flex items-start gap-2">
-                                    <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
-                                    <span>{achievement}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
                           </div>
                         </div>
-                      )) || (
+                      )) : (
                         <div className="text-center py-8 text-muted-foreground">
                           <Briefcase className="h-12 w-12 mx-auto mb-3 opacity-50" />
                           <p>No work experience added yet</p>
@@ -615,34 +662,26 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
                 </CardHeader>
                 <CardContent>
                   <div className="grid gap-4">
-                    {projects.items?.map((project: any, index: number) => (
+                    {projects.portfolio?.length > 0 ? projects.portfolio.map((project: any, index: number) => (
                       <div key={index} className="p-4 border rounded-lg hover:border-teal-300 transition-colors">
                         <div className="flex items-start justify-between">
                           <div>
                             <h4 className="font-semibold">{project.name}</h4>
-                            <p className="text-sm text-muted-foreground">{project.role}</p>
+                            <p className="text-sm text-muted-foreground">{project.type}</p>
                           </div>
-                          {project.verified && (
-                            <CheckCircle2 className="h-5 w-5 text-green-500" />
-                          )}
                         </div>
-                        <p className="text-sm mt-2">{project.description}</p>
-                        {project.technologies?.length > 0 && (
+                        {project.description && <p className="text-sm mt-2">{project.description}</p>}
+                        {project.tools?.length > 0 && (
                           <div className="flex flex-wrap gap-1 mt-3">
-                            {project.technologies.map((tech: string, i: number) => (
+                            {project.tools.map((tech: string, i: number) => (
                               <Badge key={i} variant="secondary" className="text-xs">
                                 {tech}
                               </Badge>
                             ))}
                           </div>
                         )}
-                        {project.metrics && (
-                          <div className="mt-3 p-2 bg-muted rounded-md text-sm">
-                            <strong>Impact:</strong> {project.metrics}
-                          </div>
-                        )}
                       </div>
-                    )) || (
+                    )) : (
                       <div className="text-center py-8 text-muted-foreground">
                         <Building className="h-12 w-12 mx-auto mb-3 opacity-50" />
                         <p>No projects added yet</p>
@@ -687,24 +726,19 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
                     <div className="pt-4 border-t">
                       <h4 className="font-medium mb-4">Certifications</h4>
                       <div className="grid gap-3">
-                        {certifications.items?.map((cert: any, index: number) => (
+                        {certifications.list?.length > 0 ? certifications.list.map((cert: any, index: number) => (
                           <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
                             <div className="flex items-center gap-3">
-                              <Award className={`h-5 w-5 ${cert.verified ? "text-green-500" : "text-muted-foreground"}`} />
+                              <Award className="h-5 w-5 text-teal-600" />
                               <div>
                                 <p className="font-medium">{cert.name}</p>
-                                <p className="text-sm text-muted-foreground">
-                                  {cert.issuing_organization} • {cert.issue_date}
-                                </p>
+                                {cert.year && (
+                                  <p className="text-sm text-muted-foreground">{cert.year}</p>
+                                )}
                               </div>
                             </div>
-                            {cert.verified && (
-                              <Badge variant="outline" className="text-green-600 border-green-600">
-                                Verified
-                              </Badge>
-                            )}
                           </div>
-                        )) || (
+                        )) : (
                           <p className="text-muted-foreground text-sm">No certifications added</p>
                         )}
                       </div>

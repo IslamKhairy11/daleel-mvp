@@ -516,7 +516,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // PUBLIC PROFILE ROUTES - Shareable Career Digital Twin
   // ==========================================
   
-  // Get public profile by slug (no auth required)
+  // Get public profile by username (no auth required)
+  app.get("/api/public/profile/:username", async (req, res) => {
+    try {
+      const { username } = req.params;
+      
+      // Find user by username
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(404).json({ error: "Profile not found" });
+      }
+      
+      // Get profile
+      const profile = await storage.getProfileByUserId(user.id);
+      if (!profile) {
+        return res.status(404).json({ error: "Profile not found" });
+      }
+      
+      // Get talent data
+      const talent = await storage.getTalentDataByProfileId(profile.id);
+      if (!talent || !talent.isPublic) {
+        return res.status(404).json({ error: "Profile not found or not public" });
+      }
+      
+      res.json({
+        username: user.username,
+        profile: {
+          fullName: profile.fullName,
+          avatar: profile.avatar,
+          location: profile.location,
+          email: profile.email,
+        },
+        careerDigitalTwin: talent.careerDigitalTwin,
+        verifiedSkills: talent.verifiedSkills,
+        yearsExperience: talent.yearsExperience,
+        skills: talent.skills,
+      });
+    } catch (error: any) {
+      console.error("Public profile fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch public profile" });
+    }
+  });
+  
+  // Legacy route - Get public profile by slug (no auth required)
   app.get("/api/public/talent/:slug", async (req, res) => {
     try {
       const { slug } = req.params;
@@ -555,12 +597,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Talent data not found" });
       }
       
-      // Generate slug if making public and no slug exists
+      // Get profile and user to find username
+      const profile = await storage.getProfileById(profileId);
+      const user = profile ? await storage.getUserById(profile.userId) : null;
+      
+      // Generate username if not exists
+      let username = user?.username;
+      if (isPublic && !username) {
+        // Auto-generate username from name
+        const name = profile?.fullName || talentData.careerDigitalTwin?.personal_info?.full_name || 'talent';
+        username = name.toLowerCase().replace(/[^a-z0-9]/g, '') + Math.floor(Math.random() * 1000);
+        if (user) {
+          await storage.updateUserUsername(user.id, username);
+        }
+      }
+      
+      // Also update the legacy publicSlug for backward compatibility
       let publicSlug = talentData.publicSlug;
       if (isPublic && !publicSlug) {
-        const profile = await storage.getProfileById(profileId);
-        const name = profile?.fullName || talentData.careerDigitalTwin?.personal_info?.full_name || 'talent';
-        publicSlug = generatePublicSlug(name);
+        publicSlug = generatePublicSlug(profile?.fullName || 'talent');
       }
       
       talentData = await storage.updateTalentDataVisibility(profileId, isPublic, publicSlug);
@@ -569,7 +624,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         success: true,
         isPublic: talentData?.isPublic,
         publicSlug: talentData?.publicSlug,
-        shareUrl: isPublic ? `/talent/${publicSlug}` : null,
+        username: username,
+        shareUrl: isPublic && username ? `/p/${username}` : null,
       });
     } catch (error: any) {
       console.error("Visibility toggle error:", error);
