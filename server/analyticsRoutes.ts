@@ -1,8 +1,27 @@
-import { Router } from "express";
+import { Router, Request, Response, NextFunction } from "express";
 import { storage } from "./storage";
 import { z } from "zod";
 
 const router = Router();
+
+// Middleware to handle text/plain body from sendBeacon
+const parseTextAsJson = (req: Request, res: Response, next: NextFunction) => {
+  if (req.headers['content-type'] === 'text/plain;charset=UTF-8' || 
+      req.headers['content-type'] === 'text/plain') {
+    try {
+      if (typeof req.body === 'string') {
+        req.body = JSON.parse(req.body);
+      }
+    } catch {
+      // If parsing fails, continue with empty object
+      req.body = {};
+    }
+  }
+  next();
+};
+
+// Apply to all analytics routes
+router.use(parseTextAsJson);
 
 // Validation schemas
 const sessionSchema = z.object({
@@ -99,11 +118,19 @@ router.post("/api/analytics/pageview", async (req, res) => {
 });
 
 // Track event (button click, form submit, etc.)
+// Made resilient: returns 200 even for partial data to not block user interactions
 router.post("/api/analytics/event", async (req, res) => {
   try {
+    // If body is empty or invalid, return success silently (analytics should never block)
+    if (!req.body || typeof req.body !== 'object' || Object.keys(req.body).length === 0) {
+      return res.json({ success: true, skipped: true });
+    }
+
     const parseResult = eventSchema.safeParse(req.body);
     if (!parseResult.success) {
-      return res.status(400).json({ error: "Invalid event data", details: parseResult.error.errors });
+      // Log but don't return 400 - analytics should be non-blocking
+      console.debug("Analytics event validation failed:", parseResult.error.errors);
+      return res.json({ success: true, skipped: true, reason: "validation" });
     }
 
     const { sessionId, eventType, eventCategory, elementId, elementText, elementPath, path, metadata } = parseResult.data;
@@ -123,8 +150,9 @@ router.post("/api/analytics/event", async (req, res) => {
 
     res.json({ success: true, id: event.id });
   } catch (error) {
+    // Log error but return success - analytics should never block user flow
     console.error("Failed to track event:", error);
-    res.status(500).json({ error: "Failed to track event" });
+    res.json({ success: true, skipped: true, reason: "error" });
   }
 });
 

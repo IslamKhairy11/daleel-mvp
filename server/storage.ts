@@ -34,7 +34,13 @@ export interface IStorage {
   // Talent data
   createTalentData(data: { profileId: string; yearsExperience?: number; skills?: string[]; portfolioUrl?: string; cvFileUrl?: string; careerDigitalTwin?: any }): Promise<TalentData>;
   getTalentDataByProfileId(profileId: string): Promise<TalentData | undefined>;
+  getTalentDataByPublicSlug(slug: string): Promise<TalentData | undefined>;
   updateTalentData(profileId: string, updates: Partial<TalentData>): Promise<TalentData>;
+  updateTalentDataVisibility(profileId: string, isPublic: boolean, publicSlug?: string | null): Promise<TalentData | undefined>;
+  
+  // User management extended
+  getUserByUsername(username: string): Promise<User | undefined>;
+  updateUserUsername(userId: string, username: string): Promise<User | undefined>;
 
   // Employer data
   createEmployerData(data: { profileId: string; companyName?: string; industry?: string; companySize?: string }): Promise<EmployerData>;
@@ -221,6 +227,36 @@ export class DrizzleStorage implements IStorage {
       .where(eq(talentData.profileId, profileId))
       .returning();
     return talent;
+  }
+
+  async getTalentDataByPublicSlug(slug: string): Promise<TalentData | undefined> {
+    const [talent] = await db.select().from(talentData).where(eq(talentData.publicSlug, slug));
+    return talent;
+  }
+
+  async updateTalentDataVisibility(profileId: string, isPublic: boolean, publicSlug?: string | null): Promise<TalentData | undefined> {
+    const updates: any = { isPublic, updatedAt: new Date() };
+    if (publicSlug !== undefined) {
+      updates.publicSlug = publicSlug;
+    }
+    const [talent] = await db.update(talentData)
+      .set(updates)
+      .where(eq(talentData.profileId, profileId))
+      .returning();
+    return talent;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
+  }
+
+  async updateUserUsername(userId: string, username: string): Promise<User | undefined> {
+    const [user] = await db.update(users)
+      .set({ username })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
   }
 
   async createEmployerData(data: { profileId: string; companyName?: string; industry?: string; companySize?: string }): Promise<EmployerData> {

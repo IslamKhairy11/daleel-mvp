@@ -12,8 +12,16 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
   User, Briefcase, Award, Code, BookOpen, MapPin, Mail, Phone, Globe,
   Calendar, Building, Star, Clock, ArrowLeft, Edit3, Loader2,
-  CheckCircle2, AlertCircle, Circle, Github, Linkedin, ExternalLink
+  CheckCircle2, AlertCircle, Circle, Github, Linkedin, ExternalLink,
+  Share2, Copy, Eye, EyeOff, Twitter
 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { 
+  Dialog, DialogContent, DialogDescription, DialogHeader, 
+  DialogTitle, DialogTrigger 
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 
 interface CareerTwinPageProps {
   user: any;
@@ -32,6 +40,8 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
     queryKey: [`/api/digital-twin/${profile?.id}/status`],
     enabled: !!profile?.id,
   });
+
+  const [showShareDialog, setShowShareDialog] = useState(false);
 
   const connectMutation = useMutation({
     mutationFn: async (provider: string) => {
@@ -57,6 +67,69 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
       });
     },
   });
+
+  const visibilityMutation = useMutation({
+    mutationFn: async (isPublic: boolean) => {
+      const response = await apiRequest("PUT", `/api/talent/profile/${profile?.id}/visibility`, { isPublic });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: [`/api/talent/profile/${profile?.id}`] });
+      toast({
+        title: data.isPublic ? "Profile Now Public" : "Profile Now Private",
+        description: data.isPublic 
+          ? "Your Career Digital Twin is now shareable!" 
+          : "Your profile is no longer publicly visible.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Update Failed",
+        description: error.message || "Failed to update visibility.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const isPublic = talentData?.isPublic || false;
+  const publicSlug = talentData?.publicSlug;
+  const shareUrl = publicSlug ? `${window.location.origin}/talent/${publicSlug}` : '';
+
+  const copyToClipboard = async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const textArea = document.createElement('textarea');
+        textArea.value = shareUrl;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+      }
+      toast({
+        title: "Link Copied!",
+        description: "Share link copied to clipboard.",
+      });
+    } catch {
+      toast({
+        title: "Copy Failed",
+        description: "Please copy the link manually.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const shareToLinkedIn = () => {
+    const url = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`;
+    window.open(url, '_blank', 'width=600,height=400');
+  };
+
+  const shareToTwitter = () => {
+    const text = `Check out my Career Digital Twin on Daleel.ai!`;
+    const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`;
+    window.open(url, '_blank', 'width=600,height=400');
+  };
 
   const twin = talentData?.careerDigitalTwin || {};
   const identity = twin.identity || {};
@@ -121,6 +194,98 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
             <span className="text-muted-foreground">Completeness:</span>
             <span className="font-semibold text-foreground">{statusData?.completenessScore || 0}%</span>
           </div>
+          <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="gap-2" data-testid="button-share-twin">
+                <Share2 className="h-4 w-4" />
+                Share
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Share Your Career Digital Twin</DialogTitle>
+                <DialogDescription>
+                  Make your profile public and share it with potential employers.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 pt-4">
+                <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+                  <div className="flex items-center gap-3">
+                    {isPublic ? (
+                      <Eye className="h-5 w-5 text-teal-600" />
+                    ) : (
+                      <EyeOff className="h-5 w-5 text-muted-foreground" />
+                    )}
+                    <div>
+                      <Label htmlFor="visibility-toggle" className="font-medium">
+                        {isPublic ? "Public Profile" : "Private Profile"}
+                      </Label>
+                      <p className="text-xs text-muted-foreground">
+                        {isPublic 
+                          ? "Anyone with the link can view your profile" 
+                          : "Only you can see your profile"}
+                      </p>
+                    </div>
+                  </div>
+                  <Switch
+                    id="visibility-toggle"
+                    checked={isPublic}
+                    onCheckedChange={(checked) => visibilityMutation.mutate(checked)}
+                    disabled={visibilityMutation.isPending}
+                    data-testid="switch-visibility"
+                  />
+                </div>
+                
+                {isPublic && publicSlug && (
+                  <>
+                    <div className="space-y-2">
+                      <Label>Your shareable link</Label>
+                      <div className="flex gap-2">
+                        <Input 
+                          value={shareUrl} 
+                          readOnly 
+                          className="text-sm"
+                          data-testid="input-share-url"
+                        />
+                        <Button 
+                          variant="outline" 
+                          size="icon"
+                          onClick={copyToClipboard}
+                          data-testid="button-copy-link"
+                        >
+                          <Copy className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                    
+                    <div className="pt-2">
+                      <Label className="mb-2 block">Share on social media</Label>
+                      <div className="flex gap-2">
+                        <Button 
+                          variant="outline" 
+                          className="flex-1 gap-2"
+                          onClick={shareToLinkedIn}
+                          data-testid="button-share-linkedin"
+                        >
+                          <Linkedin className="h-4 w-4 text-[#0A66C2]" />
+                          LinkedIn
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          className="flex-1 gap-2"
+                          onClick={shareToTwitter}
+                          data-testid="button-share-twitter"
+                        >
+                          <Twitter className="h-4 w-4" />
+                          X / Twitter
+                        </Button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </DialogContent>
+          </Dialog>
           <Link href="/">
             <Button variant="outline" className="gap-2" data-testid="button-edit-twin">
               <Edit3 className="h-4 w-4" />

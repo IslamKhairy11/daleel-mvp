@@ -31,6 +31,8 @@ export const talentData = pgTable("talent_data", {
   yearsExperience: integer("years_experience"),
   skills: text("skills").array(),
   portfolioUrl: text("portfolio_url"),
+  publicSlug: text("public_slug").unique(),
+  isPublic: boolean("is_public").default(false),
   verifiedSkills: jsonb("verified_skills").$type<{
     [key: string]: {
       status: "verified" | "pending" | "failed";

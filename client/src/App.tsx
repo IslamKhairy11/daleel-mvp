@@ -43,6 +43,7 @@ import CulturalAssessment from "@/pages/talent/cultural-assessment";
 import AdminAnalytics from "@/pages/admin/analytics";
 import PrivacyPolicy from "@/pages/privacy";
 import TermsOfService from "@/pages/terms";
+import PublicProfilePage from "@/pages/public-profile";
 
 function Router() {
   const [user, setUser] = useState<any>(null);
@@ -253,6 +254,7 @@ function Router() {
           <Route path="/contact" component={Contact} />
           <Route path="/privacy" component={PrivacyPolicy} />
           <Route path="/terms" component={TermsOfService} />
+          <Route path="/talent/:slug" component={PublicProfilePage} />
           
           {/* Talent Routes */}
           <Route path="/talent/courses" component={Courses} />

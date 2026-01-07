@@ -72,6 +72,48 @@ const cvUpload = multer({
   }
 });
 
+// Configure multer for avatar uploads
+const avatarStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadDir = path.join(process.cwd(), 'uploads', 'avatars');
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    const ext = path.extname(file.originalname);
+    cb(null, `avatar-${uniqueSuffix}${ext}`);
+  }
+});
+
+const avatarUpload = multer({
+  storage: avatarStorage,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    if (allowedMimeTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only JPEG, PNG, GIF, and WebP images are allowed.'));
+    }
+  }
+});
+
+// Helper to generate unique public slug
+function generatePublicSlug(fullName: string): string {
+  const base = fullName
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .substring(0, 30);
+  const suffix = Math.random().toString(36).substring(2, 8);
+  return `${base}-${suffix}`;
+}
+
 // Helper function to check if career digital twin is complete
 function isCareerTwinComplete(careerTwin: any): boolean {
   if (!careerTwin) return false;
@@ -467,6 +509,122 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Career twin update error:", error);
       res.status(500).json({ error: "Failed to update career digital twin", details: error.message });
+    }
+  });
+
+  // ==========================================
+  // PUBLIC PROFILE ROUTES - Shareable Career Digital Twin
+  // ==========================================
+  
+  // Get public profile by slug (no auth required)
+  app.get("/api/public/talent/:slug", async (req, res) => {
+    try {
+      const { slug } = req.params;
+      const talentData = await storage.getTalentDataByPublicSlug(slug);
+      
+      if (!talentData || !talentData.isPublic) {
+        return res.status(404).json({ error: "Profile not found or not public" });
+      }
+      
+      const profile = await storage.getProfileById(talentData.profileId);
+      
+      res.json({
+        publicSlug: talentData.publicSlug,
+        profile: {
+          fullName: profile?.fullName,
+          avatar: profile?.avatar,
+          location: profile?.location,
+        },
+        careerDigitalTwin: talentData.careerDigitalTwin,
+        verifiedSkills: talentData.verifiedSkills,
+      });
+    } catch (error: any) {
+      console.error("Public profile fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch public profile" });
+    }
+  });
+  
+  // Toggle profile public visibility
+  app.put("/api/talent/profile/:profileId/visibility", async (req, res) => {
+    try {
+      const { profileId } = req.params;
+      const { isPublic } = req.body;
+      
+      let talentData = await storage.getTalentDataByProfileId(profileId);
+      if (!talentData) {
+        return res.status(404).json({ error: "Talent data not found" });
+      }
+      
+      // Generate slug if making public and no slug exists
+      let publicSlug = talentData.publicSlug;
+      if (isPublic && !publicSlug) {
+        const profile = await storage.getProfileById(profileId);
+        const name = profile?.fullName || talentData.careerDigitalTwin?.personal_info?.full_name || 'talent';
+        publicSlug = generatePublicSlug(name);
+      }
+      
+      talentData = await storage.updateTalentDataVisibility(profileId, isPublic, publicSlug);
+      
+      res.json({
+        success: true,
+        isPublic: talentData?.isPublic,
+        publicSlug: talentData?.publicSlug,
+        shareUrl: isPublic ? `/talent/${publicSlug}` : null,
+      });
+    } catch (error: any) {
+      console.error("Visibility toggle error:", error);
+      res.status(500).json({ error: "Failed to update visibility", details: error.message });
+    }
+  });
+  
+  // Upload profile avatar
+  app.post("/api/profile/:profileId/avatar", avatarUpload.single('avatar'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+      
+      const { profileId } = req.params;
+      const avatarUrl = `/uploads/avatars/${req.file.filename}`;
+      
+      const profile = await storage.updateProfile(profileId, { avatar: avatarUrl });
+      
+      res.json({
+        success: true,
+        avatar: avatarUrl,
+        profile,
+      });
+    } catch (error: any) {
+      console.error("Avatar upload error:", error);
+      res.status(500).json({ error: "Failed to upload avatar", details: error.message });
+    }
+  });
+  
+  // Update user username for shareable URLs
+  app.put("/api/user/:userId/username", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const { username } = req.body;
+      
+      if (!username || username.length < 3) {
+        return res.status(400).json({ error: "Username must be at least 3 characters" });
+      }
+      
+      // Check if username is already taken
+      const existing = await storage.getUserByUsername(username);
+      if (existing && existing.id !== userId) {
+        return res.status(409).json({ error: "Username already taken" });
+      }
+      
+      const user = await storage.updateUserUsername(userId, username);
+      
+      res.json({
+        success: true,
+        username: user?.username,
+      });
+    } catch (error: any) {
+      console.error("Username update error:", error);
+      res.status(500).json({ error: "Failed to update username", details: error.message });
     }
   });
 
