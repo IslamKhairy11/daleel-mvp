@@ -31,7 +31,7 @@ import {
   ArrowLeft, Loader2, Settings as SettingsIcon, User, Bell, Shield, 
   Link as LinkIcon, Github, Linkedin, Building, Calendar, BookOpen,
   CheckCircle2, Circle, AlertTriangle, RefreshCw, ExternalLink,
-  Mail, Globe, Eye, EyeOff, Trash2
+  Mail, Globe, Eye, EyeOff, Trash2, HelpCircle, Sparkles
 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -657,6 +657,41 @@ export default function SettingsPage({ user, profile }: SettingsPageProps) {
                 onCheckedChange={(checked) => setPrivacySettings(prev => ({ ...prev, allowMessages: checked }))}
                 data-testid="switch-allow-messages"
               />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <HelpCircle className="h-5 w-5" />
+              Help & Tutorial
+            </CardTitle>
+            <CardDescription>
+              Learn how to use the platform
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Interactive Tutorial</Label>
+                <p className="text-sm text-muted-foreground">Restart the guided tour of the platform</p>
+              </div>
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => {
+                  const tutorialKey = user?.role === "employer" 
+                    ? "daleel_tutorial_employer-onboarding_completed"
+                    : "daleel_tutorial_talent-onboarding_completed";
+                  localStorage.removeItem(tutorialKey);
+                  window.location.reload();
+                }}
+                data-testid="button-restart-tutorial"
+              >
+                <Sparkles className="h-4 w-4 mr-2" />
+                Restart Tutorial
+              </Button>
             </div>
           </CardContent>
         </Card>

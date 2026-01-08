@@ -11,6 +11,8 @@ import Header from "@/components/Header";
 import { initAnalytics } from "@/lib/analytics";
 import AuthForm from "@/components/AuthForm";
 import { useToast } from "@/hooks/use-toast";
+import { TutorialOverlay } from "@/components/TutorialOverlay";
+import { useTutorial } from "@/hooks/use-tutorial";
 import LandingPage from "@/pages/landing";
 import About from "@/pages/about";
 import Contact from "@/pages/contact";
@@ -55,6 +57,8 @@ function Router() {
   const [isCompletingGoogleSignup, setIsCompletingGoogleSignup] = useState(false);
   const [location, setLocation] = useLocation();
   const { toast } = useToast();
+  
+  const tutorial = useTutorial(user?.role || null);
 
   // Check if current route is admin
   const isAdminRoute = location.startsWith('/admin');
@@ -343,6 +347,23 @@ function Router() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Interactive Tutorial */}
+      {user && tutorial.currentStep && (
+        <TutorialOverlay
+          isActive={tutorial.isActive}
+          currentStep={tutorial.currentStep}
+          currentStepIndex={tutorial.currentStepIndex}
+          totalSteps={tutorial.totalSteps}
+          progress={tutorial.progress}
+          isFirstStep={tutorial.isFirstStep}
+          isLastStep={tutorial.isLastStep}
+          onNext={tutorial.nextStep}
+          onPrev={tutorial.prevStep}
+          onSkip={tutorial.skipTutorial}
+          onComplete={tutorial.completeTutorial}
+        />
+      )}
     </div>
   );
 }

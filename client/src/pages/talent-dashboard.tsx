@@ -58,7 +58,7 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-8">
+      <div className="mb-8" data-tutorial="welcome">
         <div className="flex items-center gap-3">
           <h1 className="text-3xl font-bold text-foreground">Talent Dashboard</h1>
           {isCareerTwinComplete && (
@@ -72,13 +72,13 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
 
       {/* Progress Indicator */}
       {(hasCareerTwin || showEditor || hasCVUploaded) && (
-        <div className="mb-6">
+        <div className="mb-6" data-tutorial="progress-indicator">
           <CareerDigitalTwinProgress careerDigitalTwin={talentData?.careerDigitalTwin} />
         </div>
       )}
 
       {/* Career Digital Twin Section */}
-      <div className="mb-8">
+      <div className="mb-8" data-tutorial="career-twin-section">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -155,7 +155,7 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
       {/* Assessments Section - Only show when career twin is complete */}
       {hasCareerTwin && (
         <div className="grid lg:grid-cols-2 gap-8">
-          <div className="space-y-6">
+          <div className="space-y-6" data-tutorial="cultural-assessment">
             <CulturalAssessment 
               user={user} 
               profile={profile} 
@@ -163,7 +163,7 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
             />
           </div>
 
-          <div className="space-y-6">
+          <div className="space-y-6" data-tutorial="skill-verification">
             {shouldShowSkillAssessment ? (
               <SkillAssessment 
                 user={user} 

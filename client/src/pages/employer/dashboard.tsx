@@ -58,14 +58,14 @@ export default function EmployerDashboard() {
   return (
     <EmployerLayout>
       <div className="p-6 lg:p-8">
-        <div className="mb-8">
+        <div className="mb-8" data-tutorial="employer-welcome">
           <h1 className="text-3xl font-bold text-gray-900" data-testid="text-dashboard-title">
             Employer Dashboard
           </h1>
           <p className="text-gray-500 mt-1">Welcome back! Here's your hiring overview.</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8" data-tutorial="kpi-widgets">
           {kpis.map((kpi) => (
             <Card key={kpi.title} className="hover:shadow-lg transition-shadow" data-testid={`kpi-${kpi.title.toLowerCase().replace(/\s+/g, '-')}`}>
               <CardHeader className="flex flex-row items-center justify-between pb-2">

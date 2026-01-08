@@ -81,6 +81,11 @@ export default function EmployerLayout({ children }: EmployerLayoutProps) {
           <div className="space-y-1">
             {navItems.map((item) => {
               const isActive = location === item.href;
+              const tutorialId = 
+                item.label === "Job Posts" ? "post-job" :
+                item.label === "AI Matches" ? "ai-matches" :
+                item.label === "Pipeline" ? "pipeline" :
+                item.label === "Interview Assistant" ? "interview-assistant" : undefined;
               return (
                 <Link key={item.href} href={item.href}>
                   <div
@@ -91,6 +96,7 @@ export default function EmployerLayout({ children }: EmployerLayoutProps) {
                         : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
                     )}
                     data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
+                    {...(tutorialId && { "data-tutorial": tutorialId })}
                   >
                     <item.icon className={cn("h-5 w-5 flex-shrink-0", isActive && "text-teal-600")} />
                     {!collapsed && <span>{item.label}</span>}
