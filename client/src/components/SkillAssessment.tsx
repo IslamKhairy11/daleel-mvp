@@ -4,9 +4,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Tag, Clock, Download, Upload } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tag, Clock, Download, Upload, CheckCircle2, Box, PenTool, GitMerge, Wind, Zap, Building, Calendar, Layers, Workflow, Award } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { ASSESSMENT_TYPES, getAssessmentsForDiscipline, getAssessmentById, formatDuration, AssessmentType } from "@/lib/assessmentTypes";
 
 interface SkillAssessmentProps {
   user: any;
@@ -14,16 +17,33 @@ interface SkillAssessmentProps {
   discipline?: string;
 }
 
+const iconMap: Record<string, any> = {
+  Box,
+  PenTool,
+  GitMerge,
+  Wind,
+  Zap,
+  Building,
+  Calendar,
+  Layers,
+  Workflow,
+};
+
 export default function SkillAssessment({ user, profile, discipline }: SkillAssessmentProps) {
-  const [assessmentStatus, setAssessmentStatus] = useState<string>("not_started");
-  const [assessmentScore, setAssessmentScore] = useState<number | null>(null);
+  const [verifiedSkills, setVerifiedSkills] = useState<Record<string, any>>({});
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentSession, setCurrentSession] = useState<any>(null);
-  const [timeLeft, setTimeLeft] = useState(5400); // 90 minutes in seconds
+  const [selectedAssessment, setSelectedAssessment] = useState<AssessmentType | null>(null);
+  const [timeLeft, setTimeLeft] = useState(0);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [activeCategory, setActiveCategory] = useState<string>("all");
   const { toast } = useToast();
+
+  const availableAssessments = discipline 
+    ? getAssessmentsForDiscipline(discipline) 
+    : ASSESSMENT_TYPES;
 
   useEffect(() => {
     loadAssessmentStatus();
@@ -36,33 +56,30 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
       const response = await fetch(`/api/talent/profile/${profile.id}`);
       const talentData = await response.json();
       
-      if (talentData.verifiedSkills?.['revit_L1']) {
-        const skillData = talentData.verifiedSkills['revit_L1'];
-        setAssessmentStatus(skillData.status);
-        if (skillData.score) {
-          setAssessmentScore(skillData.score);
-        }
+      if (talentData.verifiedSkills) {
+        setVerifiedSkills(talentData.verifiedSkills);
       }
     } catch (error) {
       console.error("Failed to load assessment status:", error);
     }
   };
 
-  const startAssessment = async () => {
+  const startAssessment = async (assessment: AssessmentType) => {
     try {
       const response = await apiRequest("POST", "/api/assessments", {
         userId: user.id,
-        assessmentType: "revit_L1",
+        assessmentType: assessment.id,
       });
       
       const session = await response.json();
       setCurrentSession(session);
+      setSelectedAssessment(assessment);
+      setTimeLeft(assessment.duration * 60);
       setIsModalOpen(true);
-      startTimer();
       
       toast({
         title: "Assessment Started",
-        description: "You have 90 minutes to complete the assessment.",
+        description: `You have ${formatDuration(assessment.duration)} to complete the assessment.`,
       });
     } catch (error) {
       toast({
@@ -73,7 +90,9 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
     }
   };
 
-  const startTimer = useCallback(() => {
+  useEffect(() => {
+    if (!isModalOpen || timeLeft <= 0) return;
+
     const interval = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
@@ -90,32 +109,42 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [toast]);
+  }, [isModalOpen, toast]);
 
   const formatTime = (seconds: number) => {
-    const minutes = Math.floor(seconds / 60);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
     const remainingSeconds = seconds % 60;
+    if (hours > 0) {
+      return `${hours}:${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+    }
     return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
   };
 
   const downloadFiles = () => {
-    if (!currentSession?.downloadUrl) return;
+    if (!currentSession?.downloadUrl) {
+      toast({
+        title: "Download Ready",
+        description: "Assessment files would be downloaded here. (Demo mode)",
+      });
+      return;
+    }
     
     const link = document.createElement('a');
     link.href = currentSession.downloadUrl;
-    link.download = 'revit_assessment_files.zip';
+    link.download = `${selectedAssessment?.id}_assessment_files.zip`;
     link.click();
   };
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+    if (!file || !selectedAssessment) return;
 
-    // Check file size (50MB limit)
-    if (file.size > 50 * 1024 * 1024) {
+    const maxSize = selectedAssessment.maxFileSize * 1024 * 1024;
+    if (file.size > maxSize) {
       toast({
         title: "File Too Large",
-        description: "Maximum file size is 50MB. Please select a smaller file.",
+        description: `Maximum file size is ${selectedAssessment.maxFileSize}MB. Please select a smaller file.`,
         variant: "destructive",
       });
       return;
@@ -126,14 +155,11 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
     setUploadProgress(0);
 
     try {
-      // Create FormData for multipart upload
       const formData = new FormData();
       formData.append('file', file);
 
-      // Upload with progress tracking
       const xhr = new XMLHttpRequest();
       
-      // Track upload progress
       xhr.upload.addEventListener('progress', (e) => {
         if (e.lengthComputable) {
           const progress = (e.loaded / e.total) * 100;
@@ -141,7 +167,6 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
         }
       });
 
-      // Handle completion
       const uploadPromise = new Promise<void>((resolve, reject) => {
         xhr.addEventListener('load', () => {
           if (xhr.status >= 200 && xhr.status < 300) {
@@ -160,12 +185,10 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
         });
       });
 
-      // Start the upload
       xhr.open('POST', `/api/assessments/${currentSession.id}/upload`);
-      xhr.timeout = 10 * 60 * 1000; // 10 minute timeout
+      xhr.timeout = 10 * 60 * 1000;
       xhr.send(formData);
 
-      // Wait for completion
       await uploadPromise;
 
       toast({
@@ -179,22 +202,24 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
         description: error instanceof Error ? error.message : "Failed to upload file. Please try again.",
         variant: "destructive",
       });
-      setSelectedFile(null); // Reset file selection on error
+      setSelectedFile(null);
     } finally {
       setIsUploading(false);
     }
   };
 
   const submitAssessment = async () => {
-    if (!currentSession) return;
+    if (!currentSession || !selectedAssessment) return;
 
     try {
-      // First, update the session status to submitted_for_review in the database
       await apiRequest("PUT", `/api/assessments/${currentSession.id}`, {
         status: "submitted_for_review"
       });
 
-      setAssessmentStatus("submitted_for_review");
+      setVerifiedSkills(prev => ({
+        ...prev,
+        [selectedAssessment.id]: { status: "submitted_for_review" }
+      }));
       setIsModalOpen(false);
 
       toast({
@@ -202,28 +227,24 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
         description: "Your assessment has been submitted for review.",
       });
 
-      // Simulate AI review and scoring after 3 seconds
       setTimeout(async () => {
         try {
           const response = await apiRequest("PUT", `/api/assessments/${currentSession.id}/complete`, {});
           const result = await response.json() as { success: boolean; score: number };
           
           if (result.success) {
-            setAssessmentStatus("verified");
-            setAssessmentScore(result.score);
+            setVerifiedSkills(prev => ({
+              ...prev,
+              [selectedAssessment.id]: { status: "verified", score: result.score }
+            }));
             
             toast({
               title: "Assessment Completed",
-              description: `Your Revit L1 skill has been verified! Score: ${result.score}%`,
+              description: `Your ${selectedAssessment.shortName} skill has been verified! Score: ${result.score}%`,
             });
           }
         } catch (error) {
           console.error("Failed to complete assessment:", error);
-          toast({
-            title: "Assessment Failed",
-            description: "There was an issue completing your assessment. Please contact support.",
-            variant: "destructive",
-          });
         }
       }, 3000);
     } catch (error) {
@@ -235,20 +256,35 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
     }
   };
 
-  const getStatusDisplay = () => {
-    switch (assessmentStatus) {
+  const getSkillStatus = (assessmentId: string) => {
+    return verifiedSkills[assessmentId]?.status || "not_started";
+  };
+
+  const getSkillScore = (assessmentId: string) => {
+    return verifiedSkills[assessmentId]?.score;
+  };
+
+  const getStatusBadge = (status: string, score?: number) => {
+    switch (status) {
       case "verified":
         return (
           <Badge className="bg-green-100 text-green-800 border-green-200">
-            <Tag className="h-3 w-3 mr-1" />
-            Verified {assessmentScore ? `(${assessmentScore}%)` : ''}
+            <CheckCircle2 className="h-3 w-3 mr-1" />
+            Verified {score ? `(${score}%)` : ''}
           </Badge>
         );
       case "submitted_for_review":
         return (
           <Badge variant="secondary">
             <Clock className="h-3 w-3 mr-1" />
-            Submitted for Review
+            Under Review
+          </Badge>
+        );
+      case "in_progress":
+        return (
+          <Badge variant="outline" className="border-yellow-500 text-yellow-700">
+            <Clock className="h-3 w-3 mr-1" />
+            In Progress
           </Badge>
         );
       default:
@@ -260,51 +296,122 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
     }
   };
 
+  const verifiedCount = Object.values(verifiedSkills).filter((s: any) => s.status === "verified").length;
+  const totalAvailable = availableAssessments.length;
+
+  const categories = [
+    { id: "all", label: "All" },
+    { id: "software", label: "Software" },
+    { id: "coordination", label: "Coordination" },
+    { id: "design", label: "Design" },
+    { id: "management", label: "Management" },
+  ];
+
+  const filteredAssessments = activeCategory === "all" 
+    ? availableAssessments 
+    : availableAssessments.filter(a => a.category === activeCategory);
+
   return (
     <>
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center">
-            <Tag className="h-5 w-5 mr-2 text-green-600" />
-            Skill Verification
-          </CardTitle>
-          <CardDescription>
-            Verify your technical skills with hands-on assessments
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center">
+                <Award className="h-5 w-5 mr-2 text-green-600" />
+                Skill Verification
+              </CardTitle>
+              <CardDescription>
+                Verify your technical skills with hands-on assessments
+              </CardDescription>
+            </div>
+            <div className="text-right">
+              <div className="text-2xl font-bold text-green-600">{verifiedCount}/{totalAvailable}</div>
+              <div className="text-xs text-muted-foreground">Skills Verified</div>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
-          <div className="border-2 border-border rounded-lg p-4 hover:border-primary transition-colors">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <h3 className="font-semibold">Revit: Practical Modelling L1</h3>
-                <p className="text-sm text-muted-foreground">90-minute hands-on assessment</p>
-              </div>
-              <div>{getStatusDisplay()}</div>
-            </div>
-            
-            {assessmentStatus === "not_started" && (
-              <Button 
-                onClick={startAssessment} 
-                className="w-full bg-green-600 hover:bg-green-700"
-                data-testid="button-start-assessment"
+          <div className="flex gap-2 mb-4 flex-wrap">
+            {categories.map(cat => (
+              <Button
+                key={cat.id}
+                variant={activeCategory === cat.id ? "default" : "outline"}
+                size="sm"
+                onClick={() => setActiveCategory(cat.id)}
+                data-testid={`button-category-${cat.id}`}
               >
-                Start 90-Minute Assessment
+                {cat.label}
               </Button>
-            )}
+            ))}
           </div>
+
+          <ScrollArea className="h-[400px] pr-4">
+            <div className="space-y-3">
+              {filteredAssessments.map((assessment) => {
+                const IconComponent = iconMap[assessment.icon] || Box;
+                const status = getSkillStatus(assessment.id);
+                const score = getSkillScore(assessment.id);
+                
+                return (
+                  <div 
+                    key={assessment.id}
+                    className="border rounded-lg p-4 hover:border-primary transition-colors"
+                    data-testid={`assessment-card-${assessment.id}`}
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-start gap-3 flex-1">
+                        <div className="p-2 bg-primary/10 rounded-lg">
+                          <IconComponent className="h-5 w-5 text-primary" />
+                        </div>
+                        <div className="flex-1">
+                          <h3 className="font-semibold text-sm">{assessment.name}</h3>
+                          <p className="text-xs text-muted-foreground mt-1">{assessment.description}</p>
+                          <div className="flex items-center gap-3 mt-2">
+                            <Badge variant="outline" className="text-xs">
+                              <Clock className="h-3 w-3 mr-1" />
+                              {formatDuration(assessment.duration)}
+                            </Badge>
+                            <Badge variant="outline" className="text-xs capitalize">
+                              {assessment.category}
+                            </Badge>
+                            <Badge variant="outline" className="text-xs">
+                              {assessment.level}
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-2">
+                        {getStatusBadge(status, score)}
+                        {status === "not_started" && (
+                          <Button 
+                            size="sm"
+                            onClick={() => startAssessment(assessment)}
+                            className="bg-green-600 hover:bg-green-700"
+                            data-testid={`button-start-${assessment.id}`}
+                          >
+                            Start
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </ScrollArea>
         </CardContent>
       </Card>
 
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Revit Practical L1 Assessment</DialogTitle>
+            <DialogTitle>{selectedAssessment?.name}</DialogTitle>
             <DialogDescription>
-              Complete the modeling tasks within the time limit
+              {selectedAssessment?.description}
             </DialogDescription>
           </DialogHeader>
 
-          {/* Timer */}
           <div className="text-center p-4 bg-destructive/10 rounded-lg mb-6">
             <div className="text-3xl font-bold text-destructive" data-testid="text-assessment-timer">
               {formatTime(timeLeft)}
@@ -312,18 +419,15 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
             <p className="text-sm text-muted-foreground">Time remaining</p>
           </div>
 
-          {/* Instructions */}
           <div className="mb-6 p-4 bg-muted rounded-lg">
             <h3 className="font-semibold mb-2">Assessment Instructions:</h3>
             <ol className="list-decimal list-inside space-y-1 text-sm">
-              <li>Download the provided project files</li>
-              <li>Complete the modeling tasks as specified</li>
-              <li>Upload your completed Revit file before time expires</li>
-              <li>Ensure all family components are properly placed and constrained</li>
+              {selectedAssessment?.instructions.map((instruction, index) => (
+                <li key={index}>{instruction}</li>
+              ))}
             </ol>
           </div>
 
-          {/* Download Section */}
           <div className="mb-6 p-4 border border-border rounded-lg">
             <h3 className="font-semibold mb-3">1. Download Project Files</h3>
             <Button 
@@ -332,20 +436,19 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
               data-testid="button-download-files"
             >
               <Download className="h-4 w-4 mr-2" />
-              Download Assessment Files (5.2 MB)
+              Download Assessment Files
             </Button>
             <p className="text-sm text-muted-foreground mt-2">
-              Download link expires in {formatTime(timeLeft + 300)}
+              Download link expires when the timer ends
             </p>
           </div>
 
-          {/* Upload Section */}
           <div className="mb-6 p-4 border border-border rounded-lg">
             <h3 className="font-semibold mb-3">2. Upload Completed Work</h3>
             <div className="border-2 border-dashed border-border rounded-lg p-6 text-center">
               <input
                 type="file"
-                accept=".rvt,.rfa"
+                accept={selectedAssessment?.fileTypes.join(",")}
                 onChange={handleFileUpload}
                 className="hidden"
                 id="assessment-file-upload"
@@ -353,10 +456,19 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
               />
               <label htmlFor="assessment-file-upload" className="cursor-pointer">
                 <Upload className="h-8 w-8 text-muted-foreground mb-3 mx-auto" />
-                <p className="text-lg font-medium">Click to upload your Revit file</p>
-                <p className="text-sm text-muted-foreground">Supports .rvt and .rfa files (max 50MB)</p>
+                <p className="text-lg font-medium">Click to upload your file</p>
+                <p className="text-sm text-muted-foreground">
+                  Supports {selectedAssessment?.fileTypes.join(", ")} files (max {selectedAssessment?.maxFileSize}MB)
+                </p>
               </label>
             </div>
+            
+            {selectedFile && !isUploading && (
+              <div className="mt-3 p-2 bg-green-50 dark:bg-green-950 rounded flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-green-600" />
+                <span className="text-sm text-green-700 dark:text-green-300">{selectedFile.name}</span>
+              </div>
+            )}
             
             {isUploading && (
               <div className="mt-4">
@@ -369,7 +481,6 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
             )}
           </div>
 
-          {/* Submit Section */}
           <div className="flex justify-between items-center">
             <Button 
               variant="ghost" 
