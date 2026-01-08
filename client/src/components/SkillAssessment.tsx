@@ -140,6 +140,19 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
     const file = event.target.files?.[0];
     if (!file || !selectedAssessment) return;
 
+    const fileExtension = '.' + file.name.split('.').pop()?.toLowerCase();
+    const allowedTypes = selectedAssessment.fileTypes.map(t => t.toLowerCase());
+    
+    if (!allowedTypes.includes(fileExtension)) {
+      toast({
+        title: "Invalid File Type",
+        description: `Please upload a file with one of these extensions: ${selectedAssessment.fileTypes.join(", ")}`,
+        variant: "destructive",
+      });
+      event.target.value = '';
+      return;
+    }
+
     const maxSize = selectedAssessment.maxFileSize * 1024 * 1024;
     if (file.size > maxSize) {
       toast({
@@ -147,6 +160,7 @@ export default function SkillAssessment({ user, profile, discipline }: SkillAsse
         description: `Maximum file size is ${selectedAssessment.maxFileSize}MB. Please select a smaller file.`,
         variant: "destructive",
       });
+      event.target.value = '';
       return;
     }
 
