@@ -1,10 +1,12 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import OpenAI from "openai";
 import fs from "fs";
 import path from "path";
 import { PDFParse } from "pdf-parse";
 
-const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || "");
-const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+const openai = new OpenAI({
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+});
 
 async function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -13,9 +15,15 @@ async function sleep(ms: number): Promise<void> {
 async function generateWithRetry(prompt: string, maxRetries: number = 3): Promise<string> {
   for (let attempt = 0; attempt < maxRetries; attempt++) {
     try {
-      const result = await model.generateContent(prompt);
-      const response = result.response;
-      return response.text();
+      const result = await openai.chat.completions.create({
+        model: "gpt-4.1",
+        messages: [
+          { role: "user", content: prompt }
+        ],
+        max_completion_tokens: 4096,
+        response_format: { type: "json_object" },
+      });
+      return result.choices[0]?.message?.content || "";
     } catch (error: any) {
       console.error(`[CV Parser] Attempt ${attempt + 1} failed:`, error.message);
       
@@ -93,34 +101,26 @@ export interface ParsedCVData {
 
 export async function parseCVWithAI(cvFilePath: string): Promise<any> {
   try {
-    // Read the CV file
     const fileBuffer = fs.readFileSync(cvFilePath);
     const fileExtension = path.extname(cvFilePath).toLowerCase();
     
-    // Extract text from the file based on type
     let extractedText = "";
     
     if (fileExtension === ".pdf") {
-      // Use pdf-parse to extract text from PDF
       const parser = new PDFParse({ data: fileBuffer });
       const result = await parser.getText();
       extractedText = result.text;
-      await parser.destroy(); // Clean up resources
+      await parser.destroy();
     } else if (fileExtension === ".docx" || fileExtension === ".doc") {
-      // For DOC/DOCX, we'll do basic text extraction
-      // In production, you'd use a library like mammoth.js for proper DOCX parsing
-      // For now, we'll try to extract any readable text
       extractedText = fileBuffer.toString("utf-8").replace(/[^\x20-\x7E\n]/g, " ");
     } else {
       throw new Error(`Unsupported file type: ${fileExtension}`);
     }
 
-    // Ensure we have some text to parse
     if (!extractedText || extractedText.trim().length < 50) {
       throw new Error("Unable to extract sufficient text from CV file");
     }
 
-    // Now parse the extracted text into structured data using Gemini
     const systemPrompt = `You are an expert CV parser for the AEC (Architecture, Engineering, Construction) industry. 
 Extract structured information from CVs and format it as JSON matching the provided schema.
 
@@ -212,12 +212,10 @@ ${extractedText}`;
 
     const fullPrompt = `${systemPrompt}\n\n${userPrompt}`;
     
-    // Use retry logic to handle rate limiting
-    console.log("[CV Parser] Calling AI model to parse CV...");
+    console.log("[CV Parser] Calling OpenAI to parse CV...");
     const responseText = await generateWithRetry(fullPrompt);
-    console.log("[CV Parser] AI response received successfully");
+    console.log("[CV Parser] OpenAI response received successfully");
     
-    // Clean up the response in case it has markdown code blocks
     let cleanedText = responseText.trim();
     if (cleanedText.startsWith("```json")) {
       cleanedText = cleanedText.replace(/```json\n?/g, "").replace(/```\n?$/g, "");
@@ -227,7 +225,6 @@ ${extractedText}`;
     
     const parsedData = JSON.parse(cleanedText);
     
-    // Helper function to safely parse numbers
     const safeParseNumber = (value: any, defaultValue: number = 0): number => {
       if (typeof value === 'number' && !isNaN(value)) return value;
       if (typeof value === 'string') {
@@ -237,12 +234,10 @@ ${extractedText}`;
       return defaultValue;
     };
     
-    // Validate discipline against allowed values
     const validDisciplines = ["mechanical", "electrical", "architectural", "structural"];
     const rawDiscipline = parsedData.professional_summary?.discipline?.toLowerCase?.() || "";
     const discipline = validDisciplines.includes(rawDiscipline) ? rawDiscipline : undefined;
     
-    // Transform AI output to match the form's expected structure
     const transformedData = {
       personal_info: {
         full_name: parsedData.personal_info?.full_name || "",
