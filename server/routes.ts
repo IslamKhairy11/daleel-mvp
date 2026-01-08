@@ -303,8 +303,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const profile = await storage.getProfileByUserId(user.id);
+      
+      // Auto-generate username if user doesn't have one
+      let username = user.username;
+      if (!username && profile) {
+        const name = profile.fullName || user.email.split('@')[0] || 'user';
+        username = name.toLowerCase().replace(/[^a-z0-9]/g, '') + Math.floor(Math.random() * 1000);
+        await storage.updateUserUsername(user.id, username);
+      }
+      
       res.json({ 
-        user: { id: user.id, email: user.email, role: user.role }, 
+        user: { id: user.id, email: user.email, role: user.role, username }, 
         profile 
       });
     } catch (error) {
