@@ -8,9 +8,10 @@ import { Label } from "@/components/ui/label";
 interface CVUploadProps {
   profileId: string;
   onUploadSuccess: (url: string, parsedData?: any) => void;
+  isUpdate?: boolean;
 }
 
-export function CVUpload({ profileId, onUploadSuccess }: CVUploadProps) {
+export function CVUpload({ profileId, onUploadSuccess, isUpdate = false }: CVUploadProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -148,9 +149,14 @@ export function CVUpload({ profileId, onUploadSuccess }: CVUploadProps) {
             </div>
 
             <div>
-              <h3 className="text-xl font-semibold mb-2">Upload Your CV</h3>
+              <h3 className="text-xl font-semibold mb-2">
+                {isUpdate ? "Update Your CV" : "Upload Your CV"}
+              </h3>
               <p className="text-sm text-muted-foreground mb-6">
-                Drag and drop your resume here, or click the button below
+                {isUpdate 
+                  ? "Upload a new version of your CV to update your profile"
+                  : "Drag and drop your resume here, or click the button below"
+                }
               </p>
             </div>
 
@@ -178,7 +184,7 @@ export function CVUpload({ profileId, onUploadSuccess }: CVUploadProps) {
               data-testid="button-upload-cv"
             >
               <Upload className="mr-2 h-5 w-5" />
-              Upload Your CV
+              {isUpdate ? "Upload New CV" : "Upload Your CV"}
             </Button>
 
             <p className="text-xs text-muted-foreground">

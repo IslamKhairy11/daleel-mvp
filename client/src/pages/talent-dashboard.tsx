@@ -89,16 +89,22 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
               Upload your CV and create a comprehensive digital profile that goes beyond static resumes
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            {!hasCareerTwin && !showEditor && !hasCVUploaded ? (
-              <CVUpload profileId={profile.id} onUploadSuccess={handleCVUploadSuccess} />
-            ) : showEditor || hasCVUploaded || !isCareerTwinComplete ? (
+          <CardContent className="space-y-6">
+            {/* CV Upload - Always visible */}
+            <CVUpload 
+              profileId={profile.id} 
+              onUploadSuccess={handleCVUploadSuccess}
+              isUpdate={!!hasCVUploaded}
+            />
+            
+            {/* Career Digital Twin Editor or Summary */}
+            {(showEditor || hasCVUploaded || !isCareerTwinComplete) && (hasCareerTwin || hasCVUploaded || showEditor) ? (
               <CareerDigitalTwinEditor
                 initialData={talentData?.careerDigitalTwin}
                 onSave={(data) => saveCareerTwinMutation.mutateAsync(data)}
                 isComplete={isCareerTwinComplete}
               />
-            ) : (
+            ) : hasCareerTwin && isCareerTwinComplete ? (
               <div className="space-y-4">
                 <div className="flex items-center justify-between p-4 bg-green-50 dark:bg-green-950 rounded-lg">
                   <div className="flex items-center gap-3">
@@ -141,7 +147,7 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
                   </div>
                 </div>
               </div>
-            )}
+            ) : null}
           </CardContent>
         </Card>
       </div>
