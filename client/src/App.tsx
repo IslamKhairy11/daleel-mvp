@@ -41,6 +41,7 @@ import EmployerMessages from "@/pages/employer/messages";
 import EmployerCompany from "@/pages/employer/company";
 import EmployerTeam from "@/pages/employer/team";
 import EmployerSettings from "@/pages/employer/settings";
+import EmployerAnalytics from "@/pages/employer/analytics";
 import CulturalAssessment from "@/pages/talent/cultural-assessment";
 import AdminAnalytics from "@/pages/admin/analytics";
 import PrivacyPolicy from "@/pages/privacy";
@@ -278,6 +279,7 @@ function Router() {
           <Route path="/employer/pipeline" component={EmployerPipeline} />
           <Route path="/employer/interview-assistant" component={EmployerInterviewAssistant} />
           <Route path="/employer/insights" component={EmployerInsights} />
+          <Route path="/employer/analytics" component={EmployerAnalytics} />
           <Route path="/employer/messages" component={EmployerMessages} />
           <Route path="/employer/company" component={EmployerCompany} />
           <Route path="/employer/team" component={EmployerTeam} />

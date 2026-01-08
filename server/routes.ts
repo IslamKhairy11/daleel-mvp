@@ -1712,6 +1712,174 @@ Requirements:
     }
   });
 
+  // Talent Pool Analytics API - Comprehensive analytics for employers
+  app.get("/api/employer/talent-analytics", async (req, res) => {
+    try {
+      const employerId = (req.session as any)?.userId;
+      if (!employerId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const user = await storage.getUserById(employerId);
+      if (!user || user.role !== "employer") {
+        return res.status(403).json({ error: "Only employers can access talent analytics" });
+      }
+      
+      const allTalentProfiles = await storage.getAllTalentProfiles();
+      const allJobs = await storage.getJobPostingsByEmployer(employerId);
+      
+      // Get all matches for employer's jobs
+      const allMatches: { talentId: string; status?: string }[] = [];
+      for (const job of allJobs) {
+        const jobMatches = await storage.getAiMatchResultsByJob(job.id);
+        allMatches.push(...jobMatches.map(m => ({ talentId: m.talentId, status: (m as any).status })));
+      }
+      
+      // Skills distribution
+      const skillsMap: Record<string, number> = {};
+      const disciplinesMap: Record<string, number> = {};
+      const locationsMap: Record<string, number> = {};
+      const experienceLevels = { entry: 0, mid: 0, senior: 0, lead: 0, executive: 0 };
+      const archetypesMap: Record<string, number> = {};
+      let totalProfileCompleteness = 0;
+      let verifiedSkillsCount = 0;
+      let totalVerifiedSkillsTalent = 0;
+      
+      for (const { profile, talentData } of allTalentProfiles) {
+        const twin = talentData?.careerDigitalTwin as any || {};
+        const skills = twin.technical_skills || twin.skills || {};
+        
+        // Count skills
+        const allSkills = [
+          ...(skills.primary_skills || []),
+          ...(skills.software || []),
+          ...(skills.certifications || []),
+        ];
+        for (const skill of allSkills) {
+          if (typeof skill === 'string' && skill.trim()) {
+            const normalizedSkill = skill.trim();
+            skillsMap[normalizedSkill] = (skillsMap[normalizedSkill] || 0) + 1;
+          }
+        }
+        
+        // Count disciplines
+        const discipline = twin.professional_summary?.discipline || twin.discipline;
+        if (discipline) {
+          disciplinesMap[discipline] = (disciplinesMap[discipline] || 0) + 1;
+        }
+        
+        // Count locations
+        const location = twin.personal_info?.location || profile.location;
+        if (location) {
+          const normalizedLocation = location.split(',')[0].trim();
+          locationsMap[normalizedLocation] = (locationsMap[normalizedLocation] || 0) + 1;
+        }
+        
+        // Count experience levels
+        const years = twin.professional_summary?.years_of_experience || talentData?.yearsExperience || 0;
+        if (years < 2) experienceLevels.entry++;
+        else if (years < 5) experienceLevels.mid++;
+        else if (years < 10) experienceLevels.senior++;
+        else if (years < 15) experienceLevels.lead++;
+        else experienceLevels.executive++;
+        
+        // Count archetypes
+        const archetype = profile.cultureArchetype || twin.cultural_fit?.archetype;
+        if (archetype) {
+          archetypesMap[archetype] = (archetypesMap[archetype] || 0) + 1;
+        }
+        
+        // Profile completeness
+        const insight = await storage.getLatestActivityInsight(profile.userId);
+        if (insight?.profileCompleteness) {
+          totalProfileCompleteness += insight.profileCompleteness;
+        }
+        
+        // Verified skills count
+        const verifiedSkills = talentData?.verifiedSkills || {};
+        const verifiedCount = Object.values(verifiedSkills).filter((s: any) => s.status === 'verified').length;
+        if (verifiedCount > 0) {
+          verifiedSkillsCount += verifiedCount;
+          totalVerifiedSkillsTalent++;
+        }
+      }
+      
+      // Sort and get top items
+      const sortedSkills = Object.entries(skillsMap)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 15)
+        .map(([name, count]) => ({ name, count }));
+      
+      const sortedDisciplines = Object.entries(disciplinesMap)
+        .sort((a, b) => b[1] - a[1])
+        .map(([name, count]) => ({ name, count }));
+      
+      const sortedLocations = Object.entries(locationsMap)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10)
+        .map(([name, count]) => ({ name, count }));
+      
+      const sortedArchetypes = Object.entries(archetypesMap)
+        .sort((a, b) => b[1] - a[1])
+        .map(([name, count]) => ({ name, count }));
+      
+      // Hiring funnel metrics
+      const totalTalent = allTalentProfiles.length;
+      const matchedTalent = new Set(allMatches.map((m: { talentId: string }) => m.talentId)).size;
+      const shortlistedTalent = allMatches.filter((m: { status?: string }) => m.status === 'shortlisted').length;
+      const interviewedTalent = allMatches.filter((m: { status?: string }) => m.status === 'interviewed').length;
+      const hiredTalent = allMatches.filter((m: { status?: string }) => m.status === 'hired').length;
+      
+      // Activity metrics
+      const activeLastWeek = allTalentProfiles.filter(({ profile }) => {
+        const lastActive = new Date(profile.updatedAt || profile.createdAt || 0);
+        const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        return lastActive > weekAgo;
+      }).length;
+      
+      const activeLastMonth = allTalentProfiles.filter(({ profile }) => {
+        const lastActive = new Date(profile.updatedAt || profile.createdAt || 0);
+        const monthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        return lastActive > monthAgo;
+      }).length;
+      
+      res.json({
+        overview: {
+          totalTalent,
+          activeLastWeek,
+          activeLastMonth,
+          avgProfileCompleteness: totalTalent > 0 ? Math.round(totalProfileCompleteness / totalTalent) : 0,
+          talentWithVerifiedSkills: totalVerifiedSkillsTalent,
+          totalVerifiedSkills: verifiedSkillsCount,
+          totalJobPostings: allJobs.length,
+          activeJobPostings: allJobs.filter(j => j.status === 'active').length,
+        },
+        skillsDistribution: sortedSkills,
+        disciplinesDistribution: sortedDisciplines,
+        locationsDistribution: sortedLocations,
+        experienceLevels: [
+          { name: 'Entry (0-2 yrs)', count: experienceLevels.entry },
+          { name: 'Mid (2-5 yrs)', count: experienceLevels.mid },
+          { name: 'Senior (5-10 yrs)', count: experienceLevels.senior },
+          { name: 'Lead (10-15 yrs)', count: experienceLevels.lead },
+          { name: 'Executive (15+ yrs)', count: experienceLevels.executive },
+        ],
+        culturalArchetypes: sortedArchetypes,
+        hiringFunnel: {
+          totalPool: totalTalent,
+          matched: matchedTalent,
+          shortlisted: shortlistedTalent,
+          interviewed: interviewedTalent,
+          hired: hiredTalent,
+        },
+        generatedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      console.error("Failed to get talent analytics:", error);
+      res.status(500).json({ error: "Failed to get talent analytics" });
+    }
+  });
+
   // Trigger daily analysis run (admin only, for testing)
   app.post("/api/admin/run-daily-analysis", async (req, res) => {
     try {

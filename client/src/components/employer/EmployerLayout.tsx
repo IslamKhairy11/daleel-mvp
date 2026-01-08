@@ -13,7 +13,8 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  Lightbulb
+  Lightbulb,
+  BarChart3
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,7 @@ const navItems = [
   { href: "/employer/pipeline", icon: Kanban, label: "Pipeline" },
   { href: "/employer/interview-assistant", icon: HelpCircle, label: "Interview Assistant" },
   { href: "/employer/insights", icon: Lightbulb, label: "Talent Insights" },
+  { href: "/employer/analytics", icon: BarChart3, label: "Analytics" },
   { href: "/employer/messages", icon: MessageSquare, label: "Messages" },
 ];
 
