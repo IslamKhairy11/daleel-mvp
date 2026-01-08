@@ -303,6 +303,7 @@ export function registerAIRoutes(app: Express) {
         salary_expectation_max: twin.salary_expectations?.maximum,
       };
       
+      let anyFallbackUsed = useFallback;
       const matches = await Promise.all(jobs.map(async (job) => {
         const jobForAI = {
           id: job.id,
@@ -333,8 +334,10 @@ export function registerAIRoutes(app: Express) {
         
         try {
           let result;
+          let matchUsedFallback = false;
           if (useFallback) {
             result = calculateNodeJSDeterministicScore(talentForAI, jobForAI);
+            matchUsedFallback = true;
           } else {
             result = await deterministicMatchingService.match(talentForAI, jobForAI, false);
           }
@@ -355,9 +358,11 @@ export function registerAIRoutes(app: Express) {
               culture: result.score.culture_score,
               constraints: result.score.constraints_score,
             },
+            fallbackUsed: matchUsedFallback,
           };
         } catch (e) {
           console.error(`[Matching] Error scoring job ${job.id}:`, e);
+          anyFallbackUsed = true;
           const fallbackResult = calculateNodeJSDeterministicScore(talentForAI, jobForAI);
           return {
             jobId: job.id,
@@ -375,6 +380,7 @@ export function registerAIRoutes(app: Express) {
               culture: fallbackResult.score.culture_score,
               constraints: fallbackResult.score.constraints_score,
             },
+            fallbackUsed: true,
           };
         }
       }));
@@ -387,8 +393,8 @@ export function registerAIRoutes(app: Express) {
         matches: sortedMatches,
         totalJobs: jobs.length,
         weights: DETERMINISTIC_WEIGHTS,
-        scoringMethod: useFallback ? 'deterministic_fallback' : 'deterministic',
-        fallbackUsed: useFallback,
+        scoringMethod: anyFallbackUsed ? 'deterministic_fallback' : 'deterministic',
+        fallbackUsed: anyFallbackUsed,
         timestamp: new Date().toISOString(),
       });
     } catch (error: any) {
