@@ -299,6 +299,84 @@ export function prepareCandidateForMatching(
   };
 }
 
+export function calculateNodeJSDeterministicScore(
+  talent: TalentProfileForAI | any,
+  job: JobProfileForAI | any
+): DeterministicMatchResult {
+  const talentSkills = talent.skills?.technical_skills || talent.skills || [];
+  const talentSoftware = talent.skills?.software_proficiency || [];
+  const jobSkills = job.required_skills?.technical_skills || job.requiredSkills || [];
+  const jobSoftware = job.required_skills?.software_proficiency || [];
+  
+  const allTalentSkills = [...(Array.isArray(talentSkills) ? talentSkills : []), ...(Array.isArray(talentSoftware) ? talentSoftware : [])].map(s => String(s).toLowerCase());
+  const allJobSkills = [...(Array.isArray(jobSkills) ? jobSkills : []), ...(Array.isArray(jobSoftware) ? jobSoftware : [])].map(s => String(s).toLowerCase());
+  
+  let skillsMatched = 0;
+  for (const skill of allJobSkills) {
+    if (allTalentSkills.some(ts => ts.includes(skill) || skill.includes(ts))) {
+      skillsMatched++;
+    }
+  }
+  const skillsScore = allJobSkills.length > 0 ? (skillsMatched / allJobSkills.length) * 100 : 50;
+  
+  const talentYears = talent.experience?.years_experience || talent.yearsExperience || 0;
+  const jobYears = job.required_experience?.years_experience || job.requiredExperience || 0;
+  let experienceScore = 100;
+  if (jobYears > 0) {
+    if (talentYears >= jobYears) {
+      experienceScore = 100;
+    } else if (talentYears >= jobYears * 0.7) {
+      experienceScore = 75;
+    } else if (talentYears >= jobYears * 0.5) {
+      experienceScore = 50;
+    } else {
+      experienceScore = 25;
+    }
+  }
+  
+  const cultureScore = 70;
+  
+  let constraintsScore = 100;
+  const talentLocation = (talent.location || '').toLowerCase();
+  const jobLocation = (job.location || '').toLowerCase();
+  if (jobLocation && talentLocation && !talentLocation.includes(jobLocation) && !jobLocation.includes(talentLocation)) {
+    if (!job.remote_allowed) {
+      constraintsScore -= 30;
+    }
+  }
+  
+  const totalScore = 
+    skillsScore * DETERMINISTIC_WEIGHTS.skills +
+    experienceScore * DETERMINISTIC_WEIGHTS.experience +
+    cultureScore * DETERMINISTIC_WEIGHTS.culture +
+    constraintsScore * DETERMINISTIC_WEIGHTS.constraints;
+  
+  const matchReasons: string[] = [];
+  if (skillsScore >= 70) matchReasons.push(`Strong skills match (${skillsMatched}/${allJobSkills.length} skills)`);
+  if (experienceScore >= 75) matchReasons.push(`Good experience level (${talentYears} years)`);
+  if (cultureScore >= 70) matchReasons.push('Cultural assessment pending');
+  
+  return {
+    talent_id: talent.id || talent.profileId || '',
+    job_id: job.id || '',
+    score: {
+      skills_score: Math.round(skillsScore),
+      experience_score: Math.round(experienceScore),
+      culture_score: Math.round(cultureScore),
+      constraints_score: Math.round(constraintsScore),
+      total_score: Math.round(totalScore),
+    },
+    match_reasons: matchReasons.length > 0 ? matchReasons : ['Fallback scoring applied'],
+    explanation_data: {
+      success: true,
+      explanation: `Fallback Node.js scoring: Skills ${Math.round(skillsScore)}%, Experience ${Math.round(experienceScore)}%, Culture ${cultureScore}%`,
+      top_strengths: matchReasons,
+      potential_gaps: skillsScore < 50 ? ['Skills gap detected'] : [],
+      fallback_used: true,
+    },
+  };
+}
+
 interface DeterministicMatchScore {
   skills_score: number;
   experience_score: number;

@@ -10,7 +10,8 @@ import {
   DETERMINISTIC_WEIGHTS,
   CandidateMatchResult,
   deterministicMatchingService,
-  DeterministicMatchResult 
+  DeterministicMatchResult,
+  calculateNodeJSDeterministicScore
 } from "./aiMatchingService";
 
 const USE_DETERMINISTIC_SCORING = process.env.USE_DETERMINISTIC_SCORING !== 'false';
@@ -243,21 +244,14 @@ export function registerAIRoutes(app: Express) {
       const twin = talentData.careerDigitalTwin as any || createMockDigitalTwin(profileId);
       const profile = await storage.getProfileById(profileId);
       
+      let useFallback = false;
       const isAvailable = await deterministicMatchingService.isAvailable();
       if (!isAvailable) {
         const started = await deterministicMatchingService.start();
         if (!started) {
-          return res.status(503).json({ 
-            error: "AI matching service temporarily unavailable",
-            message: "The deterministic scoring engine is not available. Please try again in a few moments.",
-            retryAfter: 30,
-          });
+          console.log('[Matching] Python AI layer unavailable, using Node.js fallback scoring');
+          useFallback = true;
         }
-        return res.status(503).json({ 
-          error: "AI matching service starting",
-          message: "The scoring engine is initializing. Please retry your request.",
-          retryAfter: 10,
-        });
       }
       
       const jobs = await storage.getAllActiveJobPostings();
@@ -338,7 +332,12 @@ export function registerAIRoutes(app: Express) {
         };
         
         try {
-          const result = await deterministicMatchingService.match(talentForAI, jobForAI, false);
+          let result;
+          if (useFallback) {
+            result = calculateNodeJSDeterministicScore(talentForAI, jobForAI);
+          } else {
+            result = await deterministicMatchingService.match(talentForAI, jobForAI, false);
+          }
           
           return {
             jobId: job.id,
@@ -359,7 +358,24 @@ export function registerAIRoutes(app: Express) {
           };
         } catch (e) {
           console.error(`[Matching] Error scoring job ${job.id}:`, e);
-          return null;
+          const fallbackResult = calculateNodeJSDeterministicScore(talentForAI, jobForAI);
+          return {
+            jobId: job.id,
+            jobTitle: job.title,
+            companyName: job.companyName || "Unknown Company",
+            matchScore: fallbackResult.score.total_score,
+            confidence: Math.round(fallbackResult.score.skills_score),
+            missingSkills: [],
+            matchingSkills: [],
+            riskFactors: [],
+            explanation: fallbackResult.match_reasons.join('; '),
+            scoreBreakdown: {
+              skills: fallbackResult.score.skills_score,
+              experience: fallbackResult.score.experience_score,
+              culture: fallbackResult.score.culture_score,
+              constraints: fallbackResult.score.constraints_score,
+            },
+          };
         }
       }));
       
@@ -371,7 +387,8 @@ export function registerAIRoutes(app: Express) {
         matches: sortedMatches,
         totalJobs: jobs.length,
         weights: DETERMINISTIC_WEIGHTS,
-        scoringMethod: 'deterministic',
+        scoringMethod: useFallback ? 'deterministic_fallback' : 'deterministic',
+        fallbackUsed: useFallback,
         timestamp: new Date().toISOString(),
       });
     } catch (error: any) {
@@ -695,22 +712,54 @@ export function registerAIRoutes(app: Express) {
           };
         });
       } else {
-        console.log('[Matching] Deterministic Python service not available, attempting to start...');
+        console.log('[Matching] Deterministic Python service not available, using Node.js fallback...');
         
-        const started = await deterministicMatchingService.start();
-        if (!started) {
-          console.error('[Matching] Failed to start deterministic Python service');
-          return res.status(503).json({ 
-            error: "AI matching service temporarily unavailable",
-            message: "The deterministic scoring engine is not available. Please try again in a few moments.",
-            retryAfter: 30,
-          });
-        }
+        await deterministicMatchingService.start();
         
-        return res.status(503).json({ 
-          error: "AI matching service starting",
-          message: "The scoring engine is initializing. Please retry your request.",
-          retryAfter: 10,
+        scoringMethod = 'deterministic_fallback';
+        results = candidatesToEvaluate.map((item: any) => {
+          const profile = item.profile;
+          const talentData = item.talentData;
+          const culturalAssessment = item.culturalAssessment;
+          const twin = (talentData?.careerDigitalTwin as any) || {};
+          
+          const skills = twin.technical_skills || twin.skills || {};
+          const experience = twin.work_experience || [];
+          let totalYears = 0;
+          if (Array.isArray(experience)) {
+            for (const exp of experience) {
+              if (exp.duration_years) totalYears += exp.duration_years;
+            }
+          }
+          
+          const talentForAI = {
+            id: profile.id,
+            full_name: profile.fullName || twin.personal_info?.full_name || '',
+            skills: {
+              technical_skills: skills.primary_skills || [],
+              software_proficiency: skills.software || [],
+            },
+            experience: {
+              years_experience: totalYears || talentData?.yearsExperience || 0,
+            },
+            location: twin.personal_info?.location || '',
+          };
+          
+          const fallbackResult = calculateNodeJSDeterministicScore(talentForAI, jobForAI);
+          
+          return {
+            candidateId: profile.userId,
+            candidateName: profile.fullName || 'Unknown',
+            profileId: profile.id,
+            totalScore: fallbackResult.score.total_score,
+            scoreBreakdown: {
+              technical_skills: { score: fallbackResult.score.skills_score, justification: fallbackResult.match_reasons[0] || '' },
+              experience_relevance: { score: fallbackResult.score.experience_score, justification: '' },
+              culture_fit: { score: fallbackResult.score.culture_score, justification: '' },
+              career_goals: { score: fallbackResult.score.constraints_score, justification: '' },
+            },
+            matchedAt: new Date().toISOString(),
+          };
         });
       }
 
@@ -803,21 +852,14 @@ export function registerAIRoutes(app: Express) {
         return res.status(404).json({ error: "Candidate not found" });
       }
 
+      let useFallback = false;
       const isAvailable = await deterministicMatchingService.isAvailable();
       if (!isAvailable) {
         const started = await deterministicMatchingService.start();
         if (!started) {
-          return res.status(503).json({ 
-            error: "AI matching service temporarily unavailable",
-            message: "The deterministic scoring engine is not available. Please try again in a few moments.",
-            retryAfter: 30,
-          });
+          console.log('[Matching] Python AI layer unavailable for single match, using Node.js fallback');
+          useFallback = true;
         }
-        return res.status(503).json({ 
-          error: "AI matching service starting",
-          message: "The scoring engine is initializing. Please retry your request.",
-          retryAfter: 10,
-        });
       }
 
       const twin = (talentData?.careerDigitalTwin as any) || {};
@@ -885,7 +927,12 @@ export function registerAIRoutes(app: Express) {
         remote_allowed: job.workMode === 'remote' || job.workMode === 'hybrid',
       };
       
-      const matchResult = await deterministicMatchingService.match(talentForAI, jobForAI, true);
+      let matchResult;
+      if (useFallback) {
+        matchResult = calculateNodeJSDeterministicScore(talentForAI, jobForAI);
+      } else {
+        matchResult = await deterministicMatchingService.match(talentForAI, jobForAI, true);
+      }
       
       const result = {
         candidateId: profile.userId,
@@ -908,7 +955,8 @@ export function registerAIRoutes(app: Express) {
         job: { id: job.id, title: job.title },
         evaluation: result,
         weights: DETERMINISTIC_WEIGHTS,
-        scoringMethod: 'deterministic',
+        scoringMethod: useFallback ? 'deterministic_fallback' : 'deterministic',
+        fallbackUsed: useFallback,
       });
 
     } catch (error: any) {
@@ -951,10 +999,11 @@ export function registerAIRoutes(app: Express) {
         }
       } else {
         res.json({
-          status: "unavailable",
+          status: "fallback_active",
           available: false,
-          fallback: "legacy",
-          weights: MATCH_WEIGHTS,
+          fallback: "nodejs_deterministic",
+          fallbackDescription: "Python AI layer unavailable, using Node.js deterministic scoring",
+          weights: DETERMINISTIC_WEIGHTS,
           timestamp: new Date().toISOString(),
         });
       }

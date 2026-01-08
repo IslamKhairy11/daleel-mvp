@@ -47,6 +47,8 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
     },
   });
 
+  // Check if CV was uploaded (even if parsing failed)
+  const hasCVUploaded = talentData?.cvFileUrl;
   const hasCareerTwin = talentData?.careerDigitalTwin?.personal_info?.full_name;
   const isCareerTwinComplete = talentData?.careerDigitalTwin?.digital_twin_metadata?.is_complete;
   const discipline = talentData?.careerDigitalTwin?.professional_summary?.discipline;
@@ -69,7 +71,7 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
       </div>
 
       {/* Progress Indicator */}
-      {(hasCareerTwin || showEditor) && (
+      {(hasCareerTwin || showEditor || hasCVUploaded) && (
         <div className="mb-6">
           <CareerDigitalTwinProgress careerDigitalTwin={talentData?.careerDigitalTwin} />
         </div>
@@ -88,9 +90,9 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {!hasCareerTwin && !showEditor ? (
+            {!hasCareerTwin && !showEditor && !hasCVUploaded ? (
               <CVUpload profileId={profile.id} onUploadSuccess={handleCVUploadSuccess} />
-            ) : showEditor || !isCareerTwinComplete ? (
+            ) : showEditor || hasCVUploaded || !isCareerTwinComplete ? (
               <CareerDigitalTwinEditor
                 initialData={talentData?.careerDigitalTwin}
                 onSave={(data) => saveCareerTwinMutation.mutateAsync(data)}
