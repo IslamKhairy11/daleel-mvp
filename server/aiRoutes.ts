@@ -616,36 +616,36 @@ export function registerAIRoutes(app: Express) {
       let results: CandidateMatchResult[];
       let scoringMethod = 'deterministic';
 
+      const jobForAI = {
+        id: job.id,
+        title: job.title,
+        company: job.companyName || '',
+        required_skills: {
+          technical_skills: job.requiredSkills || [],
+          software_proficiency: [],
+          certifications: [],
+        },
+        required_experience: {
+          years_experience: job.requiredExperience || 0,
+          disciplines: (job as any).discipline ? [(job as any).discipline] : [],
+          project_types: [],
+          seniority_level: job.seniority || '',
+        },
+        cultural_fit: {
+          work_style: job.workMode || '',
+          values: [],
+          preferences: [],
+          archetype: typeof job.cultureFit === 'string' ? job.cultureFit : '',
+        },
+        location: job.location || '',
+        salary_min: job.salaryMin ?? undefined,
+        salary_max: job.salaryMax ?? undefined,
+        remote_allowed: job.workMode === 'remote' || job.workMode === 'hybrid',
+      };
+
       const isAvailable = await deterministicMatchingService.isAvailable();
       
       if (isAvailable) {
-        const jobForAI = {
-          id: job.id,
-          title: job.title,
-          company: job.companyName || '',
-          required_skills: {
-            technical_skills: job.requiredSkills || [],
-            software_proficiency: [],
-            certifications: [],
-          },
-          required_experience: {
-            years_experience: job.requiredExperience || 0,
-            disciplines: (job as any).discipline ? [(job as any).discipline] : [],
-            project_types: [],
-            seniority_level: job.seniority || '',
-          },
-          cultural_fit: {
-            work_style: job.workMode || '',
-            values: [],
-            preferences: [],
-            archetype: typeof job.cultureFit === 'string' ? job.cultureFit : '',
-          },
-          location: job.location || '',
-          salary_min: job.salaryMin ?? undefined,
-          salary_max: job.salaryMax ?? undefined,
-          remote_allowed: job.workMode === 'remote' || job.workMode === 'hybrid',
-        };
-
         const talentsForAI = await Promise.all(
           candidatesToEvaluate.map(async (item: any) => {
             const twin = item.talentData?.careerDigitalTwin || {};
