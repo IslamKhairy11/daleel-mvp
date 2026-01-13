@@ -301,7 +301,7 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
                   />
                 </div>
                 
-                {isPublic && publicSlug && (
+                {isPublic && shareUrl && (
                   <>
                     <div className="space-y-2">
                       <Label>Your shareable link</Label>
@@ -309,7 +309,7 @@ export default function CareerTwinPage({ user, profile }: CareerTwinPageProps) {
                         <Input 
                           value={shareUrl} 
                           readOnly 
-                          className="text-sm"
+                          className="text-sm bg-background"
                           data-testid="input-share-url"
                         />
                         <Button 
