@@ -64,7 +64,7 @@ const OAUTH_CONFIGS = {
     authUrl: "https://developer.api.autodesk.com/authentication/v2/authorize",
     tokenUrl: "https://developer.api.autodesk.com/authentication/v2/token",
     apiBaseUrl: "https://developer.api.autodesk.com",
-    scopes: ["data:read", "data:write", "account:read"],
+    scopes: ["data:read", "data:write", "account:read", "user-profile:read"],
     clientIdEnv: "AUTODESK_CLIENT_ID",
     clientSecretEnv: "AUTODESK_CLIENT_SECRET",
     supportsRefresh: true,

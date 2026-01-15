@@ -114,6 +114,8 @@ async function getValidAccessToken(userId: string): Promise<string | null> {
 }
 
 async function fetchAutodeskAPI(accessToken: string, endpoint: string): Promise<any> {
+  console.log(`[Autodesk API] Fetching: ${endpoint}`);
+  
   const response = await fetch(`${AUTODESK_API_BASE}${endpoint}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -121,38 +123,74 @@ async function fetchAutodeskAPI(accessToken: string, endpoint: string): Promise<
     },
   });
   
+  const responseText = await response.text();
+  console.log(`[Autodesk API] Response status: ${response.status} for ${endpoint}`);
+  
   if (!response.ok) {
-    throw new Error(`Autodesk API error: ${response.status} ${await response.text()}`);
+    console.error(`[Autodesk API] Error response: ${responseText}`);
+    throw new Error(`Autodesk API error: ${response.status} ${responseText}`);
   }
   
-  return response.json();
+  try {
+    const data = JSON.parse(responseText);
+    console.log(`[Autodesk API] Response data keys: ${Object.keys(data).join(', ')}`);
+    if (data.data) {
+      console.log(`[Autodesk API] Data array length: ${data.data.length}`);
+    }
+    return data;
+  } catch (e) {
+    console.error(`[Autodesk API] Failed to parse response: ${responseText}`);
+    throw new Error(`Failed to parse Autodesk API response`);
+  }
 }
 
 export async function fetchAutodeskHubs(accessToken: string): Promise<AutodeskHub[]> {
   try {
+    console.log("[Autodesk] Fetching hubs...");
     const data = await fetchAutodeskAPI(accessToken, "/project/v1/hubs");
-    return (data.data || []).map((hub: any) => ({
+    
+    if (!data.data || data.data.length === 0) {
+      console.log("[Autodesk] No hubs found in response. Full response:", JSON.stringify(data, null, 2));
+      
+      if (data.jsonapi) {
+        console.log("[Autodesk] Response appears to be valid JSON:API format but empty");
+      }
+      if (data.errors) {
+        console.error("[Autodesk] API returned errors:", JSON.stringify(data.errors, null, 2));
+      }
+    }
+    
+    const hubs = (data.data || []).map((hub: any) => ({
       id: hub.id,
       name: hub.attributes?.name || hub.id,
       region: hub.attributes?.region,
     }));
-  } catch (error) {
-    console.error("Error fetching Autodesk hubs:", error);
+    
+    console.log(`[Autodesk] Found ${hubs.length} hubs:`, hubs.map((h: any) => h.name).join(', '));
+    return hubs;
+  } catch (error: any) {
+    console.error("[Autodesk] Error fetching hubs:", error.message);
+    console.error("[Autodesk] Full error:", error);
     return [];
   }
 }
 
 export async function fetchAutodeskProjects(accessToken: string, hubId: string): Promise<AutodeskProject[]> {
   try {
+    console.log(`[Autodesk] Fetching projects for hub: ${hubId}`);
     const data = await fetchAutodeskAPI(accessToken, `/project/v1/hubs/${hubId}/projects`);
-    return (data.data || []).map((project: any) => ({
+    
+    const projects = (data.data || []).map((project: any) => ({
       id: project.id,
       name: project.attributes?.name || project.id,
       hubId: hubId,
       type: project.attributes?.extension?.type,
     }));
-  } catch (error) {
-    console.error(`Error fetching projects for hub ${hubId}:`, error);
+    
+    console.log(`[Autodesk] Found ${projects.length} projects in hub ${hubId}`);
+    return projects;
+  } catch (error: any) {
+    console.error(`[Autodesk] Error fetching projects for hub ${hubId}:`, error.message);
     return [];
   }
 }
@@ -172,20 +210,31 @@ export async function fetchAutodeskUserProfile(accessToken: string): Promise<Aut
 }
 
 export async function syncAutodeskData(userId: string): Promise<AutodeskRawData | null> {
+  console.log(`[Autodesk Sync] Starting sync for user: ${userId}`);
+  
   const accessToken = await getValidAccessToken(userId);
   
   if (!accessToken) {
-    throw new Error("No valid Autodesk access token available");
+    console.error("[Autodesk Sync] No valid access token available");
+    throw new Error("No valid Autodesk access token available. Please reconnect your Autodesk account.");
   }
   
+  console.log("[Autodesk Sync] Got valid access token, fetching data...");
+  
   const userProfile = await fetchAutodeskUserProfile(accessToken);
+  console.log("[Autodesk Sync] User profile:", userProfile?.name || "Unknown");
+  
   const hubs = await fetchAutodeskHubs(accessToken);
+  console.log(`[Autodesk Sync] Fetched ${hubs.length} hubs`);
   
   const allProjects: AutodeskProject[] = [];
   for (const hub of hubs) {
+    console.log(`[Autodesk Sync] Fetching projects for hub: ${hub.name} (${hub.id})`);
     const projects = await fetchAutodeskProjects(accessToken, hub.id);
     allProjects.push(...projects);
   }
+  
+  console.log(`[Autodesk Sync] Total projects fetched: ${allProjects.length}`);
   
   await storage.updateUserIntegration(userId, "autodesk", {
     lastSyncAt: new Date(),
@@ -195,6 +244,8 @@ export async function syncAutodeskData(userId: string): Promise<AutodeskRawData 
       projects: allProjects,
     },
   });
+  
+  console.log("[Autodesk Sync] Data saved to database");
   
   return {
     hubs,
