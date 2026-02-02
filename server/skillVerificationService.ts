@@ -349,6 +349,102 @@ export class SkillVerificationService {
       skillMatches,
     };
   }
+
+  async getTalentSkillScoresForEmployer(profileId: string): Promise<{
+    id: number;
+    skillId: string;
+    skillName: string;
+    skillCategory: string;
+    overallScore: number;
+    confidenceLevel: string;
+    scenarioScore: number | null;
+    evidenceScore: number | null;
+    selfReportScore: number | null;
+    benchmarkComparison: {
+      role: string;
+      percentile: number;
+      trend: "above" | "below" | "at";
+      benchmarkScore: number;
+    } | null;
+    verifiedAt: string;
+    expiresAt: string;
+  }[]> {
+    const { storage, db } = await import("./storage");
+    const { profiles, users } = await import("@shared/schema");
+    
+    const [profile] = await db.select().from(profiles).where(eq(profiles.id, profileId));
+    if (!profile) {
+      return [];
+    }
+
+    const userScores = await this.getUserSkillScores(profile.userId);
+    if (!userScores || userScores.length === 0) {
+      return [];
+    }
+
+    const enrichedScores = await Promise.all(
+      userScores.map(async (score) => {
+        const signalBreakdown = score.signalBreakdown as any;
+        const confidenceScore = score.confidenceScore;
+        
+        let confidenceLevel: "high" | "medium" | "low" = "low";
+        if (confidenceScore >= 75) {
+          confidenceLevel = "high";
+        } else if (confidenceScore >= 50) {
+          confidenceLevel = "medium";
+        }
+
+        const careerDigitalTwin = profile.careerDigitalTwin as any;
+        const primaryRole = careerDigitalTwin?.professional_summary?.title || "General";
+        
+        const benchmarks = await this.getBenchmarksForRole(primaryRole);
+        const benchmark = benchmarks.find((b) => b.skillId === score.skillId);
+        
+        let benchmarkComparison = null;
+        if (benchmark) {
+          const targetScore = benchmark.targetScore;
+          let trend: "above" | "below" | "at" = "at";
+          let percentile = 50;
+          
+          if (confidenceScore > targetScore * 1.1) {
+            trend = "above";
+            percentile = Math.min(90, 50 + ((confidenceScore - targetScore) / targetScore) * 40);
+          } else if (confidenceScore < targetScore * 0.9) {
+            trend = "below";
+            percentile = Math.max(10, 50 - ((targetScore - confidenceScore) / targetScore) * 40);
+          }
+          
+          benchmarkComparison = {
+            role: primaryRole,
+            percentile: Math.round(percentile),
+            trend,
+            benchmarkScore: targetScore,
+          };
+        }
+
+        const verifiedAt = score.updatedAt || new Date();
+        const expiresAt = new Date(verifiedAt);
+        expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+
+        return {
+          id: score.id,
+          skillId: score.skillId,
+          skillName: score.skill?.skillName || "Unknown Skill",
+          skillCategory: score.skill?.category || "general",
+          overallScore: confidenceScore,
+          confidenceLevel,
+          scenarioScore: signalBreakdown?.scenarioScore || null,
+          evidenceScore: signalBreakdown?.evidenceScore || null,
+          selfReportScore: signalBreakdown?.selfReportScore || null,
+          benchmarkComparison,
+          verifiedAt: verifiedAt.toISOString(),
+          expiresAt: expiresAt.toISOString(),
+        };
+      })
+    );
+
+    return enrichedScores;
+  }
 }
 
 export const skillVerificationService = new SkillVerificationService();

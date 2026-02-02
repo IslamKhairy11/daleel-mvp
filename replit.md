@@ -20,7 +20,13 @@ The frontend is built with React and TypeScript, using Vite for development and 
 - **Career Digital Twin System**: Comprehensive profiles (`CareerDigitalTwinFull`) with 15+ sections, supporting LLM embeddings for semantic search. It includes AI-powered CV parsing that extracts structured data, auto-fills profiles, and classifies disciplines.
 - **AI Matching Algorithm**: A weighted scoring algorithm (Skills: 40%, Experience: 30%, Culture Fit: 20%, Constraints: 10%) using embedding-based similarity with optional LLM explanations.
 - **Role-Based User Journeys**: Separated experiences for public users, talent, and employers, with distinct dashboards and navigation tailored to their roles.
-- **Skill Assessment Flow**: Discipline-conditional, timed assessments for Revit skills, where talent downloads a project, completes it, and uploads the result for verification.
+- **Signal-Based Skill Verification**: A deterministic skill verification system that aggregates multiple signals:
+  - Scenario-based assessments (50% weight): Multiple-choice AEC-specific scenarios with pre-scored options
+  - Evidence submissions (30% weight): Portfolio links, certifications, and project evidence
+  - Self-reported experience (20% weight): Years of experience, tools used, project count
+  - Role benchmarks for comparison (BIM Manager, Structural Engineer, MEP Engineer, etc.)
+  - Verified skills boost matching scores and display confidence levels (high/medium/low)
+  - 12-month expiration with re-verification requirements
 
 ### AI Layer Architecture (Free & Open-Source)
 The AI layer (`/ai_layer`) is a modular Python subsystem designed for CPU-first, low-memory environments. It is orchestrated by Node.js (via `server/aiMatchingService.ts`) and runs as a subprocess on port 8001.

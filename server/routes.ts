@@ -1884,6 +1884,33 @@ Requirements:
     }
   });
 
+  // Employer access to talent verified skills
+  app.get("/api/employer/talent/:profileId/skills", async (req, res) => {
+    try {
+      const employerId = (req.session as any)?.userId;
+      if (!employerId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const user = await storage.getUserById(employerId);
+      if (!user || user.role !== "employer") {
+        return res.status(403).json({ error: "Only employers can access talent skills" });
+      }
+      
+      const profileId = req.params.profileId;
+      if (!profileId || typeof profileId !== "string") {
+        return res.status(400).json({ error: "Invalid profile ID" });
+      }
+      
+      const { skillVerificationService } = await import("./skillVerificationService");
+      const skillScores = await skillVerificationService.getTalentSkillScoresForEmployer(profileId);
+      res.json(skillScores);
+    } catch (error) {
+      console.error("Failed to get talent skill scores:", error);
+      res.status(500).json({ error: "Failed to get talent skill scores" });
+    }
+  });
+
   // Trigger daily analysis run (admin only, for testing)
   app.post("/api/admin/run-daily-analysis", async (req, res) => {
     try {

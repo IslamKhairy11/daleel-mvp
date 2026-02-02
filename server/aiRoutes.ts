@@ -13,8 +13,23 @@ import {
   DeterministicMatchResult,
   calculateNodeJSDeterministicScore
 } from "./aiMatchingService";
+import { skillVerificationService } from "./skillVerificationService";
 
 const USE_DETERMINISTIC_SCORING = process.env.USE_DETERMINISTIC_SCORING !== 'false';
+
+async function getVerifiedSkillsForProfile(profileId: string): Promise<{ skillName: string; overallScore: number; confidenceLevel: string }[]> {
+  try {
+    const scores = await skillVerificationService.getTalentSkillScoresForEmployer(profileId);
+    return scores.map(s => ({
+      skillName: s.skillName,
+      overallScore: s.overallScore,
+      confidenceLevel: s.confidenceLevel,
+    }));
+  } catch (error) {
+    console.error(`[Matching] Error fetching verified skills for profile ${profileId}:`, error);
+    return [];
+  }
+}
 
 export function registerAIRoutes(app: Express) {
   // ==========================================
@@ -304,6 +319,9 @@ export function registerAIRoutes(app: Express) {
       };
       
       let anyFallbackUsed = useFallback;
+      
+      const verifiedSkills = await getVerifiedSkillsForProfile(profileId);
+      
       const matches = await Promise.all(jobs.map(async (job) => {
         const jobForAI = {
           id: job.id,
@@ -336,7 +354,7 @@ export function registerAIRoutes(app: Express) {
           let result;
           let matchUsedFallback = false;
           if (useFallback) {
-            result = calculateNodeJSDeterministicScore(talentForAI, jobForAI);
+            result = calculateNodeJSDeterministicScore(talentForAI, jobForAI, verifiedSkills);
             matchUsedFallback = true;
           } else {
             result = await deterministicMatchingService.match(talentForAI, jobForAI, false);
@@ -363,7 +381,7 @@ export function registerAIRoutes(app: Express) {
         } catch (e) {
           console.error(`[Matching] Error scoring job ${job.id}:`, e);
           anyFallbackUsed = true;
-          const fallbackResult = calculateNodeJSDeterministicScore(talentForAI, jobForAI);
+          const fallbackResult = calculateNodeJSDeterministicScore(talentForAI, jobForAI, verifiedSkills);
           return {
             jobId: job.id,
             jobTitle: job.title,
@@ -723,7 +741,7 @@ export function registerAIRoutes(app: Express) {
         await deterministicMatchingService.start();
         
         scoringMethod = 'deterministic_fallback';
-        results = candidatesToEvaluate.map((item: any) => {
+        results = await Promise.all(candidatesToEvaluate.map(async (item: any) => {
           const profile = item.profile;
           const talentData = item.talentData;
           const culturalAssessment = item.culturalAssessment;
@@ -751,7 +769,8 @@ export function registerAIRoutes(app: Express) {
             location: twin.personal_info?.location || '',
           };
           
-          const fallbackResult = calculateNodeJSDeterministicScore(talentForAI, jobForAI);
+          const verifiedSkills = await getVerifiedSkillsForProfile(profile.id);
+          const fallbackResult = calculateNodeJSDeterministicScore(talentForAI, jobForAI, verifiedSkills);
           
           return {
             candidateId: profile.userId,
@@ -766,7 +785,7 @@ export function registerAIRoutes(app: Express) {
             },
             matchedAt: new Date().toISOString(),
           };
-        });
+        }));
       }
 
       const topResults = results.slice(0, topN);
@@ -933,9 +952,11 @@ export function registerAIRoutes(app: Express) {
         remote_allowed: job.workMode === 'remote' || job.workMode === 'hybrid',
       };
       
+      const verifiedSkills = await getVerifiedSkillsForProfile(candidateProfileId);
+      
       let matchResult;
       if (useFallback) {
-        matchResult = calculateNodeJSDeterministicScore(talentForAI, jobForAI);
+        matchResult = calculateNodeJSDeterministicScore(talentForAI, jobForAI, verifiedSkills);
       } else {
         matchResult = await deterministicMatchingService.match(talentForAI, jobForAI, true);
       }
