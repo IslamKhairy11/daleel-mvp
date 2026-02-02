@@ -16,6 +16,7 @@ import oauthRoutes from "./oauthRoutes";
 import analyticsRoutes from "./analyticsRoutes";
 import { analyzeTalentActivity, runDailyActivityAnalysis, startDailyAnalysisScheduler } from "./activityAnalysisService";
 import { processAutodeskSync } from "./autodeskService";
+import skillVerificationRoutes from "./skillVerificationRoutes";
 
 // Configure multer for file uploads
 const storage_config = multer.memoryStorage(); // Store files in memory for simplicity
@@ -1275,6 +1276,9 @@ Requirements:
 
   // Cultural Assessment routes
   app.use("/api/cultural-assessment", culturalAssessmentRoutes);
+
+  // Skill verification routes
+  app.use("/api/verification", skillVerificationRoutes);
 
   // OAuth routes for external integrations
   app.use("/api/oauth", oauthRoutes);

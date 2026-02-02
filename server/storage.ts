@@ -16,7 +16,7 @@ import { eq, and, desc, gte, lte, sql, count } from "drizzle-orm";
 import bcrypt from "bcrypt";
 
 const connection = postgres(process.env.DATABASE_URL!);
-const db = drizzle(connection);
+export const db = drizzle(connection);
 
 export interface IStorage {
   // User management
