@@ -1,6 +1,8 @@
 import EmployerLayout from "@/components/employer/EmployerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Briefcase, TrendingUp, Clock, ArrowUp, ArrowDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
+import { Users, Briefcase, TrendingUp, Clock, ArrowUp, ArrowDown, BarChart3 } from "lucide-react";
 
 export default function EmployerDashboard() {
   const kpis = [
@@ -139,6 +141,25 @@ export default function EmployerDashboard() {
         </div>
 
         <div className="grid lg:grid-cols-2 gap-6 mt-6">
+          <Card data-testid="card-candidate-comparison" className="border-teal-200 bg-gradient-to-br from-teal-50/50 to-white">
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <BarChart3 className="h-5 w-5 mr-2 text-teal-600" />
+                Candidate Comparison
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-gray-600 mb-4">
+                Compare candidates side-by-side with verified skill scores, cultural fit metrics, and risk indicators.
+              </p>
+              <Link href="/employer/candidate-comparison">
+                <Button className="bg-teal-600 hover:bg-teal-700 text-white">
+                  Compare Candidates
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
           <Card data-testid="card-hiring-trends">
             <CardHeader>
               <CardTitle>Hiring Trends</CardTitle>

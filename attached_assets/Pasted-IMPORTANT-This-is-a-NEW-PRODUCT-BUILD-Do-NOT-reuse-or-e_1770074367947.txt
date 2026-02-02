@@ -1,0 +1,132 @@
+IMPORTANT: This is a NEW PRODUCT BUILD. 
+Do NOT reuse or extend previous daleel.ai logic, task-based assessments, or old UI flows.
+Treat this as starting from scratch conceptually.
+You may reuse infrastructure only if technically unavoidable (auth, routing, DB connection).
+
+PRODUCT: daleel.ai 
+TYPE: B2B SaaS – AI-assisted hiring intelligence platform
+
+========================
+1. PRODUCT PHILOSOPHY
+========================
+- Candidates demonstrate skills via **real job scenarios** using their own tools (Revit, Excel, etc.), not inside daleel.
+- Skills are verified through **multi-signal inputs**: scenario reasoning, work artifacts, structured experience, cultural indicators, market calibration.
+- Skill verification is **role-based and market-aware**, not CV-based.
+- Employers receive **confidence indicators and insights**, not raw files or grades.
+
+========================
+2. CORE DOMAIN MODEL
+========================
+ROLE:
+  - role_id, role_name, industry, seniority, market, required_skills[]
+
+SKILL:
+  - skill_id, skill_name, category, relevance_weight (per role)
+
+SKILL_SIGNAL:
+  - signal_id, skill_id, role_id, signal_type, input_payload, confidence_score, timestamp
+
+CULTURAL_TRAIT:
+  - trait_id, name, description, assessment_method
+
+========================
+3. SKILL SIGNAL TYPES
+========================
+Support at least 3 signal types per skill:
+1. Scenario-based decisions (time-bound, trade-offs, role & market calibrated)
+2. Work evidence (file upload, link, structured description)
+3. Structured experience input (years, project types, responsibilities)
+4. Behavioral / cultural micro-assessments (Likert, ranking)
+5. Market calibration questions (constraints, standards, region-specific logic)
+
+========================
+4. TALENT FLOW
+========================
+1. Select target ROLE + MARKET + SENIORITY
+2. System generates required skills for the role & market
+3. Candidate completes multi-signal verification per skill
+4. System outputs:
+   - Skill confidence level
+   - Evidence coverage
+   - Risk or missing signal flags
+
+========================
+5. EMPLOYER FLOW
+========================
+1. Define role + market + seniority + must-have vs nice-to-have skills
+2. System ranks candidates by:
+   - Skill confidence vs role benchmark
+   - Evidence depth
+   - Cultural fit score
+3. Employer views:
+   - Skill confidence matrix
+   - Cultural alignment radar
+   - Risk indicators
+   - No raw candidate files
+
+========================
+6. AI / LOGIC
+========================
+- Core scoring is deterministic and explainable.
+- LLMs may be used ONLY for:
+   - Scenario generation (cached, offline)
+   - Text normalization
+   - Explanation summaries for employers or talent
+- LLMs do NOT score, rank, or make decisions.
+- The system must function without LLM availability.
+- Skill confidence formula example:
+   Skill Confidence = weighted(Scenario, Evidence, Experience, Cultural Alignment)
+- Cultural fit outputs as normalized scores for employer comparison.
+
+========================
+7. UI / UX REQUIREMENTS
+========================
+- Professional, enterprise SaaS look and feel
+- Modern Tailwind / shadcn components
+- Pages:
+   - Talent dashboard
+   - Role selection + scenario workspace
+   - Multi-signal skill verification
+   - Skill confidence summary
+   - Employer dashboard
+   - Candidate comparison view
+- Clear information hierarchy, progress indicators, trust labels
+
+========================
+8. BRANDING KIT
+========================
+- Logo (text-based acceptable)
+- Color palette (professional, neutral)
+- Typography scale
+- Button & card styles
+- Iconography style
+- Tone: professional, trustworthy, data-driven
+
+========================
+9. TECHNICAL CONSTRAINTS
+========================
+- Single repo
+- Replit-compatible
+- CPU-only
+- No paid APIs
+- No embedded external tools
+- Minimal dependencies
+- Must be auditable and maintainable
+
+========================
+10. DELIVERABLES
+========================
+- New domain models
+- New skill verification engine
+- Cultural assessment engine
+- Professional UI + branding
+- README documenting:
+   - Skill signals
+   - Role + market calibration
+   - AI boundaries
+- Incremental stepwise implementation
+- Ask before adding new major dependencies
+
+========================
+EXECUTION NOTE:
+Start by scaffolding the architecture, data models, and UI flows, then implement multi-signal skill verification and cultural assessment step by step.

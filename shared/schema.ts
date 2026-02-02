@@ -666,6 +666,78 @@ export type InsertAdminUser = z.infer<typeof insertAdminUserSchema>;
 // SIGNAL-BASED SKILL VERIFICATION SYSTEM
 // ============================================
 
+// ========================
+// NEW DOMAIN MODEL - Role-Based Skill Verification
+// ========================
+
+// Roles define target positions with market context
+export const roles = pgTable("roles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  roleName: text("role_name").notNull(),
+  industry: text("industry").notNull().default("AEC"),
+  seniority: varchar("seniority", { 
+    enum: ["junior", "mid", "senior", "lead", "principal"] 
+  }).notNull(),
+  market: varchar("market", { 
+    enum: ["mena", "gcc", "europe", "north_america", "asia_pacific", "global"] 
+  }).notNull().default("mena"),
+  description: text("description"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Role-Skill mapping with relevance weights
+export const roleSkills = pgTable("role_skills", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  roleId: varchar("role_id").references(() => roles.id).notNull(),
+  skillId: varchar("skill_id").references(() => skills.id).notNull(),
+  relevanceWeight: real("relevance_weight").notNull().default(1.0),
+  isRequired: boolean("is_required").default(false),
+  minimumConfidence: real("minimum_confidence").default(0.6),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Cultural traits for behavioral assessment
+export const culturalTraits = pgTable("cultural_traits", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  traitName: text("trait_name").notNull(),
+  description: text("description"),
+  category: varchar("category", { 
+    enum: ["work_style", "communication", "collaboration", "leadership", "adaptability"] 
+  }).notNull(),
+  assessmentMethod: varchar("assessment_method", { 
+    enum: ["likert", "ranking", "scenario", "preference"] 
+  }).notNull().default("likert"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Role-Cultural Trait mapping for role-based cultural fit
+export const roleCulturalFit = pgTable("role_cultural_fit", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  roleId: varchar("role_id").references(() => roles.id).notNull(),
+  traitId: varchar("trait_id").references(() => culturalTraits.id).notNull(),
+  idealScore: real("ideal_score").notNull().default(0.7),
+  weight: real("weight").notNull().default(1.0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// User cultural trait scores
+export const userCulturalScores = pgTable("user_cultural_scores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  traitId: varchar("trait_id").references(() => culturalTraits.id).notNull(),
+  score: real("score").notNull(),
+  responses: jsonb("responses").$type<{
+    questionId: string;
+    response: string | number;
+    timestamp: string;
+  }[]>(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const skills = pgTable("skills", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   skillName: text("skill_name").notNull(),
@@ -682,12 +754,18 @@ export const skills = pgTable("skills", {
 export const skillScenarios = pgTable("skill_scenarios", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   skillId: varchar("skill_id").references(() => skills.id).notNull(),
+  roleId: varchar("role_id").references(() => roles.id),
+  market: varchar("market", { 
+    enum: ["mena", "gcc", "europe", "north_america", "asia_pacific", "global"] 
+  }).default("global"),
   scenarioText: text("scenario_text").notNull(),
+  scenarioContext: text("scenario_context"),
   options: jsonb("options").$type<{
     id: string;
     text: string;
     score: number;
     explanation?: string;
+    tradeoffs?: string[];
   }[]>().notNull(),
   timeLimitSeconds: integer("time_limit_seconds").default(120),
   difficulty: varchar("difficulty", { enum: ["beginner", "intermediate", "advanced"] }).default("intermediate"),
@@ -699,25 +777,44 @@ export const skillSignals = pgTable("skill_signals", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").references(() => users.id).notNull(),
   skillId: varchar("skill_id").references(() => skills.id).notNull(),
+  roleId: varchar("role_id").references(() => roles.id),
   signalType: varchar("signal_type", { 
-    enum: ["scenario", "evidence", "self_report"] 
+    enum: ["scenario", "evidence", "self_report", "behavioral", "market_calibration"] 
   }).notNull(),
   inputData: jsonb("input_data").$type<{
+    // Scenario-based signals
     scenarioId?: string;
     selectedOptionId?: string;
     responseText?: string;
+    // Evidence signals
     evidenceType?: string;
     evidenceDescription?: string;
+    evidenceUrl?: string;
     fileMetadata?: { filename: string; size: number; type: string };
+    // Self-report signals
     yearsExperience?: string;
     toolsUsed?: string[];
     projectCount?: number;
+    responsibilities?: string[];
+    // Behavioral/cultural signals
+    traitId?: string;
+    likertResponse?: number;
+    rankingResponse?: string[];
+    preferenceResponse?: string;
+    // Market calibration signals
+    marketContext?: string;
+    regulatoryKnowledge?: string[];
+    regionalStandards?: string[];
+    constraintAwareness?: string;
   }>(),
   score: real("score").notNull(),
+  confidenceScore: real("confidence_score"),
   metadata: jsonb("metadata").$type<{
     responseTimeMs?: number;
     attemptNumber?: number;
     deviceType?: string;
+    market?: string;
+    roleContext?: string;
   }>(),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -726,6 +823,7 @@ export const skillScores = pgTable("skill_scores", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").references(() => users.id).notNull(),
   skillId: varchar("skill_id").references(() => skills.id).notNull(),
+  roleId: varchar("role_id").references(() => roles.id),
   confidenceScore: real("confidence_score").notNull(),
   signalBreakdown: jsonb("signal_breakdown").$type<{
     scenarioScore: number;
@@ -734,7 +832,13 @@ export const skillScores = pgTable("skill_scores", {
     evidenceWeight: number;
     selfReportScore: number;
     selfReportWeight: number;
+    behavioralScore?: number;
+    behavioralWeight?: number;
+    marketCalibrationScore?: number;
+    marketCalibrationWeight?: number;
   }>(),
+  evidenceCoverage: real("evidence_coverage"),
+  riskFlags: jsonb("risk_flags").$type<string[]>(),
   verificationStatus: varchar("verification_status", { 
     enum: ["pending", "in_progress", "verified", "expired"] 
   }).default("pending"),
@@ -782,6 +886,35 @@ export const insertSkillBenchmarkSchema = createInsertSchema(skillBenchmarks).om
   createdAt: true,
 });
 
+// New domain model insert schemas
+export const insertRoleSchema = createInsertSchema(roles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertRoleSkillSchema = createInsertSchema(roleSkills).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertCulturalTraitSchema = createInsertSchema(culturalTraits).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertRoleCulturalFitSchema = createInsertSchema(roleCulturalFit).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertUserCulturalScoreSchema = createInsertSchema(userCulturalScores).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Existing skill types
 export type Skill = typeof skills.$inferSelect;
 export type InsertSkill = z.infer<typeof insertSkillSchema>;
 export type SkillScenario = typeof skillScenarios.$inferSelect;
@@ -792,6 +925,18 @@ export type SkillScore = typeof skillScores.$inferSelect;
 export type InsertSkillScore = z.infer<typeof insertSkillScoreSchema>;
 export type SkillBenchmark = typeof skillBenchmarks.$inferSelect;
 export type InsertSkillBenchmark = z.infer<typeof insertSkillBenchmarkSchema>;
+
+// New domain model types
+export type Role = typeof roles.$inferSelect;
+export type InsertRole = z.infer<typeof insertRoleSchema>;
+export type RoleSkill = typeof roleSkills.$inferSelect;
+export type InsertRoleSkill = z.infer<typeof insertRoleSkillSchema>;
+export type CulturalTrait = typeof culturalTraits.$inferSelect;
+export type InsertCulturalTrait = z.infer<typeof insertCulturalTraitSchema>;
+export type RoleCulturalFit = typeof roleCulturalFit.$inferSelect;
+export type InsertRoleCulturalFit = z.infer<typeof insertRoleCulturalFitSchema>;
+export type UserCulturalScore = typeof userCulturalScores.$inferSelect;
+export type InsertUserCulturalScore = z.infer<typeof insertUserCulturalScoreSchema>;
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;

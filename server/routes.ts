@@ -17,6 +17,7 @@ import analyticsRoutes from "./analyticsRoutes";
 import { analyzeTalentActivity, runDailyActivityAnalysis, startDailyAnalysisScheduler } from "./activityAnalysisService";
 import { processAutodeskSync } from "./autodeskService";
 import skillVerificationRoutes from "./skillVerificationRoutes";
+import roleVerificationRoutes from "./roleVerificationRoutes";
 
 // Configure multer for file uploads
 const storage_config = multer.memoryStorage(); // Store files in memory for simplicity
@@ -1249,6 +1250,151 @@ Requirements:
     }
   });
 
+  // Get candidates with verified skill scores for role comparison
+  app.get("/api/employer/candidates/:roleId", async (req, res) => {
+    try {
+      const session = req.session as any;
+      if (!session?.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUserById(session.userId);
+      if (!user || user.role !== "employer") {
+        return res.status(403).json({ error: "Employer access required" });
+      }
+
+      const { roleId } = req.params;
+      
+      const { roleBasedVerificationEngine } = await import("./roleBasedVerificationEngine");
+      const { skillScores, profiles, users, skillBenchmarks, skills, roleSkills, userCulturalScores, culturalTraits, roleCulturalFit } = await import("@shared/schema");
+      const { db } = await import("./storage");
+      const { eq, and, inArray } = await import("drizzle-orm");
+
+      const roleSkillRecords = await roleBasedVerificationEngine.getRoleSkills(roleId);
+      const skillIds = roleSkillRecords.map(rs => rs.skillId);
+
+      if (skillIds.length === 0) {
+        return res.json([]);
+      }
+
+      const allScores = await db.select().from(skillScores);
+      const roleScores = allScores.filter(s => 
+        s.roleId === roleId || skillIds.includes(s.skillId)
+      );
+
+      const userIds = Array.from(new Set(roleScores.map(s => s.userId)));
+      
+      if (userIds.length === 0) {
+        return res.json([]);
+      }
+
+      const allUsers = await db.select().from(users);
+      const talentUsers = allUsers.filter(u => u.role === "talent" && userIds.includes(u.id));
+      
+      const allProfiles = await db.select().from(profiles);
+      const profileMap = new Map(allProfiles.map(p => [p.userId, p]));
+
+      const allCulturalScores = await db.select().from(userCulturalScores);
+      const allTraits = await db.select().from(culturalTraits);
+      const roleCulturalFitRecords = await db.select().from(roleCulturalFit).where(eq(roleCulturalFit.roleId, roleId));
+
+      const candidates = talentUsers.map(user => {
+        const profile = profileMap.get(user.id);
+        if (!profile) return null;
+
+        const userScores = roleScores.filter(s => s.userId === user.id);
+        
+        let totalSkillScore = 0;
+        let totalWeight = 0;
+        let totalEvidence = 0;
+        const riskIndicators: string[] = [];
+
+        const skillMatrix = roleSkillRecords.map(rs => {
+          const score = userScores.find(s => s.skillId === rs.skillId);
+          const confidence = score?.confidenceScore || 0;
+          const meetsMinimum = confidence >= (rs.minimumConfidence || 0.6);
+          
+          totalSkillScore += confidence * rs.relevanceWeight;
+          totalWeight += rs.relevanceWeight;
+          totalEvidence += (score?.evidenceCoverage || 0);
+          
+          if (rs.isRequired && !meetsMinimum) {
+            riskIndicators.push(`Required skill ${rs.skill?.skillName || 'Unknown'} below minimum`);
+          }
+          
+          if (score?.riskFlags) {
+            riskIndicators.push(...(score.riskFlags as string[]).slice(0, 2));
+          }
+
+          return {
+            skillName: rs.skill?.skillName || 'Unknown',
+            confidence,
+            meetsMinimum,
+            isRequired: rs.isRequired || false,
+          };
+        });
+
+        const skillConfidence = totalWeight > 0 ? totalSkillScore / totalWeight : 0;
+        const evidenceCoverage = roleSkillRecords.length > 0 ? totalEvidence / roleSkillRecords.length : 0;
+
+        const userCultural = allCulturalScores.filter(c => c.userId === user.id);
+        let culturalFit = 0;
+        const culturalAlignment: { traitName: string; score: number; idealScore: number; gap: number }[] = [];
+
+        if (roleCulturalFitRecords.length > 0 && userCultural.length > 0) {
+          let culturalSum = 0;
+          let culturalWeight = 0;
+
+          for (const req of roleCulturalFitRecords) {
+            const userScore = userCultural.find(c => c.traitId === req.traitId);
+            const trait = allTraits.find(t => t.id === req.traitId);
+            
+            if (userScore && trait) {
+              const gap = Math.abs(req.idealScore - userScore.score);
+              const alignment = 1 - gap;
+              
+              culturalAlignment.push({
+                traitName: trait.traitName,
+                score: userScore.score,
+                idealScore: req.idealScore,
+                gap: Math.round(gap * 100) / 100,
+              });
+              
+              culturalSum += alignment * req.weight;
+              culturalWeight += req.weight;
+            }
+          }
+
+          culturalFit = culturalWeight > 0 ? culturalSum / culturalWeight : 0;
+        }
+
+        const overallScore = culturalFit > 0 
+          ? (skillConfidence * 0.7) + (culturalFit * 0.3)
+          : skillConfidence;
+
+        return {
+          candidateId: user.id,
+          candidateName: profile.fullName || user.email,
+          profileId: profile.id,
+          overallScore: Math.round(overallScore * 100) / 100,
+          skillConfidence: Math.round(skillConfidence * 100) / 100,
+          culturalFit: Math.round(culturalFit * 100) / 100,
+          evidenceCoverage: Math.round(evidenceCoverage * 100) / 100,
+          riskIndicators: Array.from(new Set(riskIndicators)).slice(0, 5),
+          skillMatrix,
+          culturalAlignment,
+        };
+      }).filter(Boolean);
+
+      candidates.sort((a: any, b: any) => b.overallScore - a.overallScore);
+
+      res.json(candidates);
+    } catch (error) {
+      console.error("Failed to fetch candidates:", error);
+      res.status(500).json({ error: "Failed to fetch candidates" });
+    }
+  });
+
   // Add team member
   app.post("/api/employer/team", async (req, res) => {
     try {
@@ -1279,6 +1425,9 @@ Requirements:
 
   // Skill verification routes
   app.use("/api/verification", skillVerificationRoutes);
+  
+  // Role-based verification routes (new domain model)
+  app.use("/api/role-verification", roleVerificationRoutes);
 
   // OAuth routes for external integrations
   app.use("/api/oauth", oauthRoutes);

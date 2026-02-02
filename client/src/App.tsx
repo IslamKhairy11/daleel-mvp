@@ -42,8 +42,10 @@ import EmployerCompany from "@/pages/employer/company";
 import EmployerTeam from "@/pages/employer/team";
 import EmployerSettings from "@/pages/employer/settings";
 import EmployerAnalytics from "@/pages/employer/analytics";
+import EmployerCandidateComparison from "@/pages/employer/candidate-comparison";
 import CulturalAssessment from "@/pages/talent/cultural-assessment";
 import SkillVerificationPage from "@/pages/skill-verification";
+import RoleVerificationPage from "@/pages/role-verification";
 import AdminAnalytics from "@/pages/admin/analytics";
 import PrivacyPolicy from "@/pages/privacy";
 import TermsOfService from "@/pages/terms";
@@ -268,6 +270,7 @@ function Router() {
           <Route path="/talent/challenges" component={Challenges} />
           <Route path="/talent/cultural-assessment" component={CulturalAssessment} />
           <Route path="/talent/skill-verification" component={() => <SkillVerificationPage user={user} profile={profile} />} />
+          <Route path="/talent/role-verification" component={RoleVerificationPage} />
           <Route path="/career-twin" component={() => <CareerTwinPage user={user} profile={profile} />} />
           <Route path="/ai-insights" component={() => <AIInsightsPage user={user} profile={profile} />} />
           <Route path="/job-matches" component={() => <JobMatchesPage user={user} profile={profile} />} />
@@ -286,6 +289,7 @@ function Router() {
           <Route path="/employer/company" component={EmployerCompany} />
           <Route path="/employer/team" component={EmployerTeam} />
           <Route path="/employer/settings" component={EmployerSettings} />
+          <Route path="/employer/candidate-comparison" component={EmployerCandidateComparison} />
           
           {/* Legacy Employer Routes */}
           <Route path="/employer/home" component={EmployerHome} />

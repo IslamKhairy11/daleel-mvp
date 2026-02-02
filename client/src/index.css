@@ -344,3 +344,106 @@
 .animate-rotate-slow {
   animation: rotate-slow 20s linear infinite;
 }
+
+/* Professional card styling */
+.card-professional {
+  @apply bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition-all duration-300;
+}
+
+.card-professional:hover {
+  @apply border-teal-200;
+}
+
+/* Gradient backgrounds for enterprise feel */
+.bg-enterprise-gradient {
+  background: linear-gradient(135deg, hsl(174, 72%, 97%) 0%, hsl(0, 0%, 100%) 100%);
+}
+
+.bg-enterprise-hero {
+  background: linear-gradient(135deg, hsl(174, 72%, 95%) 0%, hsl(174, 50%, 97%) 50%, hsl(0, 0%, 100%) 100%);
+}
+
+/* Status badge styling */
+.badge-verified {
+  @apply bg-green-100 text-green-800 border border-green-200 font-medium;
+}
+
+.badge-pending {
+  @apply bg-yellow-100 text-yellow-800 border border-yellow-200 font-medium;
+}
+
+.badge-risk {
+  @apply bg-red-100 text-red-800 border border-red-200 font-medium;
+}
+
+/* Progress ring styling */
+.progress-ring {
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+
+/* Smooth transitions for interactive elements */
+.interactive-element {
+  @apply transition-all duration-200 ease-in-out;
+}
+
+.interactive-element:hover {
+  @apply transform scale-[1.02];
+}
+
+/* Data visualization colors */
+.viz-primary { fill: hsl(174, 72%, 40%); }
+.viz-secondary { fill: hsl(174, 60%, 55%); }
+.viz-tertiary { fill: hsl(174, 45%, 70%); }
+.viz-accent { fill: hsl(200, 60%, 50%); }
+.viz-warning { fill: hsl(45, 90%, 50%); }
+.viz-danger { fill: hsl(0, 70%, 55%); }
+
+/* Confidence level colors */
+.confidence-high { @apply text-green-600 bg-green-50 border-green-200; }
+.confidence-medium { @apply text-yellow-600 bg-yellow-50 border-yellow-200; }
+.confidence-low { @apply text-red-600 bg-red-50 border-red-200; }
+
+/* Skill matrix cell styling */
+.skill-cell {
+  @apply p-3 text-center border-r border-b last:border-r-0;
+}
+
+.skill-cell-header {
+  @apply bg-gray-50 font-medium text-sm text-gray-700;
+}
+
+/* Comparison table styling */
+.comparison-row {
+  @apply border-b border-gray-100 hover:bg-gray-50 transition-colors;
+}
+
+.comparison-row:last-child {
+  @apply border-b-0;
+}
+
+/* Cultural alignment radar placeholder */
+.radar-container {
+  @apply relative aspect-square max-w-xs mx-auto;
+}
+
+/* Score indicator styling */
+.score-indicator {
+  @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium;
+}
+
+.score-indicator-excellent {
+  @apply bg-emerald-100 text-emerald-700;
+}
+
+.score-indicator-good {
+  @apply bg-teal-100 text-teal-700;
+}
+
+.score-indicator-average {
+  @apply bg-amber-100 text-amber-700;
+}
+
+.score-indicator-low {
+  @apply bg-red-100 text-red-700;
+}

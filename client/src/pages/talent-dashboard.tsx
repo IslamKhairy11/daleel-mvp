@@ -8,7 +8,7 @@ import { CareerDigitalTwinEditor } from "@/components/CareerDigitalTwinEditor";
 import { CareerDigitalTwinProgress } from "@/components/CareerDigitalTwinProgress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, Upload, Edit3, Shield, ArrowRight } from "lucide-react";
+import { CheckCircle2, Upload, Edit3, Shield, ArrowRight, Target } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
 
@@ -180,13 +180,20 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
                   Our new verification system assesses your skills through professional scenarios, 
                   evidence submissions, and experience profiles. Build confidence scores that employers trust.
                 </p>
-                <Link href="/talent/skill-verification">
-                  <Button className="w-full gap-2">
-                    <Shield className="h-4 w-4" />
-                    Verify Your Skills
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
+                <div className="grid grid-cols-2 gap-3">
+                  <Link href="/talent/skill-verification">
+                    <Button variant="outline" className="w-full gap-2">
+                      <Shield className="h-4 w-4" />
+                      Skill Verification
+                    </Button>
+                  </Link>
+                  <Link href="/talent/role-verification">
+                    <Button className="w-full gap-2 bg-teal-600 hover:bg-teal-700">
+                      <Target className="h-4 w-4" />
+                      Role Verification
+                    </Button>
+                  </Link>
+                </div>
               </CardContent>
             </Card>
             
