@@ -8,8 +8,9 @@ import { CareerDigitalTwinEditor } from "@/components/CareerDigitalTwinEditor";
 import { CareerDigitalTwinProgress } from "@/components/CareerDigitalTwinProgress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, Upload, Edit3 } from "lucide-react";
+import { CheckCircle2, Upload, Edit3, Shield, ArrowRight } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Link } from "wouter";
 
 interface TalentDashboardProps {
   user: any;
@@ -164,27 +165,37 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
           </div>
 
           <div className="space-y-6" data-tutorial="skill-verification">
-            {shouldShowSkillAssessment ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Shield className="h-5 w-5 text-teal-600" />
+                  Signal-Based Skill Verification
+                </CardTitle>
+                <CardDescription>
+                  Verify your skills through scenario-based assessments and build your verified profile
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Our new verification system assesses your skills through professional scenarios, 
+                  evidence submissions, and experience profiles. Build confidence scores that employers trust.
+                </p>
+                <Link href="/talent/skill-verification">
+                  <Button className="w-full gap-2">
+                    <Shield className="h-4 w-4" />
+                    Verify Your Skills
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+            
+            {shouldShowSkillAssessment && (
               <SkillAssessment 
                 user={user} 
                 profile={profile} 
                 discipline={discipline}
               />
-            ) : (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Skill Verification</CardTitle>
-                  <CardDescription>
-                    Select a discipline to unlock skill assessments
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground">
-                    Skill assessments are available for mechanical, electrical, architectural, and structural disciplines. 
-                    Update your discipline in the career digital twin above to access relevant assessments.
-                  </p>
-                </CardContent>
-              </Card>
             )}
           </div>
         </div>

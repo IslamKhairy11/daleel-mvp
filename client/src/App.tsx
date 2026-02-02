@@ -43,6 +43,7 @@ import EmployerTeam from "@/pages/employer/team";
 import EmployerSettings from "@/pages/employer/settings";
 import EmployerAnalytics from "@/pages/employer/analytics";
 import CulturalAssessment from "@/pages/talent/cultural-assessment";
+import SkillVerificationPage from "@/pages/skill-verification";
 import AdminAnalytics from "@/pages/admin/analytics";
 import PrivacyPolicy from "@/pages/privacy";
 import TermsOfService from "@/pages/terms";
@@ -266,6 +267,7 @@ function Router() {
           <Route path="/talent/matched-positions" component={MatchedPositions} />
           <Route path="/talent/challenges" component={Challenges} />
           <Route path="/talent/cultural-assessment" component={CulturalAssessment} />
+          <Route path="/talent/skill-verification" component={() => <SkillVerificationPage user={user} profile={profile} />} />
           <Route path="/career-twin" component={() => <CareerTwinPage user={user} profile={profile} />} />
           <Route path="/ai-insights" component={() => <AIInsightsPage user={user} profile={profile} />} />
           <Route path="/job-matches" component={() => <JobMatchesPage user={user} profile={profile} />} />
