@@ -1,0 +1,165 @@
+You are continuing work on an existing Replit project (daleel.ai MVP).
+DO NOT rebuild from scratch.
+DO NOT introduce paid APIs.
+DO NOT add unnecessary microservices.
+
+GOAL:
+Refactor the current task-based skill assessment into a scalable, signal-based skill verification system suitable for a B2B SaaS hiring platform.
+
+========================
+1. CORE PRODUCT SHIFT
+========================
+
+Replace "Task-based Skill Assessment" with "Signal-based Skill Verification".
+
+OLD MODEL (to deprecate):
+- Fixed tasks (e.g. Revit L1, AutoCAD L2)
+- Tool-specific tests
+- Pass / fail outcomes
+
+NEW MODEL (to implement):
+- Role-agnostic skill signals
+- Scenario-based reasoning
+- Evidence-backed confidence scoring
+- No real-time tool monitoring
+- No Revit plugins
+
+========================
+2. CONCEPTUAL MODEL (VERY IMPORTANT)
+========================
+
+A "Skill" is NOT a task.
+A "Skill" is inferred from multiple SIGNALS.
+
+Each Skill has:
+- skill_id
+- skill_name
+- category (technical / coordination / design / management)
+- confidence_score (0.0 – 1.0)
+- signals[] (array)
+
+Each Signal has:
+- signal_type: ["scenario", "evidence", "self_report"]
+- input_data
+- score (0.0 – 1.0)
+- metadata
+
+========================
+3. USER EXPERIENCE (TALENT SIDE)
+========================
+
+When user clicks "Verify Skill":
+
+STEP 1 – Scenario
+- Show a short, time-bound professional scenario
+- Multiple-choice or short text answer
+- No trick questions
+- Focus on decision-making, trade-offs, constraints
+
+STEP 2 – Evidence (optional but encouraged)
+- Upload file OR paste project description
+- No file parsing yet (store metadata only)
+
+STEP 3 – Self-report (lightweight)
+- Years of experience range
+- Tools used (checkbox list)
+
+STEP 4 – Result
+- Show Skill Confidence Score
+- Explain in plain language how score was calculated
+- Store signals for later matching
+
+========================
+4. EMPLOYER EXPERIENCE
+========================
+
+Employer does NOT see raw answers.
+
+Employer sees:
+- Skill confidence score
+- Signal breakdown (high-level only)
+- Comparison vs role benchmark
+- Ranking relative to other applicants
+
+========================
+5. AI / LOGIC LAYER (LOW COST)
+========================
+
+DO NOT use paid LLM APIs.
+
+Use:
+- Deterministic scoring logic
+- Optional local embeddings (sentence-transformers if already present)
+- Simple weighted aggregation
+
+Example weights:
+- Scenario decision: 50%
+- Evidence presence: 30%
+- Self-report consistency: 20%
+
+NO LLM REASONING in scoring.
+LLMs may only be used for:
+- Generating explanation text (optional, fallback-safe)
+
+========================
+6. TECHNICAL IMPLEMENTATION
+========================
+
+Frontend:
+- Reuse existing UI components
+- Replace "Start Task" with "Verify Skill"
+- Keep cards, progress indicators, filters
+- Modern but minimal Tailwind styling
+
+Backend:
+- Add new tables / schemas:
+  - skills
+  - skill_signals
+  - skill_scores
+
+API:
+- POST /skills/verify
+- GET /skills/user/{id}
+- GET /skills/benchmark/{role}
+
+AI Layer:
+- Keep inside existing backend OR ai_layer folder
+- No separate deployment
+- CPU-only compatible
+
+========================
+7. DATA DEFENSIBILITY (IMPORTANT)
+========================
+
+Persist:
+- Signal-level data
+- Decision distributions
+- Confidence scores over time
+
+Do NOT store:
+- Raw private files
+- Sensitive employer data
+
+========================
+8. WHAT NOT TO DO
+========================
+
+❌ No real-time screen monitoring
+❌ No Revit plugins
+❌ No live coding environments
+❌ No external paid APIs
+❌ No rebuilding auth or dashboards
+
+========================
+9. OUTPUT EXPECTATION
+========================
+
+Deliver:
+- Updated Skill Verification flow
+- Signal-based backend logic
+- Clean UI with modern UX
+- Clear comments in code
+- README explaining new model
+
+Proceed step by step.
+Ask before making major architectural changes.

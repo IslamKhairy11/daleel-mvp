@@ -662,6 +662,137 @@ export const insertAdminUserSchema = createInsertSchema(adminUsers).omit({
 export type AdminUser = typeof adminUsers.$inferSelect;
 export type InsertAdminUser = z.infer<typeof insertAdminUserSchema>;
 
+// ============================================
+// SIGNAL-BASED SKILL VERIFICATION SYSTEM
+// ============================================
+
+export const skills = pgTable("skills", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  skillName: text("skill_name").notNull(),
+  category: varchar("category", { 
+    enum: ["technical", "coordination", "design", "management", "software", "domain"] 
+  }).notNull(),
+  description: text("description"),
+  industry: text("industry").default("AEC"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const skillScenarios = pgTable("skill_scenarios", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  skillId: varchar("skill_id").references(() => skills.id).notNull(),
+  scenarioText: text("scenario_text").notNull(),
+  options: jsonb("options").$type<{
+    id: string;
+    text: string;
+    score: number;
+    explanation?: string;
+  }[]>().notNull(),
+  timeLimitSeconds: integer("time_limit_seconds").default(120),
+  difficulty: varchar("difficulty", { enum: ["beginner", "intermediate", "advanced"] }).default("intermediate"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const skillSignals = pgTable("skill_signals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  skillId: varchar("skill_id").references(() => skills.id).notNull(),
+  signalType: varchar("signal_type", { 
+    enum: ["scenario", "evidence", "self_report"] 
+  }).notNull(),
+  inputData: jsonb("input_data").$type<{
+    scenarioId?: string;
+    selectedOptionId?: string;
+    responseText?: string;
+    evidenceType?: string;
+    evidenceDescription?: string;
+    fileMetadata?: { filename: string; size: number; type: string };
+    yearsExperience?: string;
+    toolsUsed?: string[];
+    projectCount?: number;
+  }>(),
+  score: real("score").notNull(),
+  metadata: jsonb("metadata").$type<{
+    responseTimeMs?: number;
+    attemptNumber?: number;
+    deviceType?: string;
+  }>(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const skillScores = pgTable("skill_scores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  skillId: varchar("skill_id").references(() => skills.id).notNull(),
+  confidenceScore: real("confidence_score").notNull(),
+  signalBreakdown: jsonb("signal_breakdown").$type<{
+    scenarioScore: number;
+    scenarioWeight: number;
+    evidenceScore: number;
+    evidenceWeight: number;
+    selfReportScore: number;
+    selfReportWeight: number;
+  }>(),
+  verificationStatus: varchar("verification_status", { 
+    enum: ["pending", "in_progress", "verified", "expired"] 
+  }).default("pending"),
+  lastVerifiedAt: timestamp("last_verified_at"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const skillBenchmarks = pgTable("skill_benchmarks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  roleName: text("role_name").notNull(),
+  skillId: varchar("skill_id").references(() => skills.id).notNull(),
+  minimumScore: real("minimum_score").notNull(),
+  targetScore: real("target_score").notNull(),
+  weight: real("weight").default(1.0),
+  isRequired: boolean("is_required").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSkillSchema = createInsertSchema(skills).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertSkillScenarioSchema = createInsertSchema(skillScenarios).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertSkillSignalSchema = createInsertSchema(skillSignals).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertSkillScoreSchema = createInsertSchema(skillScores).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertSkillBenchmarkSchema = createInsertSchema(skillBenchmarks).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type Skill = typeof skills.$inferSelect;
+export type InsertSkill = z.infer<typeof insertSkillSchema>;
+export type SkillScenario = typeof skillScenarios.$inferSelect;
+export type InsertSkillScenario = z.infer<typeof insertSkillScenarioSchema>;
+export type SkillSignal = typeof skillSignals.$inferSelect;
+export type InsertSkillSignal = z.infer<typeof insertSkillSignalSchema>;
+export type SkillScore = typeof skillScores.$inferSelect;
+export type InsertSkillScore = z.infer<typeof insertSkillScoreSchema>;
+export type SkillBenchmark = typeof skillBenchmarks.$inferSelect;
+export type InsertSkillBenchmark = z.infer<typeof insertSkillBenchmarkSchema>;
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
