@@ -12,7 +12,6 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import DaleelyChatbot from "@/components/employer/DaleelyChatbot";
 
 const WEIGHT_LABELS = {
   technical_skills: { label: "Technical Skills", weight: 35, icon: Zap, color: "bg-blue-500" },
@@ -365,7 +364,6 @@ export default function AIMatches() {
           </Card>
         )}
       </div>
-      <DaleelyChatbot currentPage="AI Matches" />
     </EmployerLayout>
   );
 }

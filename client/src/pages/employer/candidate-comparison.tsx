@@ -12,7 +12,6 @@ import {
   Target, Globe, Briefcase, TrendingUp, ChevronLeft,
   Eye, Star, Filter
 } from "lucide-react";
-import DaleelyChatbot from "@/components/employer/DaleelyChatbot";
 
 interface Role {
   id: string;
@@ -452,7 +451,6 @@ export default function CandidateComparison() {
           </Card>
         )}
       </main>
-      <DaleelyChatbot currentPage="Compare Candidates" selectedCandidates={selectedCandidates} />
     </div>
   );
 }

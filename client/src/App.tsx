@@ -31,6 +31,7 @@ import EmployerAIMatches from "@/pages/employer/ai-matches";
 import EmployerPipeline from "@/pages/employer/pipeline";
 import EmployerSettings from "@/pages/employer/settings";
 import EmployerCandidateComparison from "@/pages/employer/candidate-comparison";
+import EmployerDaleely from "@/pages/employer/daleely";
 import CulturalAssessment from "@/pages/talent/cultural-assessment";
 import RoleVerificationPage from "@/pages/role-verification";
 import AISkillAssessment from "./pages/talent/ai-skill-assessment";
@@ -251,7 +252,8 @@ function Router() {
           <Route path="/career-plan" component={() => <CareerPlanPage user={user} profile={profile} />} />
           <Route path="/settings" component={() => <SettingsPage user={user} profile={profile} />} />
           
-          {/* Employer Routes - Streamlined with Daleely */}
+          {/* Employer Routes - Streamlined with Daleely AI */}
+          <Route path="/employer/daleely" component={EmployerDaleely} />
           <Route path="/employer/dashboard" component={EmployerDashboardNew} />
           <Route path="/employer/job-posts" component={EmployerJobPosts} />
           <Route path="/employer/ai-matches" component={EmployerAIMatches} />

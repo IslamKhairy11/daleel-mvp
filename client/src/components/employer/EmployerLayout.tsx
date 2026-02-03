@@ -9,7 +9,8 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  BarChart3
+  BarChart3,
+  Sparkles
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ interface EmployerLayoutProps {
 }
 
 const navItems = [
+  { href: "/employer/daleely", icon: Sparkles, label: "Daleely AI", isSpecial: true },
   { href: "/employer/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/employer/job-posts", icon: Briefcase, label: "Job Posts" },
   { href: "/employer/ai-matches", icon: Brain, label: "AI Matches" },
@@ -77,19 +79,22 @@ export default function EmployerLayout({ children }: EmployerLayoutProps) {
                 item.label === "Job Posts" ? "post-job" :
                 item.label === "AI Matches" ? "ai-matches" :
                 item.label === "Pipeline" ? "pipeline" : undefined;
+              const isSpecial = (item as any).isSpecial;
               return (
                 <Link key={item.href} href={item.href}>
                   <div
                     className={cn(
                       "flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-colors",
+                      isSpecial && !isActive && "bg-gradient-to-r from-teal-50 to-emerald-50 text-teal-700 border border-teal-200",
                       isActive 
-                        ? "bg-teal-50 text-teal-700 font-medium" 
-                        : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                        ? "bg-teal-600 text-white font-medium shadow-sm" 
+                        : !isSpecial && "text-gray-600 hover:bg-gray-100 hover:text-gray-900",
+                      isSpecial && !isActive && "hover:from-teal-100 hover:to-emerald-100"
                     )}
                     data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
                     {...(tutorialId && { "data-tutorial": tutorialId })}
                   >
-                    <item.icon className={cn("h-5 w-5 flex-shrink-0", isActive && "text-teal-600")} />
+                    <item.icon className={cn("h-5 w-5 flex-shrink-0", isActive ? "text-white" : isSpecial ? "text-teal-600" : "")} />
                     {!collapsed && <span>{item.label}</span>}
                   </div>
                 </Link>

@@ -1,5 +1,4 @@
 import EmployerLayout from "@/components/employer/EmployerLayout";
-import DaleelyChatbot from "@/components/employer/DaleelyChatbot";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
@@ -198,8 +197,6 @@ export default function EmployerDashboard() {
           </Card>
         </div>
       </div>
-      
-      <DaleelyChatbot currentPage="Dashboard" />
     </EmployerLayout>
   );
 }
