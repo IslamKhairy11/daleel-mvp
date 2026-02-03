@@ -12,6 +12,7 @@ import {
   Target, Globe, Briefcase, TrendingUp, ChevronLeft,
   Eye, Star, Filter
 } from "lucide-react";
+import DaleelyChatbot from "@/components/employer/DaleelyChatbot";
 
 interface Role {
   id: string;
@@ -66,7 +67,7 @@ export default function CandidateComparison() {
   });
 
   const filteredRoles = roles.filter(r => 
-    !selectedMarket || r.market === selectedMarket || r.market === 'global'
+    selectedMarket === "all" || !selectedMarket || r.market === selectedMarket || r.market === 'global'
   );
 
   const sortedCandidates = [...candidates].sort((a, b) => {
@@ -91,7 +92,7 @@ export default function CandidateComparison() {
   };
 
   const markets = [
-    { value: "", label: "All Markets" },
+    { value: "all", label: "All Markets" },
     { value: "mena", label: "MENA Region" },
     { value: "gcc", label: "GCC Countries" },
     { value: "europe", label: "Europe" },
@@ -451,6 +452,7 @@ export default function CandidateComparison() {
           </Card>
         )}
       </main>
+      <DaleelyChatbot currentPage="Compare Candidates" selectedCandidates={selectedCandidates} />
     </div>
   );
 }
