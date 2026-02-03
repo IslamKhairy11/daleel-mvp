@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import TalentProfile from "@/components/TalentProfile";
-import SkillAssessment from "@/components/SkillAssessment";
 import CulturalAssessment from "@/components/CulturalAssessment";
 import { CVUpload } from "@/components/CVUpload";
 import { CareerDigitalTwinEditor } from "@/components/CareerDigitalTwinEditor";
 import { CareerDigitalTwinProgress } from "@/components/CareerDigitalTwinProgress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, Upload, Edit3, Shield, ArrowRight, Target } from "lucide-react";
+import { CheckCircle2, Upload, Edit3, Shield, ArrowRight, Target, Sparkles, Brain, Briefcase } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
 
@@ -25,14 +24,11 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
     onProfileUpdate({ ...profile, cultureArchetype: archetype });
   };
 
-  // Fetch talent data including career digital twin
   const { data: talentData, isLoading } = useQuery<any>({
     queryKey: [`/api/talent/profile/${profile.id}`],
   });
 
   const handleCVUploadSuccess = async (url: string, parsedData?: any) => {
-    // After CV upload, show editor to review/edit career twin
-    // If we have parsed data, it will be loaded from the query
     setShowEditor(true);
     await queryClient.invalidateQueries({ queryKey: [`/api/talent/profile/${profile.id}`] });
   };
@@ -48,14 +44,10 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
     },
   });
 
-  // Check if CV was uploaded (even if parsing failed)
   const hasCVUploaded = talentData?.cvFileUrl;
   const hasCareerTwin = talentData?.careerDigitalTwin?.personal_info?.full_name;
   const isCareerTwinComplete = talentData?.careerDigitalTwin?.digital_twin_metadata?.is_complete;
   const discipline = talentData?.careerDigitalTwin?.professional_summary?.discipline;
-
-  // Check if talent should see skill assessments based on discipline
-  const shouldShowSkillAssessment = discipline && ["mechanical", "electrical", "architectural", "structural"].includes(discipline);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -67,18 +59,16 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
           )}
         </div>
         <p className="text-muted-foreground mt-2">
-          Build your career digital twin, verify your skills, and get matched with opportunities
+          Build your career digital twin, verify your skills with AI, and get matched with opportunities
         </p>
       </div>
 
-      {/* Progress Indicator */}
       {(hasCareerTwin || showEditor || hasCVUploaded) && (
         <div className="mb-6" data-tutorial="progress-indicator">
           <CareerDigitalTwinProgress careerDigitalTwin={talentData?.careerDigitalTwin} />
         </div>
       )}
 
-      {/* Career Digital Twin Section */}
       <div className="mb-8" data-tutorial="career-twin-section">
         <Card>
           <CardHeader>
@@ -91,14 +81,12 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            {/* CV Upload - Always visible */}
             <CVUpload 
               profileId={profile.id} 
               onUploadSuccess={handleCVUploadSuccess}
               isUpdate={!!hasCVUploaded}
             />
             
-            {/* Career Digital Twin Editor or Summary */}
             {(showEditor || hasCVUploaded || !isCareerTwinComplete) && (hasCareerTwin || hasCVUploaded || showEditor) ? (
               <CareerDigitalTwinEditor
                 initialData={talentData?.careerDigitalTwin}
@@ -130,7 +118,6 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
                   </Button>
                 </div>
 
-                {/* Summary of Career Twin */}
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
                   <div className="p-4 border rounded-lg">
                     <p className="text-sm text-muted-foreground mb-1">Professional Title</p>
@@ -153,57 +140,76 @@ export default function TalentDashboard({ user, profile, onProfileUpdate }: Tale
         </Card>
       </div>
 
-      {/* Assessments Section - Only show when career twin is complete */}
       {hasCareerTwin && (
-        <div className="grid lg:grid-cols-2 gap-8">
-          <div className="space-y-6" data-tutorial="cultural-assessment">
-            <CulturalAssessment 
-              user={user} 
-              profile={profile} 
-              onArchetypeUpdate={handleArchetypeUpdate} 
-            />
-          </div>
+        <div className="space-y-6">
+          <Card className="border-2 border-teal-200 bg-gradient-to-br from-teal-50/50 to-white">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-teal-600" />
+                AI Skill Assessment
+              </CardTitle>
+              <CardDescription>
+                Verify your skills through AI-generated real-world use cases. Strengthen your Career Digital Twin with verified credentials.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-col sm:flex-row gap-4">
+                <Link href="/talent/skill-assessment">
+                  <Button className="bg-teal-600 hover:bg-teal-700 w-full sm:w-auto">
+                    <Sparkles className="h-4 w-4 mr-2" />
+                    Start AI Skill Assessment
+                    <ArrowRight className="h-4 w-4 ml-2" />
+                  </Button>
+                </Link>
+                <Link href="/talent/role-verification">
+                  <Button variant="outline" className="w-full sm:w-auto">
+                    <Shield className="h-4 w-4 mr-2" />
+                    Role Verification
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
 
-          <div className="space-y-6" data-tutorial="skill-verification">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Shield className="h-5 w-5 text-teal-600" />
-                  Signal-Based Skill Verification
-                </CardTitle>
-                <CardDescription>
-                  Verify your skills through scenario-based assessments and build your verified profile
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  Our new verification system assesses your skills through professional scenarios, 
-                  evidence submissions, and experience profiles. Build confidence scores that employers trust.
-                </p>
-                <div className="grid grid-cols-2 gap-3">
-                  <Link href="/talent/skill-verification">
-                    <Button variant="outline" className="w-full gap-2">
-                      <Shield className="h-4 w-4" />
-                      Skill Verification
-                    </Button>
-                  </Link>
-                  <Link href="/talent/role-verification">
-                    <Button className="w-full gap-2 bg-teal-600 hover:bg-teal-700">
-                      <Target className="h-4 w-4" />
-                      Role Verification
-                    </Button>
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-            
-            {shouldShowSkillAssessment && (
-              <SkillAssessment 
+          <div className="grid lg:grid-cols-2 gap-6">
+            <div className="space-y-6" data-tutorial="cultural-assessment">
+              <CulturalAssessment 
                 user={user} 
                 profile={profile} 
-                discipline={discipline}
+                onArchetypeUpdate={handleArchetypeUpdate} 
               />
-            )}
+            </div>
+
+            <div className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Briefcase className="h-5 w-5 text-teal-600" />
+                    Quick Actions
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <Link href="/job-matches">
+                    <Button variant="outline" className="w-full justify-start">
+                      <Target className="h-4 w-4 mr-2" />
+                      View Job Matches
+                    </Button>
+                  </Link>
+                  <Link href="/ai-insights">
+                    <Button variant="outline" className="w-full justify-start">
+                      <Brain className="h-4 w-4 mr-2" />
+                      AI Career Insights
+                    </Button>
+                  </Link>
+                  <Link href="/career-plan">
+                    <Button variant="outline" className="w-full justify-start">
+                      <Sparkles className="h-4 w-4 mr-2" />
+                      Career Development Plan
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            </div>
           </div>
         </div>
       )}

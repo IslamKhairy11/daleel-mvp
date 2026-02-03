@@ -18,12 +18,6 @@ import About from "@/pages/about";
 import Contact from "@/pages/contact";
 import TalentDashboard from "@/pages/talent-dashboard";
 import EmployerDashboard from "@/pages/employer-dashboard";
-import Courses from "@/pages/courses";
-import MatchedPositions from "@/pages/matched-positions";
-import Challenges from "@/pages/challenges";
-import EmployerHome from "@/pages/employer-home";
-import TeamManagement from "@/pages/team-management";
-import TalentPool from "@/pages/talent-pool";
 import CareerTwinPage from "@/pages/career-twin";
 import AIInsightsPage from "@/pages/ai-insights";
 import JobMatchesPage from "@/pages/job-matches";
@@ -35,17 +29,11 @@ import EmployerDashboardNew from "@/pages/employer/dashboard";
 import EmployerJobPosts from "@/pages/employer/job-posts";
 import EmployerAIMatches from "@/pages/employer/ai-matches";
 import EmployerPipeline from "@/pages/employer/pipeline";
-import EmployerInterviewAssistant from "@/pages/employer/interview-assistant";
-import EmployerInsights from "@/pages/employer/insights";
-import EmployerMessages from "@/pages/employer/messages";
-import EmployerCompany from "@/pages/employer/company";
-import EmployerTeam from "@/pages/employer/team";
 import EmployerSettings from "@/pages/employer/settings";
-import EmployerAnalytics from "@/pages/employer/analytics";
 import EmployerCandidateComparison from "@/pages/employer/candidate-comparison";
 import CulturalAssessment from "@/pages/talent/cultural-assessment";
-import SkillVerificationPage from "@/pages/skill-verification";
 import RoleVerificationPage from "@/pages/role-verification";
+import AISkillAssessment from "./pages/talent/ai-skill-assessment";
 import AdminAnalytics from "@/pages/admin/analytics";
 import PrivacyPolicy from "@/pages/privacy";
 import TermsOfService from "@/pages/terms";
@@ -64,15 +52,12 @@ function Router() {
   
   const tutorial = useTutorial(user?.role || null);
 
-  // Check if current route is admin
   const isAdminRoute = location.startsWith('/admin');
 
-  // Initialize analytics on mount
   useEffect(() => {
     initAnalytics();
   }, []);
 
-  // Handle Google signup flow - detect ?mode=google-signup
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const mode = urlParams.get("mode");
@@ -86,11 +71,9 @@ function Router() {
           : "Authentication failed. Please try again.",
         variant: "destructive",
       });
-      // Clear the URL params
       window.history.replaceState({}, "", "/");
     } else if (mode === "google-signup") {
       setShowGoogleRoleSelection(true);
-      // Clear the URL params
       window.history.replaceState({}, "", "/");
     }
   }, []);
@@ -112,7 +95,6 @@ function Router() {
       
       const data = await response.json();
       
-      // Fetch full user and profile data
       const authResponse = await fetch("/api/auth/me", { credentials: "include" });
       if (authResponse.ok) {
         const authData = await authResponse.json();
@@ -126,7 +108,6 @@ function Router() {
         description: "Your account has been created successfully.",
       });
       
-      // Redirect to appropriate page
       setLocation(data.redirectTo || (role === "employer" ? "/employer/dashboard" : "/career-twin"));
     } catch (error: any) {
       toast({
@@ -139,10 +120,8 @@ function Router() {
     }
   };
 
-  // Public routes that don't require authentication
   const publicRoutes = ['/', '/about', '/contact', '/privacy', '/terms'];
 
-  // Check for existing session on mount
   useEffect(() => {
     const checkAuth = async () => {
       try {
@@ -155,14 +134,12 @@ function Router() {
           setUser(data.user);
           setProfile(data.profile);
         } else {
-          // No authenticated session - redirect to home if on a protected route
           if (!isAdminRoute && !publicRoutes.includes(location)) {
             setLocation('/');
           }
         }
       } catch (error) {
         console.error('Failed to check authentication:', error);
-        // On error, redirect to home if on a protected route
         if (!isAdminRoute && !publicRoutes.includes(location)) {
           setLocation('/');
         }
@@ -264,36 +241,23 @@ function Router() {
           <Route path="/terms" component={TermsOfService} />
           <Route path="/p/:username" component={PublicProfilePage} />
           
-          {/* Talent Routes */}
-          <Route path="/talent/courses" component={Courses} />
-          <Route path="/talent/matched-positions" component={MatchedPositions} />
-          <Route path="/talent/challenges" component={Challenges} />
+          {/* Talent Routes - Streamlined */}
           <Route path="/talent/cultural-assessment" component={CulturalAssessment} />
-          <Route path="/talent/skill-verification" component={() => <SkillVerificationPage user={user} profile={profile} />} />
           <Route path="/talent/role-verification" component={RoleVerificationPage} />
+          <Route path="/talent/skill-assessment" component={AISkillAssessment} />
           <Route path="/career-twin" component={() => <CareerTwinPage user={user} profile={profile} />} />
           <Route path="/ai-insights" component={() => <AIInsightsPage user={user} profile={profile} />} />
           <Route path="/job-matches" component={() => <JobMatchesPage user={user} profile={profile} />} />
           <Route path="/career-plan" component={() => <CareerPlanPage user={user} profile={profile} />} />
           <Route path="/settings" component={() => <SettingsPage user={user} profile={profile} />} />
           
-          {/* Employer Routes - New Dashboard */}
+          {/* Employer Routes - Streamlined with Daleely */}
           <Route path="/employer/dashboard" component={EmployerDashboardNew} />
           <Route path="/employer/job-posts" component={EmployerJobPosts} />
           <Route path="/employer/ai-matches" component={EmployerAIMatches} />
           <Route path="/employer/pipeline" component={EmployerPipeline} />
-          <Route path="/employer/interview-assistant" component={EmployerInterviewAssistant} />
-          <Route path="/employer/insights" component={EmployerInsights} />
-          <Route path="/employer/analytics" component={EmployerAnalytics} />
-          <Route path="/employer/messages" component={EmployerMessages} />
-          <Route path="/employer/company" component={EmployerCompany} />
-          <Route path="/employer/team" component={EmployerTeam} />
           <Route path="/employer/settings" component={EmployerSettings} />
           <Route path="/employer/candidate-comparison" component={EmployerCandidateComparison} />
-          
-          {/* Legacy Employer Routes */}
-          <Route path="/employer/home" component={EmployerHome} />
-          <Route path="/employer/talent-pool" component={TalentPool} />
           
           {/* Admin Routes */}
           <Route path="/admin/analytics" component={AdminAnalytics} />
@@ -311,7 +275,6 @@ function Router() {
         />
       )}
 
-      {/* Google Role Selection Dialog */}
       <Dialog open={showGoogleRoleSelection} onOpenChange={setShowGoogleRoleSelection}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -356,7 +319,6 @@ function Router() {
         </DialogContent>
       </Dialog>
 
-      {/* Interactive Tutorial */}
       {user && tutorial.currentStep && (
         <TutorialOverlay
           isActive={tutorial.isActive}

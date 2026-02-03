@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { LogOut, Settings, User, Brain, Target, Briefcase, ChevronDown } from "lucide-react";
+import { LogOut, Settings, User, Brain, Target, Briefcase, ChevronDown, Shield, Sparkles } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import daleel_logo_white from "@assets/white logo with tagline_1757544749495.png";
 import {
@@ -22,15 +22,16 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
 
   const talentNavItems = [
     { path: "/", label: "Dashboard" },
-    { path: "/talent/courses", label: "Courses" },
-    { path: "/talent/matched-positions", label: "Matched Positions" },
-    { path: "/talent/challenges", label: "Challenges" },
+    { path: "/career-twin", label: "Career Twin" },
+    { path: "/talent/skill-assessment", label: "Skill Assessment" },
+    { path: "/job-matches", label: "Job Matches" },
   ];
 
   const employerNavItems = [
-    { path: "/employer/home", label: "Open Positions" },
-    { path: "/employer/team", label: "Team" },
-    { path: "/employer/talent-pool", label: "Talent Pool" },
+    { path: "/employer/dashboard", label: "Dashboard" },
+    { path: "/employer/job-posts", label: "Jobs" },
+    { path: "/employer/ai-matches", label: "AI Matches" },
+    { path: "/employer/pipeline", label: "Pipeline" },
   ];
 
   const publicNavItems = [
@@ -92,10 +93,16 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
-                      <Link href="/career-twin">
-                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-career-twin">
-                          <User className="h-4 w-4 mr-2" />
-                          Career Twin
+                      <Link href="/talent/role-verification">
+                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-role-verification">
+                          <Shield className="h-4 w-4 mr-2" />
+                          Role Verification
+                        </DropdownMenuItem>
+                      </Link>
+                      <Link href="/talent/cultural-assessment">
+                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-cultural-assessment">
+                          <Target className="h-4 w-4 mr-2" />
+                          Cultural Assessment
                         </DropdownMenuItem>
                       </Link>
                       <Link href="/ai-insights">
@@ -104,20 +111,39 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
                           AI Insights
                         </DropdownMenuItem>
                       </Link>
-                      <Link href="/job-matches">
-                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-job-matches">
-                          <Briefcase className="h-4 w-4 mr-2" />
-                          Job Matches
-                        </DropdownMenuItem>
-                      </Link>
                       <Link href="/career-plan">
                         <DropdownMenuItem className="cursor-pointer" data-testid="menu-career-plan">
-                          <Target className="h-4 w-4 mr-2" />
+                          <Sparkles className="h-4 w-4 mr-2" />
                           Career Plan
                         </DropdownMenuItem>
                       </Link>
                       <DropdownMenuSeparator />
                       <Link href="/settings">
+                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-settings">
+                          <Settings className="h-4 w-4 mr-2" />
+                          Settings
+                        </DropdownMenuItem>
+                      </Link>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+                {user.role === "employer" && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="sm" className="gap-1" data-testid="button-more-menu">
+                        More
+                        <ChevronDown className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-48">
+                      <Link href="/employer/candidate-comparison">
+                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-candidate-comparison">
+                          <User className="h-4 w-4 mr-2" />
+                          Compare Candidates
+                        </DropdownMenuItem>
+                      </Link>
+                      <DropdownMenuSeparator />
+                      <Link href="/employer/settings">
                         <DropdownMenuItem className="cursor-pointer" data-testid="menu-settings">
                           <Settings className="h-4 w-4 mr-2" />
                           Settings

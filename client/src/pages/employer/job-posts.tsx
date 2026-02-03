@@ -12,6 +12,7 @@ import { Plus, Sparkles, Edit2, Trash2, Eye, Users, MapPin, DollarSign, Clock } 
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import DaleelyChatbot from "@/components/employer/DaleelyChatbot";
 
 export default function JobPosts() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -362,6 +363,7 @@ export default function JobPosts() {
           ))}
         </div>
       </div>
+      <DaleelyChatbot currentPage="Job Posts" />
     </EmployerLayout>
   );
 }

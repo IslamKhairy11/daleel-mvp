@@ -4,16 +4,11 @@ import {
   Briefcase, 
   Users, 
   Kanban, 
-  MessageSquare, 
-  Building2, 
-  UsersRound, 
   Settings, 
   Brain,
-  HelpCircle,
   LogOut,
   ChevronLeft,
   ChevronRight,
-  Lightbulb,
   BarChart3
 } from "lucide-react";
 import { useState } from "react";
@@ -32,15 +27,10 @@ const navItems = [
   { href: "/employer/job-posts", icon: Briefcase, label: "Job Posts" },
   { href: "/employer/ai-matches", icon: Brain, label: "AI Matches" },
   { href: "/employer/pipeline", icon: Kanban, label: "Pipeline" },
-  { href: "/employer/interview-assistant", icon: HelpCircle, label: "Interview Assistant" },
-  { href: "/employer/insights", icon: Lightbulb, label: "Talent Insights" },
-  { href: "/employer/analytics", icon: BarChart3, label: "Analytics" },
-  { href: "/employer/messages", icon: MessageSquare, label: "Messages" },
+  { href: "/employer/candidate-comparison", icon: BarChart3, label: "Compare" },
 ];
 
 const settingsItems = [
-  { href: "/employer/company", icon: Building2, label: "Company Profile" },
-  { href: "/employer/team", icon: UsersRound, label: "Team" },
   { href: "/employer/settings", icon: Settings, label: "Settings" },
 ];
 
@@ -86,8 +76,7 @@ export default function EmployerLayout({ children }: EmployerLayoutProps) {
               const tutorialId = 
                 item.label === "Job Posts" ? "post-job" :
                 item.label === "AI Matches" ? "ai-matches" :
-                item.label === "Pipeline" ? "pipeline" :
-                item.label === "Interview Assistant" ? "interview-assistant" : undefined;
+                item.label === "Pipeline" ? "pipeline" : undefined;
               return (
                 <Link key={item.href} href={item.href}>
                   <div

@@ -18,6 +18,7 @@ import { analyzeTalentActivity, runDailyActivityAnalysis, startDailyAnalysisSche
 import { processAutodeskSync } from "./autodeskService";
 import skillVerificationRoutes from "./skillVerificationRoutes";
 import roleVerificationRoutes from "./roleVerificationRoutes";
+import aiAssessmentRoutes from "./aiAssessmentRoutes";
 
 // Configure multer for file uploads
 const storage_config = multer.memoryStorage(); // Store files in memory for simplicity
@@ -1428,6 +1429,9 @@ Requirements:
   
   // Role-based verification routes (new domain model)
   app.use("/api/role-verification", roleVerificationRoutes);
+  
+  // AI Assessment routes (skill assessment and Daleely chatbot)
+  app.use("/api/ai", aiAssessmentRoutes);
 
   // OAuth routes for external integrations
   app.use("/api/oauth", oauthRoutes);

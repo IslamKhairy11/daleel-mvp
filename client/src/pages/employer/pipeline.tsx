@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
 import { MoreHorizontal, Calendar, Mail, Phone, Star } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import DaleelyChatbot from "@/components/employer/DaleelyChatbot";
 
 interface Candidate {
   id: string;
@@ -224,6 +225,7 @@ export default function Pipeline() {
           </div>
         </DragDropContext>
       </div>
+      <DaleelyChatbot currentPage="Pipeline" />
     </EmployerLayout>
   );
 }
