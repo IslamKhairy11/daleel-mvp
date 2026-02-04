@@ -955,3 +955,504 @@ export type CompanyProfile = typeof companyProfile.$inferSelect;
 export type InterviewQuestion = typeof interviewQuestions.$inferSelect;
 export type CulturalAssessment = typeof culturalAssessments.$inferSelect;
 export type InsertCulturalAssessment = z.infer<typeof insertCulturalAssessmentSchema>;
+
+// ============================================================================
+// DALEEL.AI V2 - INDUSTRY-AGNOSTIC CAREER DIGITAL TWIN PLATFORM
+// ============================================================================
+
+// Supported industries for the platform
+export const SUPPORTED_INDUSTRIES = [
+  "aec", "technology", "finance", "healthcare", "operations", 
+  "manufacturing", "retail", "energy", "consulting", "legal", "education", "other"
+] as const;
+
+export const SUPPORTED_MARKETS = [
+  "egypt", "gcc", "mena", "europe", "north_america", "asia_pacific", "global"
+] as const;
+
+// Career Digital Twin (CDT) - Core talent profile
+export const cdtProfiles = pgTable("cdt_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull().unique(),
+  
+  // Role & Industry Context
+  currentRole: text("current_role"),
+  targetRole: text("target_role"),
+  industry: varchar("industry", { enum: SUPPORTED_INDUSTRIES }).notNull().default("other"),
+  secondaryIndustries: text("secondary_industries").array(),
+  market: varchar("market", { enum: SUPPORTED_MARKETS }).default("global"),
+  seniorityLevel: varchar("seniority_level", { 
+    enum: ["entry", "junior", "mid", "senior", "lead", "principal", "executive"] 
+  }),
+  
+  // Professional Context
+  totalExperienceYears: integer("total_experience_years"),
+  industryExperienceYears: integer("industry_experience_years"),
+  currentCompany: text("current_company"),
+  
+  // Work Style & Culture Signals
+  workStyleProfile: jsonb("work_style_profile").$type<{
+    autonomyPreference: number; // 0-1 scale
+    collaborationStyle: "independent" | "team_oriented" | "hybrid";
+    communicationStyle: "direct" | "diplomatic" | "analytical";
+    decisionMakingStyle: "data_driven" | "intuitive" | "consensus";
+    workPace: "fast" | "measured" | "flexible";
+    feedbackPreference: "frequent" | "milestone" | "minimal";
+  }>(),
+  
+  // Constraints & Availability
+  constraints: jsonb("constraints").$type<{
+    locationPreferences: string[];
+    workModePreference: "remote" | "hybrid" | "onsite" | "flexible";
+    salaryExpectation: { min: number; max: number; currency: string };
+    noticePeriod: string;
+    travelWillingness: "none" | "occasional" | "frequent" | "extensive";
+    relocationOpen: boolean;
+    visaRequired: boolean;
+    startDate: string;
+  }>(),
+  
+  // Career Intent
+  intent: jsonb("intent").$type<{
+    activelyLooking: boolean;
+    openToOpportunities: boolean;
+    motivations: string[];
+    dealbreakers: string[];
+    idealCompanySize: "startup" | "scaleup" | "enterprise" | "any";
+    idealCulture: string[];
+  }>(),
+  
+  // Completeness tracking
+  completenessScore: real("completeness_score").default(0),
+  lastUpdated: timestamp("last_updated").defaultNow(),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// CDT Skill Signals - Evidence-based skill verification records
+export const cdtSkillSignals = pgTable("cdt_skill_signals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  cdtProfileId: varchar("cdt_profile_id").references(() => cdtProfiles.id).notNull(),
+  
+  skillName: text("skill_name").notNull(),
+  skillCategory: varchar("skill_category", { 
+    enum: ["technical", "domain", "tool", "soft", "leadership", "process"] 
+  }).notNull(),
+  
+  // Verification source
+  signalType: varchar("signal_type", { 
+    enum: ["case_simulation", "artifact_upload", "external_link", "tool_output", "self_report", "behavioral"] 
+  }).notNull(),
+  
+  // Evidence data
+  evidenceData: jsonb("evidence_data").$type<{
+    // Case simulation
+    caseId?: string;
+    responseText?: string;
+    responseQuality?: number;
+    // Artifact
+    fileUrl?: string;
+    fileType?: string;
+    fileDescription?: string;
+    // External link
+    linkUrl?: string;
+    linkType?: "github" | "behance" | "dribbble" | "linkedin" | "portfolio" | "other";
+    linkDescription?: string;
+    // Tool output
+    toolName?: string;
+    outputDescription?: string;
+    outputUrl?: string;
+    // Self-report
+    yearsExperience?: number;
+    projectCount?: number;
+    lastUsed?: string;
+  }>(),
+  
+  // Scoring
+  rawScore: real("raw_score"), // 0-1
+  confidenceLevel: varchar("confidence_level", { 
+    enum: ["low", "medium", "high", "verified"] 
+  }),
+  evaluationNotes: text("evaluation_notes"),
+  
+  // Metadata
+  verifiedAt: timestamp("verified_at"),
+  expiresAt: timestamp("expires_at"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Employer Digital Twin (EDT) - Company & role context
+export const edtProfiles = pgTable("edt_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employerId: varchar("employer_id").references(() => users.id).notNull().unique(),
+  
+  // Company Context
+  companyName: text("company_name").notNull(),
+  industry: varchar("industry", { enum: SUPPORTED_INDUSTRIES }).notNull(),
+  companySize: varchar("company_size", { 
+    enum: ["startup_1_10", "small_11_50", "medium_51_200", "large_201_1000", "enterprise_1000plus"] 
+  }),
+  companyStage: varchar("company_stage", { 
+    enum: ["early", "growth", "mature", "established"] 
+  }),
+  markets: text("markets").array(),
+  headquarters: text("headquarters"),
+  
+  // Cultural Environment
+  cultureProfile: jsonb("culture_profile").$type<{
+    workStyle: "fast_paced" | "structured" | "flexible" | "collaborative";
+    decisionMaking: "top_down" | "consensus" | "distributed" | "data_driven";
+    communicationStyle: "formal" | "informal" | "mixed";
+    innovationFocus: "cutting_edge" | "pragmatic" | "conservative";
+    workLifeBalance: "demanding" | "balanced" | "flexible";
+    hierarchyLevel: "flat" | "moderate" | "traditional";
+    values: string[];
+  }>(),
+  
+  // Team Context
+  teamDynamics: jsonb("team_dynamics").$type<{
+    averageTeamSize: number;
+    crossFunctional: boolean;
+    remoteDistribution: "fully_remote" | "hybrid" | "office_first";
+    internationalTeams: boolean;
+  }>(),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// EDT Role Realities - Actual job requirements (not marketing JD)
+export const edtRoleRealities = pgTable("edt_role_realities", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  edtProfileId: varchar("edt_profile_id").references(() => edtProfiles.id).notNull(),
+  
+  // Role basics
+  roleTitle: text("role_title").notNull(),
+  department: text("department"),
+  seniorityLevel: varchar("seniority_level", { 
+    enum: ["entry", "junior", "mid", "senior", "lead", "principal", "executive"] 
+  }).notNull(),
+  
+  // Real responsibilities (not JD fluff)
+  primaryResponsibilities: text("primary_responsibilities").array(),
+  secondaryResponsibilities: text("secondary_responsibilities").array(),
+  
+  // Skill requirements with priorities
+  skillRequirements: jsonb("skill_requirements").$type<{
+    skill: string;
+    priority: "must_have" | "nice_to_have" | "bonus";
+    minimumLevel: "beginner" | "intermediate" | "advanced" | "expert";
+    context: string;
+  }[]>(),
+  
+  // Performance expectations
+  performanceExpectations: jsonb("performance_expectations").$type<{
+    first30Days: string[];
+    first90Days: string[];
+    first6Months: string[];
+    successMetrics: string[];
+  }>(),
+  
+  // Reality check
+  challenges: text("challenges").array(), // Honest challenges in the role
+  teamDynamics: text("team_dynamics"),
+  reportingStructure: text("reporting_structure"),
+  growthPath: text("growth_path"),
+  
+  // Compensation reality
+  compensationRange: jsonb("compensation_range").$type<{
+    min: number;
+    max: number;
+    currency: string;
+    includes: string[]; // bonus, equity, etc.
+  }>(),
+  
+  // Work setup
+  workMode: varchar("work_mode", { enum: ["remote", "hybrid", "onsite"] }),
+  location: text("location"),
+  travelRequired: varchar("travel_required", { enum: ["none", "occasional", "frequent", "extensive"] }),
+  
+  status: varchar("status", { enum: ["draft", "active", "paused", "closed"] }).default("draft"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Dynamic Skill Maps - Generated per role/industry/market
+export const skillMaps = pgTable("skill_maps", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  
+  // Generation context
+  role: text("role").notNull(),
+  industry: varchar("industry", { enum: SUPPORTED_INDUSTRIES }).notNull(),
+  market: varchar("market", { enum: SUPPORTED_MARKETS }).default("global"),
+  seniorityLevel: varchar("seniority_level", { 
+    enum: ["entry", "junior", "mid", "senior", "lead", "principal", "executive"] 
+  }),
+  
+  // Generated skill verification map
+  skills: jsonb("skills").$type<{
+    skillName: string;
+    category: "technical" | "domain" | "tool" | "soft" | "leadership" | "process";
+    importance: "critical" | "important" | "nice_to_have";
+    verificationMethods: ("case_simulation" | "artifact_upload" | "tool_output" | "structured_response" | "external_link")[];
+    expectedOutputTypes: ("short_text" | "long_text" | "file_upload" | "spreadsheet" | "design_file" | "code" | "link")[];
+    evaluationCriteria: string[];
+    timeEstimateMinutes: number;
+  }[]>().notNull(),
+  
+  // Generation metadata
+  generatedBy: varchar("generated_by", { enum: ["llm", "manual", "hybrid"] }).default("llm"),
+  version: integer("version").default(1),
+  isActive: boolean("is_active").default(true),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Case Simulations - Generated realistic scenarios
+export const caseSimulations = pgTable("case_simulations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  skillMapId: varchar("skill_map_id").references(() => skillMaps.id),
+  
+  // Context
+  role: text("role").notNull(),
+  industry: varchar("industry", { enum: SUPPORTED_INDUSTRIES }).notNull(),
+  seniorityLevel: varchar("seniority_level", { 
+    enum: ["entry", "junior", "mid", "senior", "lead", "principal", "executive"] 
+  }).notNull(),
+  targetSkills: text("target_skills").array().notNull(),
+  
+  // Scenario content
+  title: text("title").notNull(),
+  scenarioText: text("scenario_text").notNull(), // The 5-10 min readable scenario
+  context: text("context"), // Additional background
+  deliverables: text("deliverables").array(), // What's expected from the response
+  
+  // Evaluation
+  evaluationRubric: jsonb("evaluation_rubric").$type<{
+    criteria: string;
+    weight: number;
+    scoringGuide: { score: number; description: string }[];
+  }[]>(),
+  
+  // Input requirements
+  expectedInputTypes: varchar("expected_input_types", { 
+    enum: ["text", "file", "link", "mixed"] 
+  }).array().notNull(),
+  timeEstimateMinutes: integer("time_estimate_minutes").default(10),
+  
+  // Metadata
+  difficulty: varchar("difficulty", { enum: ["beginner", "intermediate", "advanced"] }).default("intermediate"),
+  generatedBy: varchar("generated_by", { enum: ["llm", "manual"] }).default("llm"),
+  isActive: boolean("is_active").default(true),
+  usageCount: integer("usage_count").default(0),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Evidence Artifacts - Uploaded/linked verification materials
+export const evidenceArtifacts = pgTable("evidence_artifacts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  cdtProfileId: varchar("cdt_profile_id").references(() => cdtProfiles.id),
+  caseSimulationId: varchar("case_simulation_id").references(() => caseSimulations.id),
+  
+  // Artifact type
+  artifactType: varchar("artifact_type", { 
+    enum: ["file_upload", "external_link", "text_response", "tool_output"] 
+  }).notNull(),
+  
+  // File data (for uploads)
+  fileUrl: text("file_url"),
+  fileName: text("file_name"),
+  fileType: text("file_type"),
+  fileSize: integer("file_size"),
+  
+  // Link data (for external references)
+  externalUrl: text("external_url"),
+  linkType: varchar("link_type", { 
+    enum: ["github", "behance", "dribbble", "linkedin", "portfolio", "drive", "other"] 
+  }),
+  
+  // Text response data
+  textResponse: text("text_response"),
+  
+  // Associated skills being verified
+  targetSkills: text("target_skills").array(),
+  
+  // User context
+  description: text("description"),
+  
+  // Processing status
+  status: varchar("status", { 
+    enum: ["pending", "processing", "evaluated", "rejected"] 
+  }).default("pending"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Evaluation Results - Scoring from evidence/case responses
+export const evaluationResults = pgTable("evaluation_results", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  evidenceArtifactId: varchar("evidence_artifact_id").references(() => evidenceArtifacts.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  
+  // Evaluated skills
+  skillName: text("skill_name").notNull(),
+  
+  // Scores
+  overallScore: real("overall_score").notNull(), // 0-1
+  criteriaScores: jsonb("criteria_scores").$type<{
+    criterion: string;
+    score: number;
+    feedback: string;
+  }[]>(),
+  
+  // Evaluation details
+  strengths: text("strengths").array(),
+  improvements: text("improvements").array(),
+  evaluationNotes: text("evaluation_notes"),
+  
+  // Confidence
+  confidenceLevel: varchar("confidence_level", { 
+    enum: ["low", "medium", "high"] 
+  }),
+  
+  // Evaluation method
+  evaluatedBy: varchar("evaluated_by", { 
+    enum: ["rules", "embeddings", "llm", "hybrid", "manual"] 
+  }).default("hybrid"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Match Results V2 - Deterministic matching between CDT and EDT
+export const matchResultsV2 = pgTable("match_results_v2", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  cdtProfileId: varchar("cdt_profile_id").references(() => cdtProfiles.id).notNull(),
+  edtRoleRealityId: varchar("edt_role_reality_id").references(() => edtRoleRealities.id).notNull(),
+  
+  // Overall match
+  overallMatchScore: real("overall_match_score").notNull(), // 0-1
+  matchTier: varchar("match_tier", { 
+    enum: ["excellent", "strong", "good", "fair", "weak"] 
+  }).notNull(),
+  
+  // Breakdown by dimension
+  skillMatchScore: real("skill_match_score").notNull(),
+  experienceMatchScore: real("experience_match_score").notNull(),
+  cultureMatchScore: real("culture_match_score").notNull(),
+  constraintMatchScore: real("constraint_match_score").notNull(),
+  
+  // Detailed breakdown
+  skillBreakdown: jsonb("skill_breakdown").$type<{
+    skill: string;
+    required: boolean;
+    talentLevel: number;
+    requiredLevel: number;
+    gap: number;
+  }[]>(),
+  
+  // Risk indicators
+  riskFactors: text("risk_factors").array(),
+  dealbreakers: text("dealbreakers").array(),
+  
+  // Positive signals
+  strengthSignals: text("strength_signals").array(),
+  
+  // Matching weights used
+  weightConfig: jsonb("weight_config").$type<{
+    skillWeight: number;
+    experienceWeight: number;
+    cultureWeight: number;
+    constraintWeight: number;
+  }>(),
+  
+  // Status
+  status: varchar("status", { 
+    enum: ["calculated", "reviewed", "shortlisted", "rejected", "archived"] 
+  }).default("calculated"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// ============================================================================
+// V2 INSERT SCHEMAS
+// ============================================================================
+
+export const insertCdtProfileSchema = createInsertSchema(cdtProfiles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCdtSkillSignalSchema = createInsertSchema(cdtSkillSignals).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertEdtProfileSchema = createInsertSchema(edtProfiles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertEdtRoleRealitySchema = createInsertSchema(edtRoleRealities).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertSkillMapSchema = createInsertSchema(skillMaps).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCaseSimulationSchema = createInsertSchema(caseSimulations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertEvidenceArtifactSchema = createInsertSchema(evidenceArtifacts).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertEvaluationResultSchema = createInsertSchema(evaluationResults).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertMatchResultV2Schema = createInsertSchema(matchResultsV2).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// ============================================================================
+// V2 TYPES
+// ============================================================================
+
+export type CdtProfile = typeof cdtProfiles.$inferSelect;
+export type InsertCdtProfile = z.infer<typeof insertCdtProfileSchema>;
+export type CdtSkillSignal = typeof cdtSkillSignals.$inferSelect;
+export type InsertCdtSkillSignal = z.infer<typeof insertCdtSkillSignalSchema>;
+export type EdtProfile = typeof edtProfiles.$inferSelect;
+export type InsertEdtProfile = z.infer<typeof insertEdtProfileSchema>;
+export type EdtRoleReality = typeof edtRoleRealities.$inferSelect;
+export type InsertEdtRoleReality = z.infer<typeof insertEdtRoleRealitySchema>;
+export type SkillMap = typeof skillMaps.$inferSelect;
+export type InsertSkillMap = z.infer<typeof insertSkillMapSchema>;
+export type CaseSimulation = typeof caseSimulations.$inferSelect;
+export type InsertCaseSimulation = z.infer<typeof insertCaseSimulationSchema>;
+export type EvidenceArtifact = typeof evidenceArtifacts.$inferSelect;
+export type InsertEvidenceArtifact = z.infer<typeof insertEvidenceArtifactSchema>;
+export type EvaluationResult = typeof evaluationResults.$inferSelect;
+export type InsertEvaluationResult = z.infer<typeof insertEvaluationResultSchema>;
+export type MatchResultV2 = typeof matchResultsV2.$inferSelect;
+export type InsertMatchResultV2 = z.infer<typeof insertMatchResultV2Schema>;

@@ -1,0 +1,148 @@
+You are a senior product engineer and AI architect.
+We are rebuilding daleel.ai as a new product vision, not extending the old one.
+Ignore previous feature assumptions (especially BIM-only logic).
+Preserve secrets if found, but treat the product as industry-agnostic from day one.
+
+🎯 Product Goal
+Build daleel.ai v2:
+A Career Digital Twin–based talent verification and matching platform that works across AEC, tech, finance, operations, healthcare, and other industries.
+
+The product does NOT rely on CVs alone and does NOT use fixed task libraries.
+
+🧠 Core Concept (Must Be Reflected in Code)
+
+1. Career Digital Twin (Talent Side)
+Create a structured Career Digital Twin (CDT) composed of:
+Role context
+Industry context
+Skill signals (evidence-based)
+Experience tenure patterns
+Cultural/work-style signals
+Constraints & intent
+
+📌 This is data + logic, not a chatbot personality.
+2. Employer Digital Twin (Employer Side)
+Create a parallel Employer Digital Twin (EDT) capturing:
+Company context
+Role reality (not marketing JD)
+Performance expectations
+Cultural environment
+Retention patterns (future-ready)
+
+🔁 Skill Verification Logic (CRITICAL)
+❌ What NOT to do
+No single question per skill
+No static task banks
+No BIM-only workflows
+No CV keyword scoring
+✅ What TO build
+
+Implement a Skill Map Generator that:
+
+Takes:
+Role (e.g., “Senior BIM Engineer”, “Financial Analyst”, “Operations Manager”)
+Industry (AEC, Finance, Tech, etc.)
+Market (optional: Egypt, GCC, Global)
+Dynamically generates a Skill Verification Map:
+
+```
+{
+  "skill": "Multi-disciplinary coordination",
+  "verification_methods": [
+    "Scenario simulation",
+    "Artifact upload",
+    "Tool-assisted task",
+    "Structured reasoning response"
+  ],
+  "expected_output_type": [
+    "short text",
+    "file upload",
+    "spreadsheet",
+    "design/model file",
+    "link"
+  ],
+  "evaluation_criteria": [
+    "decision quality",
+    "completeness",
+    "real-world feasibility"
+  ]
+}
+```
+
+📌 This must be configurable per role + industry, not hardcoded.
+
+🧩 Case Simulation Engine (Scalable Use Cases)
+
+Build a Case Simulation Generator that:
+Generates short, realistic scenarios (5–10 min to read)
+Based on:
+Role
+Industry
+Seniority
+Uses plain business language, not academic or verbose text
+Example:
+“You joined a contractor mid-project. Coordination drawings are delayed and site clashes are increasing. What would you do in your first 48 hours?”
+📎 Evidence & Input Types (Must Support)
+For each skill verification step, allow:
+
+Text response
+File upload (PDF, XLS, images, models)
+External links (Drive, GitHub, Behance, etc.)
+Tool-produced artifacts (uploaded output)
+
+📌 The platform does not execute Revit or Excel,
+but it accepts and evaluates outputs intelligently.
+
+🤖 AI Usage (Cost-Controlled)
+Allowed:
+LLM for:
+Skill map generation
+Case scenario generation
+Explanation & summarization
+
+Deterministic logic for:
+Matching
+Scoring
+Filtering
+
+NOT allowed:
+LLM-only scoring
+Paid APIs by default
+Design AI layer as:
+Orchestrator
+ ├─ Skill Map Generator (LLM-light)
+ ├─ Case Generator (LLM-light)
+ ├─ Evidence Evaluator (rules + embeddings)
+ └─ Matching Engine (deterministic)
+
+🧱 Architecture Expectations
+Monorepo (Node.js / TypeScript preferred)
+Modular services (not microservices)
+Clear AI layer separation
+Easy to extend for new industries
+No BIM-specific assumptions anywhere
+
+🎨 UI / UX Expectations
+Talent UI
+Guided onboarding → role & industry first
+Clear progress through skill verification
+Upload-first, not question-first
+Feedback: “What this signal shows”, not pass/fail
+Employer UI
+Define role reality (not JD upload)
+See skill readiness & risk indicators
+No raw answers, only interpreted signals
+
+Branding
+Professional, neutral, enterprise-ready
+Avoid “HR tech cliché” visuals
+Clean typography, minimal colors
+
+🚀 Output Required from You (Agent)
+New folder structure
+Database schema for CDT & EDT
+Skill Map generation logic
+Case Simulation generator
+Upload-based verification flow
+Matching engine logic
+Modern UI scaffold (Tailwind / shadcn preferred)

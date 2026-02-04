@@ -32,9 +32,13 @@ import EmployerPipeline from "@/pages/employer/pipeline";
 import EmployerSettings from "@/pages/employer/settings";
 import EmployerCandidateComparison from "@/pages/employer/candidate-comparison";
 import EmployerDaleely from "@/pages/employer/daleely";
+import EDTBuilder from "@/pages/employer/edt-builder";
+import MatchResults from "@/pages/employer/match-results";
 import CulturalAssessment from "@/pages/talent/cultural-assessment";
 import RoleVerificationPage from "@/pages/role-verification";
 import AISkillAssessment from "./pages/talent/ai-skill-assessment";
+import CDTBuilder from "@/pages/talent/cdt-builder";
+import SkillVerification from "@/pages/talent/skill-verification";
 import AdminAnalytics from "@/pages/admin/analytics";
 import PrivacyPolicy from "@/pages/privacy";
 import TermsOfService from "@/pages/terms";
@@ -246,6 +250,8 @@ function Router() {
           <Route path="/talent/cultural-assessment" component={CulturalAssessment} />
           <Route path="/talent/role-verification" component={RoleVerificationPage} />
           <Route path="/talent/skill-assessment" component={AISkillAssessment} />
+          <Route path="/talent/cdt-builder" component={CDTBuilder} />
+          <Route path="/talent/skill-verification" component={SkillVerification} />
           <Route path="/career-twin" component={() => <CareerTwinPage user={user} profile={profile} />} />
           <Route path="/ai-insights" component={() => <AIInsightsPage user={user} profile={profile} />} />
           <Route path="/job-matches" component={() => <JobMatchesPage user={user} profile={profile} />} />
@@ -260,6 +266,8 @@ function Router() {
           <Route path="/employer/pipeline" component={EmployerPipeline} />
           <Route path="/employer/settings" component={EmployerSettings} />
           <Route path="/employer/candidate-comparison" component={EmployerCandidateComparison} />
+          <Route path="/employer/edt-builder" component={EDTBuilder} />
+          <Route path="/employer/match-results" component={MatchResults} />
           
           {/* Admin Routes */}
           <Route path="/admin/analytics" component={AdminAnalytics} />

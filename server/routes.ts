@@ -19,6 +19,7 @@ import { processAutodeskSync } from "./autodeskService";
 import skillVerificationRoutes from "./skillVerificationRoutes";
 import roleVerificationRoutes from "./roleVerificationRoutes";
 import aiAssessmentRoutes from "./aiAssessmentRoutes";
+import v2Routes from "./v2Routes";
 
 // Configure multer for file uploads
 const storage_config = multer.memoryStorage(); // Store files in memory for simplicity
@@ -1432,6 +1433,9 @@ Requirements:
   
   // AI Assessment routes (skill assessment and Daleely chatbot)
   app.use("/api/ai", aiAssessmentRoutes);
+
+  // V2 Routes - Industry-agnostic Career Digital Twin platform
+  app.use("/api/v2", v2Routes);
 
   // OAuth routes for external integrations
   app.use("/api/oauth", oauthRoutes);

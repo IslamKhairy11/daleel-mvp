@@ -1,8 +1,8 @@
-# Daleel.ai - AEC Talent Matching Platform
+# Daleel.ai - Industry-Agnostic Career Digital Twin Platform
 
 ## Overview
 
-Daleel.ai is a specialized talent matching platform for the Architecture, Engineering, and Construction (AEC) industry in the MENA region. It facilitates talent discovery by creating "career digital twins" through verified skills and matching them with employers based on technical abilities and cultural fit. The platform's core capabilities include enabling talent to build verified profiles with AI-powered skill assessments, allowing employers to post jobs and find pre-vetted candidates, and offering cultural fit matching via archetype-based assessments. The business vision is to streamline talent acquisition in the AEC sector, leveraging AI for efficient and accurate matching.
+Daleel.ai is an industry-agnostic talent matching platform supporting 12+ industries (technology, finance, healthcare, AEC, operations, manufacturing, retail, energy, consulting, legal, education). It creates "Career Digital Twins" (CDT) for talent and "Employer Digital Twins" (EDT) for companies, enabling evidence-based skill verification and deterministic matching with weighted signals.
 
 ## User Preferences
 
@@ -10,23 +10,25 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (February 2026)
 
-### Streamlined Navigation
-- Removed legacy features: courses, challenges, matched-positions, connectors
-- Simplified talent navigation with focus on Career Twin and Skill Assessment
-- Streamlined employer sidebar with core functionality only (Dashboard, Jobs, AI Matches, Pipeline, Compare)
+### V2 Platform Rebuild - Industry-Agnostic
+- Expanded from AEC-only to 12 industries (technology, finance, healthcare, AEC, operations, manufacturing, retail, energy, consulting, legal, education)
+- New Career Digital Twin (CDT) and Employer Digital Twin (EDT) architecture
+- Upload-first skill verification (evidence artifacts, case simulations)
+- Deterministic matching engine with weighted signals
 
-### AI-Powered Skill Assessment
-- New `/talent/skill-assessment` page with AI-generated use cases
-- LLM generates real-world AEC scenarios for skill verification
-- AI evaluates responses and provides confidence scores, strengths, and improvement areas
-- Strengthens Career Digital Twin with verified credentials
+### New V2 Pages
+- `/talent/cdt-builder` - Career Digital Twin builder with role, work style, constraints, intent tabs
+- `/talent/skill-verification` - AI-generated case simulations with upload-first verification
+- `/employer/edt-builder` - Employer Digital Twin with company profile, culture, role reality
+- `/employer/match-results` - AI match results with signal interpretations
 
-### Daleely AI Chatbot (Employer Interface)
-- LLM-powered chatbot assistant available on all employer pages
-- Explainability layer: explains AI matching scores and decisions
-- Data fetcher: answers questions about candidates, pipeline, and hiring metrics
-- Dashboard RAG: provides actionable insights and recommendations
-- Floating chat interface with suggested questions
+### V2 API Routes (at `/api/v2/*`)
+- Skill maps: `/api/v2/skill-maps/generate` - Dynamic skill map per role/industry/market
+- Cases: `/api/v2/cases/generate` - 5-10 min realistic case simulations
+- Evidence: `/api/v2/evidence/upload`, `/api/v2/evidence/evaluate` - Evidence submission and AI evaluation
+- CDT: `/api/v2/cdt/profile` - Career Digital Twin CRUD
+- EDT: `/api/v2/edt/profile`, `/api/v2/edt/role-reality` - Employer Digital Twin CRUD
+- Matching: `/api/v2/matches/run`, `/api/v2/matches` - Deterministic matching with weighted signals
 
 ## System Architecture
 
