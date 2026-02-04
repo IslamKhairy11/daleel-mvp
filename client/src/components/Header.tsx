@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { LogOut, Settings, User, Brain, Target, Briefcase, ChevronDown, Shield, Sparkles } from "lucide-react";
+import { LogOut, Settings, User, Brain, Target, Briefcase, ChevronDown, Shield, Sparkles, UserCircle, CheckCircle, Building2, Users } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import daleel_logo_white from "@assets/white logo with tagline_1757544749495.png";
 import {
@@ -22,8 +22,8 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
 
   const talentNavItems = [
     { path: "/", label: "Dashboard" },
-    { path: "/career-twin", label: "Career Twin" },
-    { path: "/talent/skill-assessment", label: "Skill Assessment" },
+    { path: "/talent/cdt-builder", label: "Digital Twin" },
+    { path: "/talent/skill-verification", label: "Verify Skills" },
     { path: "/job-matches", label: "Job Matches" },
   ];
 
@@ -93,12 +93,19 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
-                      <Link href="/talent/role-verification">
-                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-role-verification">
-                          <Shield className="h-4 w-4 mr-2" />
-                          Role Verification
+                      <Link href="/career-twin">
+                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-career-twin">
+                          <UserCircle className="h-4 w-4 mr-2" />
+                          Legacy Career Twin
                         </DropdownMenuItem>
                       </Link>
+                      <Link href="/talent/skill-assessment">
+                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-skill-assessment">
+                          <CheckCircle className="h-4 w-4 mr-2" />
+                          Legacy Skill Assessment
+                        </DropdownMenuItem>
+                      </Link>
+                      <DropdownMenuSeparator />
                       <Link href="/talent/cultural-assessment">
                         <DropdownMenuItem className="cursor-pointer" data-testid="menu-cultural-assessment">
                           <Target className="h-4 w-4 mr-2" />
@@ -109,12 +116,6 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
                         <DropdownMenuItem className="cursor-pointer" data-testid="menu-ai-insights">
                           <Brain className="h-4 w-4 mr-2" />
                           AI Insights
-                        </DropdownMenuItem>
-                      </Link>
-                      <Link href="/career-plan">
-                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-career-plan">
-                          <Sparkles className="h-4 w-4 mr-2" />
-                          Career Plan
                         </DropdownMenuItem>
                       </Link>
                       <DropdownMenuSeparator />

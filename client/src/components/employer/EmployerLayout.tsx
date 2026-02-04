@@ -10,7 +10,9 @@ import {
   ChevronLeft,
   ChevronRight,
   BarChart3,
-  Sparkles
+  Sparkles,
+  Building2,
+  Target
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -26,7 +28,9 @@ interface EmployerLayoutProps {
 const navItems = [
   { href: "/employer/daleely", icon: Sparkles, label: "Daleely AI", isSpecial: true },
   { href: "/employer/dashboard", icon: LayoutDashboard, label: "Dashboard" },
+  { href: "/employer/edt-builder", icon: Building2, label: "Company Twin" },
   { href: "/employer/job-posts", icon: Briefcase, label: "Job Posts" },
+  { href: "/employer/match-results", icon: Target, label: "Match Results" },
   { href: "/employer/ai-matches", icon: Brain, label: "AI Matches" },
   { href: "/employer/pipeline", icon: Kanban, label: "Pipeline" },
   { href: "/employer/candidate-comparison", icon: BarChart3, label: "Compare" },
