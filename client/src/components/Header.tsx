@@ -28,9 +28,9 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
   ];
 
   const employerNavItems = [
+    { path: "/employer/campaigns", label: "Campaigns" },
     { path: "/employer/dashboard", label: "Dashboard" },
     { path: "/employer/job-posts", label: "Jobs" },
-    { path: "/employer/ai-matches", label: "AI Matches" },
     { path: "/employer/pipeline", label: "Pipeline" },
   ];
 

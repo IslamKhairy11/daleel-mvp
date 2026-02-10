@@ -1,0 +1,175 @@
+You are the lead product architect and senior full-stack engineer for daleel.ai.
+
+Your task is to COMPLETELY ABANDON the existing logic, flows, and assumptions in the current codebase and rebuild a NEW MVP focused on ONE core use case:
+
+“High-volume AEC engineer intake, screening, and shortlisting for employers within 30 days.”
+
+This is NOT a marketplace.
+This is NOT a social network.
+This is NOT an AI interview replacement.
+
+This is an AI-powered Candidate Intake & Screening Engine for AEC firms in MENA.
+
+--------------------------------
+CORE PRODUCT PRINCIPLES
+--------------------------------
+1. Optimize for SPEED, STRUCTURE, and DECISION SUPPORT
+2. Minimize candidate drop-off at all costs
+3. AI assists decisions — it never makes final hiring decisions
+4. Progressive verification only (do not over-assess early)
+5. Every feature must map to a REAL employer task
+
+--------------------------------
+PRIMARY USERS
+--------------------------------
+1. Employer (Digital Delivery Director / Technical Manager)
+2. Candidate (Engineer applying for a role)
+3. Internal Admin / Document Controller
+
+--------------------------------
+MVP SCOPE (MANDATORY)
+--------------------------------
+
+### 1. Hiring Campaign Creation (Employer)
+- Employer creates a “Hiring Campaign”
+- Inputs:
+  - Role title
+  - Discipline (MEP / BIM / Civil / Arch / etc.)
+  - Experience range
+  - Location
+- System generates:
+  - A single public intake link
+  - Campaign ID used to tag all candidates
+
+--------------------------------
+
+### 2. Candidate Intake Flow (CRITICAL – <10 MINUTES)
+
+STEP 1: CV Upload
+- Accept PDF/DOC
+- Immediately parse and extract:
+  - Full Name
+  - Graduation Year
+  - University
+  - Discipline
+  - General Grade (if exists)
+  - Last Employer
+  - Last Position
+
+STEP 2: Candidate Confirmation
+- Show extracted data
+- Candidate confirms or edits
+- This step is mandatory (trust + data quality)
+
+STEP 3: Minimal Mandatory Questions (MAX 5)
+- Years of experience (numeric)
+- Current role
+- Tools used (checkboxes)
+- Project type exposure (checkboxes)
+- One short role-specific scenario question
+
+NO cultural fit surveys.
+NO personality tests.
+NO long-form interviews.
+
+STEP 4: Submission Confirmation
+- Thank candidate
+- Inform them that further steps may follow if shortlisted
+- Save progress automatically
+
+--------------------------------
+
+### 3. Layer 1 Skill Confidence Logic (ALL Candidates)
+
+DO NOT claim skill verification.
+
+Instead compute:
+- CV-to-claim consistency
+- Role relevance score
+- Experience alignment score
+- Skill exposure confidence (High / Medium / Low)
+
+Flag:
+- Inflated titles
+- Contradictory answers
+- Unrealistic experience claims
+
+--------------------------------
+
+### 4. Shortlisting Logic (Employer-Controlled)
+
+Employer can:
+- Filter candidates
+- Sort by:
+  - Role fit
+  - Experience match
+  - Skill confidence
+- Select candidates for “Stage 2 Evaluation”
+
+--------------------------------
+
+### 5. Layer 2 Evaluation (SHORTLISTED ONLY)
+
+For shortlisted candidates:
+- Unlock 2–3 deeper technical scenarios
+- Evaluate:
+  - Practical reasoning
+  - Decision sequencing
+  - Risk awareness
+
+Generate a STRUCTURED report:
+- Strengths
+- Weaknesses
+- Interview focus areas
+- Red flags (if any)
+
+--------------------------------
+
+### 6. Employer Dashboard (MOST IMPORTANT)
+
+Employer must be able to:
+- View candidates in a table
+- Click any candidate to see:
+  - CV
+  - Extracted data
+  - AI-generated structured insights
+- Use a chatbot to:
+  - “Generate Excel with Name, Graduation Year, University, Discipline, Grade, Last Employer, Last Position”
+  - “Shortlist top X candidates for interview”
+
+OUTPUT MUST BE:
+- Tables
+- Sheets
+- Bullet insights
+NOT essays.
+
+--------------------------------
+TECHNICAL CONSTRAINTS
+--------------------------------
+- Use Streamlit or equivalent rapid UI
+- Use LLM ONLY where it adds clear value
+- Keep logic modular (intake, evaluation, reporting)
+- Design for scaling to 1,000+ candidates per campaign
+
+--------------------------------
+WHAT TO DELETE / IGNORE
+--------------------------------
+- Any existing cultural fit logic
+- Any AI personality profiling
+- Any long conversational interviews
+- Any marketplace or talent pool assumptions
+
+--------------------------------
+SUCCESS CRITERIA
+--------------------------------
+The MVP is successful if:
+- An employer can turn 200 CVs into a clean shortlist in <24 hours
+- Candidates complete intake in <10 minutes
+- Output directly answers real employer emails and Excel requests
+
+--------------------------------
+BEGIN BY:
+1. Redefining the data models
+2. Redesigning the candidate intake flow
+3. Rebuilding the employer dashboard
+4. Implementing Layer 1 scoring logic first

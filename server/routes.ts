@@ -20,6 +20,7 @@ import skillVerificationRoutes from "./skillVerificationRoutes";
 import roleVerificationRoutes from "./roleVerificationRoutes";
 import aiAssessmentRoutes from "./aiAssessmentRoutes";
 import v2Routes from "./v2Routes";
+import { registerCampaignRoutes } from "./campaignRoutes";
 
 // Configure multer for file uploads
 const storage_config = multer.memoryStorage(); // Store files in memory for simplicity
@@ -139,6 +140,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register AI and sync routes
   registerAIRoutes(app);
+  
+  // Register campaign/intake routes
+  registerCampaignRoutes(app);
   
   // Health check endpoint
   app.get("/api/health", async (req, res) => {

@@ -34,11 +34,14 @@ import EmployerCandidateComparison from "@/pages/employer/candidate-comparison";
 import EmployerDaleely from "@/pages/employer/daleely";
 import EDTBuilder from "@/pages/employer/edt-builder";
 import MatchResults from "@/pages/employer/match-results";
+import CampaignsPage from "@/pages/employer/campaigns";
+import CampaignDetailPage from "@/pages/employer/campaign-detail";
 import CulturalAssessment from "@/pages/talent/cultural-assessment";
 import RoleVerificationPage from "@/pages/role-verification";
 import AISkillAssessment from "./pages/talent/ai-skill-assessment";
 import CDTBuilder from "@/pages/talent/cdt-builder";
 import SkillVerification from "@/pages/talent/skill-verification";
+import IntakePage from "@/pages/intake";
 import AdminAnalytics from "@/pages/admin/analytics";
 import PrivacyPolicy from "@/pages/privacy";
 import TermsOfService from "@/pages/terms";
@@ -126,6 +129,7 @@ function Router() {
   };
 
   const publicRoutes = ['/', '/about', '/contact', '/privacy', '/terms'];
+  const isIntakeRoute = location.startsWith('/apply/');
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -139,13 +143,13 @@ function Router() {
           setUser(data.user);
           setProfile(data.profile);
         } else {
-          if (!isAdminRoute && !publicRoutes.includes(location)) {
+          if (!isAdminRoute && !isIntakeRoute && !publicRoutes.includes(location)) {
             setLocation('/');
           }
         }
       } catch (error) {
         console.error('Failed to check authentication:', error);
-        if (!isAdminRoute && !publicRoutes.includes(location)) {
+        if (!isAdminRoute && !isIntakeRoute && !publicRoutes.includes(location)) {
           setLocation('/');
         }
       } finally {
@@ -228,7 +232,7 @@ function Router() {
 
   return (
     <div className="min-h-screen bg-background">
-      {!isAdminRoute && (
+      {!isAdminRoute && !isIntakeRoute && (
         <Header 
           user={user} 
           profile={profile}
@@ -245,6 +249,7 @@ function Router() {
           <Route path="/privacy" component={PrivacyPolicy} />
           <Route path="/terms" component={TermsOfService} />
           <Route path="/p/:username" component={PublicProfilePage} />
+          <Route path="/apply/:slug" component={IntakePage} />
           
           {/* Talent Routes - Streamlined */}
           <Route path="/talent/cultural-assessment" component={CulturalAssessment} />
@@ -258,7 +263,9 @@ function Router() {
           <Route path="/career-plan" component={() => <CareerPlanPage user={user} profile={profile} />} />
           <Route path="/settings" component={() => <SettingsPage user={user} profile={profile} />} />
           
-          {/* Employer Routes - Streamlined with Daleely AI */}
+          {/* Employer Routes */}
+          <Route path="/employer/campaigns" component={CampaignsPage} />
+          <Route path="/employer/campaigns/:id" component={CampaignDetailPage} />
           <Route path="/employer/daleely" component={EmployerDaleely} />
           <Route path="/employer/dashboard" component={EmployerDashboardNew} />
           <Route path="/employer/job-posts" component={EmployerJobPosts} />

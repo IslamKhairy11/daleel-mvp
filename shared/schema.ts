@@ -1435,7 +1435,118 @@ export const insertMatchResultV2Schema = createInsertSchema(matchResultsV2).omit
 });
 
 // ============================================================================
-// V2 TYPES
+// V3 - AEC CANDIDATE INTAKE & SCREENING ENGINE
+// ============================================================================
+
+export const campaigns = pgTable("campaigns", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employerId: varchar("employer_id").references(() => users.id).notNull(),
+  title: text("title").notNull(),
+  slug: text("slug").notNull().unique(),
+  discipline: varchar("discipline", { enum: ["mep", "bim", "civil", "architectural", "structural", "electrical", "mechanical", "plumbing", "fire_protection", "sustainability", "project_management", "other"] }).notNull(),
+  experienceMin: integer("experience_min"),
+  experienceMax: integer("experience_max"),
+  location: text("location"),
+  description: text("description"),
+  requiredTools: text("required_tools").array(),
+  projectTypes: text("project_types").array(),
+  scenarioQuestion: text("scenario_question"),
+  status: varchar("status", { enum: ["active", "paused", "closed"] }).notNull().default("active"),
+  candidateCount: integer("candidate_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const candidates = pgTable("candidates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  campaignId: varchar("campaign_id").references(() => campaigns.id).notNull(),
+  fullName: text("full_name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  cvFileUrl: text("cv_file_url"),
+  parsedCv: jsonb("parsed_cv").$type<{
+    fullName?: string;
+    graduationYear?: number;
+    university?: string;
+    discipline?: string;
+    generalGrade?: string;
+    lastEmployer?: string;
+    lastPosition?: string;
+    yearsExperience?: number;
+    skills?: string[];
+    certifications?: string[];
+    projectHistory?: Array<{
+      name?: string;
+      role?: string;
+      year?: number;
+      tools?: string[];
+    }>;
+  }>(),
+  confirmedData: jsonb("confirmed_data").$type<{
+    fullName?: string;
+    graduationYear?: number;
+    university?: string;
+    discipline?: string;
+    generalGrade?: string;
+    lastEmployer?: string;
+    lastPosition?: string;
+  }>(),
+  intakeResponses: jsonb("intake_responses").$type<{
+    yearsExperience?: number;
+    currentRole?: string;
+    toolsUsed?: string[];
+    projectTypes?: string[];
+    scenarioAnswer?: string;
+  }>(),
+  layer1Scores: jsonb("layer1_scores").$type<{
+    overall: number;
+    cvConsistency: number;
+    roleRelevance: number;
+    experienceAlignment: number;
+    skillConfidence: string;
+    flags: string[];
+  }>(),
+  layer2Assessment: jsonb("layer2_assessment").$type<{
+    scenarios: Array<{
+      question: string;
+      answer: string;
+      score: number;
+    }>;
+    report: {
+      strengths: string[];
+      weaknesses: string[];
+      interviewFocusAreas: string[];
+      redFlags: string[];
+    };
+    overallScore: number;
+    completedAt: string;
+  }>(),
+  status: varchar("status", { enum: ["applied", "screened", "shortlisted", "advanced", "rejected"] }).notNull().default("applied"),
+  employerNotes: text("employer_notes"),
+  submittedAt: timestamp("submitted_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertCampaignSchema = createInsertSchema(campaigns).omit({
+  id: true,
+  candidateCount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCandidateSchema = createInsertSchema(candidates).omit({
+  id: true,
+  submittedAt: true,
+  updatedAt: true,
+});
+
+export type Campaign = typeof campaigns.$inferSelect;
+export type InsertCampaign = z.infer<typeof insertCampaignSchema>;
+export type Candidate = typeof candidates.$inferSelect;
+export type InsertCandidate = z.infer<typeof insertCandidateSchema>;
+
+// ============================================================================
+// V2 TYPES (Legacy)
 // ============================================================================
 
 export type CdtProfile = typeof cdtProfiles.$inferSelect;

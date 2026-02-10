@@ -4,13 +4,15 @@ import {
   users, profiles, talentData, employerData, assessmentSessions, jobPostings,
   syncEvents, aiMatchResults, skillGapAnalysis, culturalAssessments, userIntegrations, userSettings,
   activityInsights, analyticsSessions, analyticsPageViews, analyticsEvents, adminUsers, autodeskCareerSignals,
+  campaigns, candidates,
   type User, type InsertUser, type Profile, type TalentData, type EmployerData,
   type AssessmentSession, type JobPosting, type SyncEvent, type AiMatchResult, type SkillGapAnalysisRecord,
   type CulturalAssessment, type InsertCulturalAssessment, type UserIntegration, type InsertUserIntegration,
   type UserSettings, type ActivityInsight, type InsertActivityInsight,
   type AnalyticsSession, type AnalyticsPageView, type AnalyticsEvent, type AdminUser,
   type InsertAnalyticsSession, type InsertAnalyticsPageView, type InsertAnalyticsEvent, type InsertAdminUser,
-  type AutodeskCareerSignals, type InsertAutodeskCareerSignals
+  type AutodeskCareerSignals, type InsertAutodeskCareerSignals,
+  type Campaign, type InsertCampaign, type Candidate, type InsertCandidate
 } from "@shared/schema";
 import { eq, and, desc, gte, lte, sql, count } from "drizzle-orm";
 import bcrypt from "bcrypt";
@@ -155,6 +157,20 @@ export interface IStorage {
   // Autodesk career signals
   upsertAutodeskCareerSignals(data: InsertAutodeskCareerSignals): Promise<AutodeskCareerSignals>;
   getAutodeskCareerSignals(userId: string): Promise<AutodeskCareerSignals | undefined>;
+
+  // Campaigns
+  createCampaign(data: InsertCampaign): Promise<Campaign>;
+  getCampaignsByEmployer(employerId: string): Promise<Campaign[]>;
+  getCampaignById(campaignId: string): Promise<Campaign | undefined>;
+  getCampaignBySlug(slug: string): Promise<Campaign | undefined>;
+  updateCampaign(campaignId: string, updates: Partial<Campaign>): Promise<Campaign>;
+
+  // Candidates
+  createCandidate(data: InsertCandidate): Promise<Candidate>;
+  getCandidatesByCampaign(campaignId: string): Promise<Candidate[]>;
+  getCandidateById(candidateId: string): Promise<Candidate | undefined>;
+  updateCandidate(candidateId: string, updates: Partial<Candidate>): Promise<Candidate>;
+  getCandidateCountByCampaign(campaignId: string): Promise<number>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -871,6 +887,55 @@ export class DrizzleStorage implements IStorage {
       .orderBy(desc(autodeskCareerSignals.syncedAt))
       .limit(1);
     return signals;
+  }
+
+  async createCampaign(data: InsertCampaign): Promise<Campaign> {
+    const [campaign] = await db.insert(campaigns).values(data as any).returning();
+    return campaign;
+  }
+
+  async getCampaignsByEmployer(employerId: string): Promise<Campaign[]> {
+    return db.select().from(campaigns).where(eq(campaigns.employerId, employerId)).orderBy(desc(campaigns.createdAt));
+  }
+
+  async getCampaignById(campaignId: string): Promise<Campaign | undefined> {
+    const [campaign] = await db.select().from(campaigns).where(eq(campaigns.id, campaignId));
+    return campaign;
+  }
+
+  async getCampaignBySlug(slug: string): Promise<Campaign | undefined> {
+    const [campaign] = await db.select().from(campaigns).where(eq(campaigns.slug, slug));
+    return campaign;
+  }
+
+  async updateCampaign(campaignId: string, updates: Partial<Campaign>): Promise<Campaign> {
+    const [campaign] = await db.update(campaigns).set({ ...updates, updatedAt: new Date() } as any).where(eq(campaigns.id, campaignId)).returning();
+    return campaign;
+  }
+
+  async createCandidate(data: InsertCandidate): Promise<Candidate> {
+    const [candidate] = await db.insert(candidates).values(data as any).returning();
+    await db.update(campaigns).set({ candidateCount: sql`candidate_count + 1` } as any).where(eq(campaigns.id, data.campaignId));
+    return candidate;
+  }
+
+  async getCandidatesByCampaign(campaignId: string): Promise<Candidate[]> {
+    return db.select().from(candidates).where(eq(candidates.campaignId, campaignId)).orderBy(desc(candidates.submittedAt));
+  }
+
+  async getCandidateById(candidateId: string): Promise<Candidate | undefined> {
+    const [candidate] = await db.select().from(candidates).where(eq(candidates.id, candidateId));
+    return candidate;
+  }
+
+  async updateCandidate(candidateId: string, updates: Partial<Candidate>): Promise<Candidate> {
+    const [candidate] = await db.update(candidates).set({ ...updates, updatedAt: new Date() } as any).where(eq(candidates.id, candidateId)).returning();
+    return candidate;
+  }
+
+  async getCandidateCountByCampaign(campaignId: string): Promise<number> {
+    const [result] = await db.select({ count: count() }).from(candidates).where(eq(candidates.campaignId, campaignId));
+    return result?.count || 0;
   }
 }
 
