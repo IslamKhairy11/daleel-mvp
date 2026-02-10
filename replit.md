@@ -1,8 +1,10 @@
-# Daleel.ai - Industry-Agnostic Career Digital Twin Platform
+# Daleel.ai - AEC Candidate Intake & Screening Engine
 
 ## Overview
 
-Daleel.ai is an industry-agnostic talent matching platform supporting 12+ industries (technology, finance, healthcare, AEC, operations, manufacturing, retail, energy, consulting, legal, education). It creates "Career Digital Twins" (CDT) for talent and "Employer Digital Twins" (EDT) for companies, enabling evidence-based skill verification and deterministic matching with weighted signals.
+Daleel.ai is a focused AEC (Architecture, Engineering, Construction) candidate intake and screening platform. Employers create hiring campaigns with public intake links, screen high-volume candidates through AI-powered Layer 1 skill confidence scoring (CV consistency, role relevance, experience alignment), and conduct deeper Layer 2 technical evaluations for shortlisted candidates only.
+
+Core flow: Employer creates campaign → shares public link → candidates complete <10 min intake (CV upload → confirm → 5 questions → submit) → employer reviews candidates in table view with filtering/sorting → shortlists → triggers Layer 2 scenarios → makes hiring decisions.
 
 ## User Preferences
 
@@ -10,89 +12,83 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (February 2026)
 
-### V2 Platform Rebuild - Industry-Agnostic
-- Expanded from AEC-only to 12 industries (technology, finance, healthcare, AEC, operations, manufacturing, retail, energy, consulting, legal, education)
-- New Career Digital Twin (CDT) and Employer Digital Twin (EDT) architecture
-- Upload-first skill verification (evidence artifacts, case simulations)
-- Deterministic matching engine with weighted signals
+### AEC Intake & Screening Rebuild
+- Pivoted from v2 multi-industry CDT/EDT to focused AEC intake/screening use case
+- New `campaigns` and `candidates` database tables with proper enums
+- Public intake flow at `/apply/:slug` (no auth required)
+- Layer 1 deterministic scoring: CV consistency, role relevance, experience alignment, skill confidence
+- Layer 2 AI-powered technical scenario evaluation for shortlisted candidates
+- Employer campaign management with candidate table, filtering, sorting, status management
+- Updated navigation: Campaigns as primary employer feature
 
-### New V2 Pages
-- `/talent/cdt-builder` - Career Digital Twin builder with role, work style, constraints, intent tabs
-- `/talent/skill-verification` - AI-generated case simulations with upload-first verification
-- `/employer/edt-builder` - Employer Digital Twin with company profile, culture, role reality
-- `/employer/match-results` - AI match results with signal interpretations
+### Key Routes
+- `/apply/:slug` - Public candidate intake (no auth, no header)
+- `/employer/campaigns` - Campaign list with create dialog
+- `/employer/campaigns/:id` - Campaign detail with candidate table
 
-### V2 API Routes (at `/api/v2/*`)
-- Skill maps: `/api/v2/skill-maps/generate` - Dynamic skill map per role/industry/market
-- Cases: `/api/v2/cases/generate` - 5-10 min realistic case simulations
-- Evidence: `/api/v2/evidence/upload`, `/api/v2/evidence/evaluate` - Evidence submission and AI evaluation
-- CDT: `/api/v2/cdt/profile` - Career Digital Twin CRUD
-- EDT: `/api/v2/edt/profile`, `/api/v2/edt/role-reality` - Employer Digital Twin CRUD
-- Matching: `/api/v2/matches/run`, `/api/v2/matches` - Deterministic matching with weighted signals
+### API Routes
+- `POST /api/campaigns` - Create campaign
+- `GET /api/campaigns` - List employer campaigns
+- `GET /api/campaigns/:id` - Get campaign details
+- `GET /api/campaigns/:id/candidates` - List campaign candidates
+- `GET /api/campaigns/public/:slug` - Public campaign info for intake
+- `POST /api/campaigns/:slug/apply` - Submit candidate application (multipart with CV)
+- `POST /api/candidates/:id/shortlist` - Shortlist candidate
+- `POST /api/candidates/:id/reject` - Reject candidate
+- `PATCH /api/candidates/:id` - Update candidate (notes)
+- `POST /api/candidates/:id/generate-layer2` - Generate Layer 2 scenarios
+- `POST /api/candidates/:id/submit-layer2` - Submit and evaluate Layer 2 responses
 
 ## System Architecture
 
 ### UI/UX Decisions
-The platform features a modern, clean teal-white theme with consistent branding across all pages. It utilizes Shadcn/ui (built on Radix UI) for components, Tailwind CSS for styling, and Poppins/DM Sans for typography. Key UI elements include:
-- Dynamic role-based navigation
-- Visual progress indicators for career digital twin completeness
-- Employer Dashboard with KPI widgets, AI Matches, and Kanban pipeline
-- Daleely AI chatbot floating button on all employer pages
+Modern teal-white theme with Shadcn/ui components, Tailwind CSS styling. Key UI elements:
+- Public intake: clean 4-step wizard (CV upload → confirm data → quick questions → review & submit)
+- Employer campaigns: sortable/filterable candidate table, status counts, candidate detail drawer
+- Layer 1 scores displayed as percentages with confidence badges (High/Medium/Low)
+- Layer 2 evaluation reports with strengths, weaknesses, interview focus areas
 
-### Technical Implementations
-- **Frontend**: React + TypeScript, Vite for dev, Wouter for routing, React Query for server state
+### Technical Stack
+- **Frontend**: React + TypeScript, Vite, Wouter routing, React Query
 - **Backend**: Express.js with TypeScript, RESTful APIs
-- **AI Integration**: Replit AI Integrations (OpenAI-compatible) for LLM features
-- **Authentication**: Custom bcrypt + PostgreSQL session storage
-- **File uploads**: Multer for CVs and documents
+- **AI Integration**: Replit AI Integrations (OpenAI-compatible) for Layer 2 evaluation
+- **Authentication**: Custom bcrypt + PostgreSQL session storage (intake routes are public)
+- **File uploads**: Multer for CV files (stored in `/uploads/intake-cvs/`)
+- **Database**: PostgreSQL with Drizzle ORM
 
-### Feature Specifications
+### AEC Domain
+- 12 disciplines: MEP, BIM, Civil, Architectural, Structural, Electrical, Mechanical, Plumbing, Fire Protection, Sustainability, Project Management, Other
+- 24 common AEC tools (Revit, AutoCAD, Navisworks, etc.)
+- 14 project types (Commercial, Residential, Healthcare, etc.)
 
-#### AI Skill Assessment System
-- **Skill Selection**: 8 AEC skills (Revit, AutoCAD, BIM Coordination, Structural Analysis, MEP Design, Project Management, Sustainability, Clash Detection)
-- **Use Case Generation**: LLM creates scenario, context, expected deliverables, evaluation criteria
-- **Response Evaluation**: LLM scores response (0-1), assigns confidence level, provides feedback
-- **API Routes**: `/api/ai/generate-use-case`, `/api/ai/evaluate-response`
-
-#### Daleely Chatbot System
-- **Query Processing**: `/api/ai/daleely/query` - General questions about hiring, candidates, platform
-- **Match Explanation**: `/api/ai/daleely/explain-match` - Detailed explanations of AI match scores
-- **Insights Generation**: `/api/ai/daleely/insights` - Actionable hiring recommendations
-- **Context-Aware**: Receives current page, selected candidates, active job posting
-
-#### Career Digital Twin System
-Comprehensive profiles with 15+ sections, AI-powered CV parsing, and discipline classification.
-
-#### Role-Based Verification
-- 5 signal types: Scenario (35%), Evidence (25%), Self-report (15%), Behavioral (15%), Market Calibration (10%)
-- Cultural fit scoring with normalized vectors
-- Role benchmarks for AEC positions
+### Candidate Status Flow
+`applied` → `screened` (after Layer 1) → `shortlisted` (employer action) → `advanced` (after Layer 2) → `rejected` (employer action at any stage)
 
 ### Key Files
-- `server/aiAssessmentRoutes.ts` - AI skill assessment and Daleely chatbot endpoints
-- `client/src/pages/talent/ai-skill-assessment.tsx` - Talent skill assessment UI
-- `client/src/components/employer/DaleelyChatbot.tsx` - Daleely chatbot component
-- `server/roleVerificationRoutes.ts` - Role-based verification API
-- `server/roleBasedVerificationEngine.ts` - Verification scoring logic
-
-### AI Layer Architecture
-The platform uses Replit AI Integrations for LLM features (OpenAI-compatible, billed to credits):
-- GPT-5.2 for use case generation, response evaluation, and chatbot
-- No separate API key required - managed by Replit
-
-Legacy Python AI layer (`/ai_layer`) available for deterministic matching but not currently active.
+- `shared/schema.ts` - Database schema with campaigns and candidates tables
+- `server/storage.ts` - Storage interface and CRUD operations
+- `server/campaignRoutes.ts` - All campaign and candidate API routes
+- `server/intakeCvParser.ts` - CV text extraction (PDF support)
+- `server/layer1Scoring.ts` - Deterministic Layer 1 skill confidence scoring
+- `server/layer2Evaluation.ts` - AI-powered Layer 2 scenario generation and evaluation
+- `client/src/pages/intake.tsx` - Public candidate intake 4-step flow
+- `client/src/pages/employer/campaigns.tsx` - Campaign list and create dialog
+- `client/src/pages/employer/campaign-detail.tsx` - Campaign detail with candidate table and drawer
+- `client/src/components/employer/EmployerLayout.tsx` - Employer sidebar navigation
 
 ### Database Schema
 - PostgreSQL with Drizzle ORM
-- UUID primary keys, JSONB for flexible data (verifiedSkills, careerDigitalTwin)
-- Tables: users, profiles, talentData, employerData, roles, roleSkills, culturalTraits, etc.
+- UUID primary keys for campaigns and candidates
+- JSONB fields for parsedCv, confirmedData, intakeResponses, layer1Scores, layer2Assessment
+- Enum types for AEC disciplines and candidate statuses
+- Legacy tables (users, profiles, talentData, employerData) still exist
 
 ## External Dependencies
 
-- **Replit AI Integrations**: OpenAI-compatible LLM access (GPT-5.2) for AI features
-- **PostgreSQL**: Primary database for all application data
+- **Replit AI Integrations**: OpenAI-compatible LLM access for Layer 2 evaluation
+- **PostgreSQL**: Primary database
 - **Multer**: File upload middleware for CVs
-- **pdf-parse**: PDF text extraction for CV processing
+- **pdf-parse**: PDF text extraction
 - **Shadcn/ui + Radix UI**: Component library
 - **React Query**: Server state management
 - **Drizzle ORM**: Database ORM
