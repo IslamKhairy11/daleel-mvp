@@ -12,12 +12,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { 
   ArrowLeft, Copy, Search, Filter, CheckCircle, XCircle, 
-  ChevronUp, ChevronDown, FileText, Brain, Star, AlertTriangle, Loader2 
+  ChevronUp, ChevronDown, FileText, Brain, Star, AlertTriangle, Loader2, Download
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
+import * as XLSX from "xlsx";
 
 export default function CampaignDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -94,6 +96,70 @@ export default function CampaignDetailPage() {
     return acc;
   }, {});
 
+  const buildExportRows = (data: any[]) => {
+    return data.map((c: any) => ({
+      "Full Name": c.fullName || "",
+      "Email": c.email || "",
+      "Phone": c.phone || "",
+      "Discipline": c.confirmedData?.discipline || c.parsedCv?.discipline || "",
+      "University": c.confirmedData?.university || "",
+      "Graduation Year": c.confirmedData?.graduationYear || "",
+      "Grade": c.confirmedData?.generalGrade || "",
+      "Last Employer": c.confirmedData?.lastEmployer || "",
+      "Last Position": c.confirmedData?.lastPosition || "",
+      "Years of Experience": c.intakeResponses?.yearsExperience || "",
+      "Current Role": c.intakeResponses?.currentRole || "",
+      "Tools Used": c.intakeResponses?.toolsUsed?.join(", ") || "",
+      "Project Types": c.intakeResponses?.projectTypes?.join(", ") || "",
+      "Overall Score (%)": c.layer1Scores?.overall ? (c.layer1Scores.overall * 100).toFixed(0) : "",
+      "CV Consistency (%)": c.layer1Scores?.cvConsistency ? (c.layer1Scores.cvConsistency * 100).toFixed(0) : "",
+      "Role Relevance (%)": c.layer1Scores?.roleRelevance ? (c.layer1Scores.roleRelevance * 100).toFixed(0) : "",
+      "Experience Alignment (%)": c.layer1Scores?.experienceAlignment ? (c.layer1Scores.experienceAlignment * 100).toFixed(0) : "",
+      "Skill Confidence": c.layer1Scores?.skillConfidence || "",
+      "Flags": c.layer1Scores?.flags?.join("; ") || "",
+      "Status": c.status || "",
+      "Layer 2 Score": c.layer2Assessment?.overallScore || "",
+      "Employer Notes": c.employerNotes || "",
+      "Applied Date": c.submittedAt ? new Date(c.submittedAt).toLocaleDateString() : "",
+    }));
+  };
+
+  const exportCSV = () => {
+    const rows = buildExportRows(filtered);
+    if (rows.length === 0) { toast({ title: "No candidates to export" }); return; }
+    const headers = Object.keys(rows[0]);
+    const csvContent = [
+      headers.join(","),
+      ...rows.map(row => headers.map(h => {
+        const val = String((row as any)[h] ?? "");
+        return val.includes(",") || val.includes('"') || val.includes("\n")
+          ? `"${val.replace(/"/g, '""')}"` : val;
+      }).join(","))
+    ].join("\n");
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${(campaign as any)?.title || "campaign"}_candidates.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "CSV exported successfully" });
+  };
+
+  const exportXLSX = () => {
+    const rows = buildExportRows(filtered);
+    if (rows.length === 0) { toast({ title: "No candidates to export" }); return; }
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const colWidths = Object.keys(rows[0]).map(key => ({
+      wch: Math.max(key.length, ...rows.map(r => String((r as any)[key] ?? "").length).slice(0, 50)) + 2
+    }));
+    ws["!cols"] = colWidths;
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Candidates");
+    XLSX.writeFile(wb, `${(campaign as any)?.title || "campaign"}_candidates.xlsx`);
+    toast({ title: "XLSX exported successfully" });
+  };
+
   const copyLink = () => {
     if (campaign) {
       navigator.clipboard.writeText(`${window.location.origin}/apply/${(campaign as any).slug}`);
@@ -133,6 +199,19 @@ export default function CampaignDetailPage() {
               <span>· {(candidates as any[]).length} candidates</span>
             </div>
           </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline"><Download className="h-4 w-4 mr-2" /> Export</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={exportCSV}>
+                <FileText className="h-4 w-4 mr-2" /> Export as CSV
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={exportXLSX}>
+                <FileText className="h-4 w-4 mr-2" /> Export as XLSX
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button variant="outline" onClick={copyLink}><Copy className="h-4 w-4 mr-2" /> Copy Link</Button>
         </div>
 
