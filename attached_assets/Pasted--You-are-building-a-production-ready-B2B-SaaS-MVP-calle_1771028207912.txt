@@ -1,0 +1,416 @@
+
+
+
+You are building a production-ready B2B SaaS MVP called **daleel**.
+
+Daleel is a **Verified Talent Justification Engine** that replaces static resumes with structured skill validation, adaptive assessment, and potential scoring.
+
+The system must be modular, scalable, API-first, and multi-tenant ready. Do NOT overfit to one company. Do NOT hardcode logic. Do NOT build a chatbot interface.
+
+---
+
+# 1️⃣ TECH STACK
+
+Backend:
+
+* Python 3.11
+* FastAPI
+* Supabase (Postgres + Auth + Storage)
+* pgvector
+* Hugging Face Inference API
+* sentence-transformers
+* Uvicorn
+
+Frontend:
+
+* Next.js 14 (App Router)
+* TypeScript
+* TailwindCSS
+* shadcn/ui
+* Zustand
+
+Deployment:
+
+* Backend runs on Replit
+* Frontend structured to be Vercel-ready
+
+---
+
+# 2️⃣ DATABASE SCHEMA (Create in Supabase)
+
+Enable:
+
+* pgvector extension
+
+Create tables:
+
+organizations:
+
+* id uuid primary key
+* name text
+* industry text
+* created_at timestamp default now()
+
+users:
+
+* id uuid primary key
+* organization_id uuid references organizations(id)
+* role text check (role in ('admin','hiring_manager','recruiter','candidate'))
+* email text unique
+* created_at timestamp default now()
+
+candidates:
+
+* id uuid primary key
+* organization_id uuid references organizations(id)
+* name text
+* email text
+* raw_cv_url text
+* parsed_status text
+* created_at timestamp default now()
+
+candidate_profiles:
+
+* candidate_id uuid primary key references candidates(id)
+* education_json jsonb
+* experience_json jsonb
+* skills_json jsonb
+* tools_json jsonb
+* years_experience float
+* last_employer text
+* last_position text
+* embedding_vector vector(384)
+
+skills_master:
+
+* id serial primary key
+* skill_name text
+* category text
+* description text
+* embedding_vector vector(384)
+
+questions:
+
+* id serial primary key
+* skill_cluster text
+* difficulty int
+* discrimination float
+* question_text text
+* options_json jsonb
+* correct_answer text
+* created_at timestamp default now()
+
+assessment_sessions:
+
+* id uuid primary key
+* candidate_id uuid references candidates(id)
+* organization_id uuid references organizations(id)
+* theta_score float
+* completed boolean default false
+* created_at timestamp default now()
+
+responses:
+
+* id serial primary key
+* session_id uuid references assessment_sessions(id)
+* question_id int references questions(id)
+* selected_answer text
+* correct boolean
+* response_time float
+
+behavior_scores:
+
+* candidate_id uuid references candidates(id)
+* openness float
+* conscientiousness float
+* extraversion float
+* agreeableness float
+* neuroticism float
+
+cognitive_scores:
+
+* candidate_id uuid references candidates(id)
+* logical_score float
+* reasoning_score float
+
+potential_scores:
+
+* candidate_id uuid references candidates(id)
+* technical_score float
+* cognitive_score float
+* behavioral_alignment float
+* experience_depth float
+* final_potential_score float
+* justification_json jsonb
+
+Add proper indexes and foreign key constraints.
+
+---
+
+# 3️⃣ BACKEND ARCHITECTURE (FastAPI)
+
+Structure:
+
+/app
+/api
+/services
+/ai
+/models
+main.py
+
+Implement modular services:
+
+* cv_parser_service.py
+* embedding_service.py
+* skill_mapping_service.py
+* assessment_engine.py
+* scoring_engine.py
+* justification_service.py
+
+All scoring logic must live in scoring_engine.py.
+
+---
+
+# 4️⃣ AI LAYERS
+
+LAYER 1 — CV Parsing
+
+Use Hugging Face Inference API:
+Primary model:
+mistralai/Mistral-7B-Instruct-v0.2
+
+Fallback:
+meta-llama/Meta-Llama-3-8B-Instruct
+
+Prompt:
+
+Extract structured JSON with:
+
+* education
+* graduation_year
+* university
+* discipline
+* grade
+* last_employer
+* last_position
+* skills
+* tools
+* total_years_experience
+
+Return strict JSON only.
+
+Validate JSON schema before saving.
+
+---
+
+LAYER 2 — Embeddings & Skill Mapping
+
+Use:
+sentence-transformers/all-MiniLM-L6-v2
+
+Process:
+
+* Embed CV skill phrases
+* Embed skills_master descriptions
+* Compute cosine similarity
+* If similarity > 0.75 → map skill
+
+Store confidence score.
+
+If embedding fails → fallback to keyword match.
+
+---
+
+LAYER 3 — Adaptive Technical Assessment
+
+Initialize theta = 0.
+
+After each response:
+If correct:
+theta += difficulty * 0.2
+If wrong:
+theta -= difficulty * 0.2
+
+Adaptive logic:
+If theta > 1 → serve difficulty 4–5
+If theta < -1 → serve difficulty 1–2
+Else → difficulty 3
+
+Stop after 12 questions or convergence.
+
+Store final theta_score.
+
+---
+
+LAYER 4 — Behavioral Assessment
+
+20 Likert questions.
+Compute average per Big Five dimension.
+Normalize 0–1.
+
+---
+
+LAYER 5 — Cognitive Assessment
+
+5 logical + 3 reasoning.
+Normalize 0–1.
+
+---
+
+LAYER 6 — Potential Score Engine
+
+technical_score = normalized theta
+cognitive_score = normalized cognitive
+behavioral_alignment = cosine similarity between candidate behavior vector and role behavior vector
+experience_depth = log(years_experience + 1)
+
+final_potential_score =
+0.45 * technical_score +
+0.2 * cognitive_score +
+0.2 * behavioral_alignment +
+0.15 * experience_depth
+
+Generate justification_json:
+
+{
+"strengths": [],
+"risk_flags": [],
+"recommended_role_fit": ""
+}
+
+Do NOT hardcode weights. Store weights in config.
+
+---
+
+# 5️⃣ AUTH SYSTEM
+
+Use Supabase Auth.
+
+Role-based access:
+
+Candidate:
+
+* Upload CV
+* Take assessments
+* View personal analytics
+
+Hiring Manager:
+
+* View ranked candidates
+* Filter
+* Export CSV
+
+Admin:
+
+* Manage skill taxonomy
+* Add questions
+* Manage roles
+
+---
+
+# 6️⃣ FRONTEND STRUCTURE (Next.js 14)
+
+Structure:
+
+/app
+/dashboard
+/candidate
+/admin
+/components
+/lib
+
+Candidate Flow:
+
+Landing page
+CV upload page
+Parsed profile review page
+Assessment page with progress tracker
+Results page with:
+
+* Radar chart
+* Potential score
+* Justification explanation
+
+Employer Dashboard:
+
+Main table:
+
+* Candidate name
+* Technical score
+* Cognitive score
+* Behavioral alignment
+* Potential score
+
+Sortable columns.
+Filter by role.
+
+Candidate detail page:
+Tabs:
+
+* Profile
+* Skill Map
+* Assessment Breakdown
+* Justification Report
+
+Export PDF.
+
+---
+
+# 7️⃣ LOGGING & ERROR HANDLING
+
+* Retry HuggingFace calls twice
+* Validate JSON before DB insert
+* Log all failures
+* Prevent duplicate candidate entries
+* Handle rate limiting
+
+---
+
+# 8️⃣ TESTING REQUIREMENTS
+
+Create mock dataset:
+
+* 30 CVs
+* 100 simulated assessment sessions
+
+Verify:
+
+* No clustering bias
+* Proper score distribution
+* Foreign keys enforced
+* No crashing on incomplete data
+
+---
+
+# 9️⃣ UI/UX PRINCIPLES
+
+* Enterprise minimal design
+* Clear metric explanation tooltips
+* Avoid AI buzzwords
+* Emphasize "Justification"
+* Clean tables
+* No clutter
+
+---
+
+# 🔟 CONSTRAINTS
+
+Do NOT:
+
+* Hardcode HAC-specific logic
+* Hardcode scoring weights
+* Build chatbot UI
+* Skip logging
+* Build monolithic code
+
+Everything must be modular and replaceable.
+
+---
+
+Build the entire system following these specifications.
+
+End of instruction.
+
+---
+
+This is now a structured, scalable build foundation for daleel.
