@@ -13,9 +13,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       changeOrigin: true,
       ws: false,
       pathRewrite: undefined,
+      timeout: 30000,
+      proxyTimeout: 30000,
       on: {
         proxyReq: (proxyReq, req) => {
           proxyReq.path = "/api" + req.url;
+          const originalHost = req.headers["host"] || "";
+          const forwardedHost = req.headers["x-forwarded-host"] || originalHost;
+          proxyReq.setHeader("x-forwarded-host", forwardedHost);
+          proxyReq.setHeader("x-forwarded-proto", req.headers["x-forwarded-proto"] || "https");
         },
         error: (err, _req, res) => {
           console.error("[PROXY] FastAPI connection error:", err.message);

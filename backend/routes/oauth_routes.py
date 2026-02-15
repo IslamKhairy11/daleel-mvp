@@ -17,7 +17,14 @@ LINKEDIN_CLIENT_SECRET = os.environ.get("LINKEDIN_CLIENT_SECRET", "")
 _oauth_states: dict[str, str] = {}
 
 
-def _get_base_url():
+def _get_base_url(request: Request = None):
+    if request:
+        host = request.headers.get("host", "")
+        forwarded_host = request.headers.get("x-forwarded-host", "")
+        actual_host = forwarded_host or host
+        if actual_host and actual_host != "localhost:5000":
+            proto = request.headers.get("x-forwarded-proto", "https")
+            return f"{proto}://{actual_host}"
     domain = os.environ.get("REPLIT_DEV_DOMAIN", "")
     if domain:
         return f"https://{domain}"
@@ -39,8 +46,8 @@ def _validate_state(state: str, expected_provider: str) -> bool:
 
 
 @router.get("/google")
-async def google_login():
-    base_url = _get_base_url()
+async def google_login(request: Request):
+    base_url = _get_base_url(request)
     redirect_uri = f"{base_url}/api/auth/google/callback"
     state = _generate_state("google")
     params = urllib.parse.urlencode({
@@ -56,14 +63,14 @@ async def google_login():
 
 
 @router.get("/google/callback")
-async def google_callback(code: str = "", error: str = "", state: str = ""):
+async def google_callback(request: Request, code: str = "", error: str = "", state: str = ""):
     if error or not code:
         return RedirectResponse("/login?error=google_auth_failed")
 
     if not state or not _validate_state(state, "google"):
         return RedirectResponse("/login?error=invalid_state")
 
-    base_url = _get_base_url()
+    base_url = _get_base_url(request)
     redirect_uri = f"{base_url}/api/auth/google/callback"
 
     async with httpx.AsyncClient() as client:
@@ -118,8 +125,8 @@ async def google_callback(code: str = "", error: str = "", state: str = ""):
 
 
 @router.get("/linkedin")
-async def linkedin_login():
-    base_url = _get_base_url()
+async def linkedin_login(request: Request):
+    base_url = _get_base_url(request)
     redirect_uri = f"{base_url}/api/auth/linkedin/callback"
     state = _generate_state("linkedin")
     params = urllib.parse.urlencode({
@@ -133,14 +140,14 @@ async def linkedin_login():
 
 
 @router.get("/linkedin/callback")
-async def linkedin_callback(code: str = "", error: str = "", state: str = ""):
+async def linkedin_callback(request: Request, code: str = "", error: str = "", state: str = ""):
     if error or not code:
         return RedirectResponse("/login?error=linkedin_auth_failed")
 
     if not state or not _validate_state(state, "linkedin"):
         return RedirectResponse("/login?error=invalid_state")
 
-    base_url = _get_base_url()
+    base_url = _get_base_url(request)
     redirect_uri = f"{base_url}/api/auth/linkedin/callback"
 
     async with httpx.AsyncClient() as client:
