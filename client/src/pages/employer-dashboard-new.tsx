@@ -17,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Users, FileCheck, BarChart3, Plus, Zap, LogOut, Loader2,
   Briefcase, Link2, Copy, Check, ExternalLink, Sparkles, Target, Brain,
-  ArrowUpDown, ArrowUp, ArrowDown
+  ArrowUpDown, ArrowUp, ArrowDown, UserPlus, Shield, Mail, Trash2, Settings
 } from "lucide-react";
 
 const fadeIn = {
@@ -45,6 +45,14 @@ export default function EmployerDashboard() {
   const [jobTitle, setJobTitle] = useState("");
   const [jobDesc, setJobDesc] = useState("");
   const [jobSkills, setJobSkills] = useState("");
+  const [jobExperienceMin, setJobExperienceMin] = useState(0);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiMode, setAiMode] = useState(false);
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
+  const [inviteName, setInviteName] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState("section_head");
+  const [inviteJobIds, setInviteJobIds] = useState<string[]>([]);
   const [sortField, setSortField] = useState<SortField | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>("desc");
 
@@ -54,6 +62,14 @@ export default function EmployerDashboard() {
 
   const { data: jobs, isLoading: jobsLoading } = useQuery<any[]>({
     queryKey: ["/api/jobs"],
+  });
+
+  const { data: teamMembers, isLoading: teamLoading } = useQuery<any[]>({
+    queryKey: ["/api/team/members"],
+  });
+
+  const { data: invitations } = useQuery<any[]>({
+    queryKey: ["/api/team/invitations"],
   });
 
   const addMutation = useMutation({
@@ -88,6 +104,7 @@ export default function EmployerDashboard() {
         title: jobTitle,
         description: jobDesc,
         skills_required: jobSkills.split(",").map((s: string) => s.trim()).filter(Boolean),
+        experience_min: jobExperienceMin,
       });
       return res.json();
     },
@@ -95,10 +112,74 @@ export default function EmployerDashboard() {
       queryClient.invalidateQueries({ queryKey: ["/api/jobs"] });
       toast({ title: "Job posting created" });
       setJobDialogOpen(false);
-      setJobTitle(""); setJobDesc(""); setJobSkills("");
+      setJobTitle(""); setJobDesc(""); setJobSkills(""); setAiPrompt(""); setAiMode(false); setJobExperienceMin(0);
     },
     onError: (e: Error) => {
       toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const aiRecommendMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/jobs/ai-recommend", { prompt: aiPrompt });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setJobTitle(data.title || "");
+      setJobDesc(data.description || "");
+      setJobSkills((data.skills_required || []).join(", "));
+      setJobExperienceMin(data.experience_min || 0);
+      setAiMode(false);
+      toast({ title: "AI recommendations applied! Review and adjust before creating." });
+    },
+    onError: (e: Error) => {
+      toast({ title: "AI generation failed", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const inviteMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/team/invite", {
+        email: inviteEmail,
+        name: inviteName,
+        role: inviteRole,
+        job_posting_ids: inviteJobIds,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/team/invitations"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/team/members"] });
+      const link = `${window.location.origin}${data.invite_link}`;
+      navigator.clipboard.writeText(link);
+      toast({ title: "Invitation sent! Link copied to clipboard." });
+      setInviteDialogOpen(false);
+      setInviteName(""); setInviteEmail(""); setInviteRole("section_head"); setInviteJobIds([]);
+    },
+    onError: (e: Error) => {
+      toast({ title: "Failed to invite", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const removeInviteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("DELETE", `/api/team/invitations/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/team/invitations"] });
+      toast({ title: "Invitation revoked" });
+    },
+  });
+
+  const removeMemberMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("DELETE", `/api/team/members/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/team/members"] });
+      toast({ title: "Team member removed" });
     },
   });
 
@@ -249,6 +330,7 @@ export default function EmployerDashboard() {
           <TabsList className="bg-slate-100/50 p-1">
             <TabsTrigger value="candidates" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Candidates</TabsTrigger>
             <TabsTrigger value="jobs" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Job Postings</TabsTrigger>
+            <TabsTrigger value="team" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Team</TabsTrigger>
           </TabsList>
 
           <TabsContent value="candidates">
@@ -438,8 +520,180 @@ export default function EmployerDashboard() {
               )}
             </div>
           </TabsContent>
+
+          <TabsContent value="team">
+            <Card className="border-0 shadow-md">
+              <CardHeader className="pb-3 flex flex-row items-center justify-between">
+                <CardTitle className="text-lg">Team Members</CardTitle>
+                <Button size="sm" className="bg-gradient-to-r from-teal-600 to-emerald-600" onClick={() => setInviteDialogOpen(true)}>
+                  <UserPlus className="w-4 h-4 mr-2" /> Invite Member
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {teamLoading ? (
+                  <div className="space-y-3">
+                    {[1, 2].map((i) => <Skeleton key={i} className="h-14 w-full rounded-lg" />)}
+                  </div>
+                ) : !teamMembers?.length && !invitations?.filter((i: any) => i.status === "pending").length ? (
+                  <div className="text-center py-16">
+                    <div className="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                      <Users className="w-8 h-8 text-slate-300" />
+                    </div>
+                    <p className="text-slate-500 mb-2">No team members yet</p>
+                    <p className="text-sm text-slate-400 mb-4">Invite section heads to help manage hiring for specific roles</p>
+                    <Button onClick={() => setInviteDialogOpen(true)} className="bg-gradient-to-r from-teal-600 to-emerald-600">
+                      <UserPlus className="w-4 h-4 mr-2" /> Invite Your First Member
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    {teamMembers && teamMembers.length > 0 && (
+                      <div>
+                        <h4 className="text-sm font-medium text-slate-500 mb-3 uppercase tracking-wider">Active Members</h4>
+                        <div className="space-y-3">
+                          {teamMembers.map((m: any) => (
+                            <div key={m.id} className="flex items-center justify-between p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-gradient-to-br from-teal-500 to-emerald-500 rounded-xl flex items-center justify-center">
+                                  <span className="text-white font-bold text-sm">{(m.name || m.email)?.[0]?.toUpperCase()}</span>
+                                </div>
+                                <div>
+                                  <p className="font-medium text-slate-900">{m.name || m.email}</p>
+                                  <p className="text-xs text-slate-400">{m.email}</p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                <Badge className="bg-indigo-50 text-indigo-700 border-0 font-medium capitalize">{m.role?.replace(/_/g, " ")}</Badge>
+                                {m.job_titles?.length > 0 && (
+                                  <div className="flex gap-1">
+                                    {m.job_titles.slice(0, 2).map((t: string, i: number) => (
+                                      <Badge key={i} variant="secondary" className="text-xs">{t}</Badge>
+                                    ))}
+                                    {m.job_titles.length > 2 && <Badge variant="secondary" className="text-xs">+{m.job_titles.length - 2}</Badge>}
+                                  </div>
+                                )}
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="text-red-400 hover:text-red-600 hover:bg-red-50"
+                                  onClick={() => removeMemberMutation.mutate(m.id)}
+                                  disabled={removeMemberMutation.isPending}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {invitations && invitations.filter((i: any) => i.status === "pending").length > 0 && (
+                      <div>
+                        <h4 className="text-sm font-medium text-slate-500 mb-3 uppercase tracking-wider">Pending Invitations</h4>
+                        <div className="space-y-3">
+                          {invitations.filter((i: any) => i.status === "pending").map((inv: any) => (
+                            <div key={inv.id} className="flex items-center justify-between p-4 rounded-xl bg-amber-50/50 border border-amber-100">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center">
+                                  <Mail className="w-5 h-5 text-amber-600" />
+                                </div>
+                                <div>
+                                  <p className="font-medium text-slate-900">{inv.name}</p>
+                                  <p className="text-xs text-slate-400">{inv.email}</p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                <Badge className="bg-amber-50 text-amber-700 border-0">Pending</Badge>
+                                <Badge className="bg-indigo-50 text-indigo-700 border-0 capitalize">{inv.role?.replace(/_/g, " ")}</Badge>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="text-slate-400 hover:text-red-600"
+                                  onClick={() => removeInviteMutation.mutate(inv.id)}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
       </div>
+
+      <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Invite Team Member</DialogTitle>
+            <DialogDescription>Invite a section head or recruiter to manage hiring for specific roles.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(e) => { e.preventDefault(); inviteMutation.mutate(); }} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="inv-name">Name</Label>
+              <Input id="inv-name" value={inviteName} onChange={(e) => setInviteName(e.target.value)} required placeholder="Full name" className="rounded-lg" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="inv-email">Email</Label>
+              <Input id="inv-email" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} required placeholder="email@company.com" className="rounded-lg" />
+            </div>
+            <div className="space-y-2">
+              <Label>Role</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { value: "section_head", label: "Section Head", icon: Shield, desc: "Manage specific roles" },
+                  { value: "recruiter", label: "Recruiter", icon: Users, desc: "View all candidates" },
+                ].map((r) => (
+                  <button
+                    key={r.value}
+                    type="button"
+                    className={`p-3 rounded-xl border-2 text-left transition-all ${inviteRole === r.value ? "border-teal-500 bg-teal-50" : "border-slate-200 hover:border-slate-300"}`}
+                    onClick={() => setInviteRole(r.value)}
+                  >
+                    <r.icon className={`w-4 h-4 mb-1 ${inviteRole === r.value ? "text-teal-600" : "text-slate-400"}`} />
+                    <p className={`text-sm font-medium ${inviteRole === r.value ? "text-teal-900" : "text-slate-700"}`}>{r.label}</p>
+                    <p className="text-xs text-slate-400">{r.desc}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+            {jobs && jobs.length > 0 && (
+              <div className="space-y-2">
+                <Label>Assign to Job Postings</Label>
+                <div className="space-y-2 max-h-32 overflow-y-auto">
+                  {jobs.map((job: any) => (
+                    <label key={job.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                        checked={inviteJobIds.includes(job.id)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setInviteJobIds([...inviteJobIds, job.id]);
+                          } else {
+                            setInviteJobIds(inviteJobIds.filter((id: string) => id !== job.id));
+                          }
+                        }}
+                      />
+                      <span className="text-sm text-slate-700">{job.title}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+            <Button type="submit" className="w-full bg-gradient-to-r from-teal-600 to-emerald-600 rounded-lg" disabled={inviteMutation.isPending}>
+              {inviteMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Send Invitation
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-md">
@@ -468,30 +722,89 @@ export default function EmployerDashboard() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={jobDialogOpen} onOpenChange={setJobDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+      <Dialog open={jobDialogOpen} onOpenChange={(v) => { setJobDialogOpen(v); if (!v) { setAiMode(false); setAiPrompt(""); } }}>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Create Job Posting</DialogTitle>
-            <DialogDescription>Create a job to generate referral links for candidates.</DialogDescription>
+            <DialogDescription>Create a job manually or use AI to generate requirements from a description.</DialogDescription>
           </DialogHeader>
-          <form onSubmit={(e) => { e.preventDefault(); createJobMutation.mutate(); }} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="job-title">Job Title</Label>
-              <Input id="job-title" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} required placeholder="e.g. Senior Software Engineer" className="rounded-lg" />
+
+          {!aiMode ? (
+            <>
+              <div className="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl p-4 mb-2">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center">
+                    <Sparkles className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-slate-800">AI-Powered Job Creation</p>
+                    <p className="text-xs text-slate-500">Describe what you need and AI will generate the full job posting</p>
+                  </div>
+                  <Button size="sm" variant="outline" className="border-indigo-200 text-indigo-600 hover:bg-indigo-50" onClick={() => setAiMode(true)}>
+                    Try AI
+                  </Button>
+                </div>
+              </div>
+
+              <form onSubmit={(e) => { e.preventDefault(); createJobMutation.mutate(); }} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="job-title">Job Title</Label>
+                  <Input id="job-title" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} required placeholder="e.g. Senior Software Engineer" className="rounded-lg" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="job-desc">Description</Label>
+                  <Textarea id="job-desc" value={jobDesc} onChange={(e) => setJobDesc(e.target.value)} placeholder="Describe the role..." rows={3} className="rounded-lg" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="job-skills">Required Skills (comma-separated)</Label>
+                  <Input id="job-skills" value={jobSkills} onChange={(e) => setJobSkills(e.target.value)} placeholder="e.g. React, Node.js, Python" className="rounded-lg" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="job-exp">Min. Years of Experience</Label>
+                  <Input id="job-exp" type="number" min={0} value={jobExperienceMin} onChange={(e) => setJobExperienceMin(parseInt(e.target.value) || 0)} className="rounded-lg" />
+                </div>
+                <Button type="submit" className="w-full bg-gradient-to-r from-teal-600 to-emerald-600 rounded-lg" disabled={createJobMutation.isPending}>
+                  {createJobMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Create Job Posting
+                </Button>
+              </form>
+            </>
+          ) : (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="ai-prompt">Describe what you're looking for</Label>
+                <Textarea
+                  id="ai-prompt"
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  placeholder="e.g. We need a senior BIM engineer with 5+ years of Revit experience for a large infrastructure project. They should know Navisworks, Civil 3D, and have strong coordination skills..."
+                  rows={5}
+                  className="rounded-lg"
+                />
+                <p className="text-xs text-slate-400">The more detail you provide, the better the AI recommendations will be.</p>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => setAiMode(false)}
+                >
+                  Back to Manual
+                </Button>
+                <Button
+                  className="flex-1 bg-gradient-to-r from-indigo-600 to-purple-600"
+                  onClick={() => aiRecommendMutation.mutate()}
+                  disabled={aiRecommendMutation.isPending || aiPrompt.length < 10}
+                >
+                  {aiRecommendMutation.isPending ? (
+                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Generating...</>
+                  ) : (
+                    <><Sparkles className="w-4 h-4 mr-2" /> Generate Job Posting</>
+                  )}
+                </Button>
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="job-desc">Description</Label>
-              <Textarea id="job-desc" value={jobDesc} onChange={(e) => setJobDesc(e.target.value)} placeholder="Describe the role..." rows={3} className="rounded-lg" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="job-skills">Required Skills (comma-separated)</Label>
-              <Input id="job-skills" value={jobSkills} onChange={(e) => setJobSkills(e.target.value)} placeholder="e.g. React, Node.js, Python" className="rounded-lg" />
-            </div>
-            <Button type="submit" className="w-full bg-gradient-to-r from-teal-600 to-emerald-600 rounded-lg" disabled={createJobMutation.isPending}>
-              {createJobMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Create Job Posting
-            </Button>
-          </form>
+          )}
         </DialogContent>
       </Dialog>
     </div>

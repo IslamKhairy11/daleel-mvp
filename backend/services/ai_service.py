@@ -148,6 +148,102 @@ Return ONLY valid JSON."""
         return {"error": "Failed to generate justification", "raw": content[:500]}
 
 
+async def ai_generate_job_recommendations(prompt: str) -> dict:
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=[
+            {"role": "system", "content": "You are a senior HR consultant and job description specialist. Generate comprehensive, well-structured job posting details from prompts. Return only valid JSON."},
+            {"role": "user", "content": f"""Based on the following description or prompt, generate a complete job posting with assessment criteria.
+
+Prompt: {prompt}
+
+Return a JSON object with:
+- title: job title
+- description: professional job description (2-3 paragraphs covering role overview, responsibilities, and what makes this role unique)
+- skills_required: array of 8-15 specific technical and soft skills needed
+- experience_min: minimum years of experience (number)
+- key_responsibilities: array of 5-8 key responsibilities
+- nice_to_have: array of bonus qualifications
+- assessment_focus: array of specific areas to test candidates on
+- suggested_questions_prompt: a refined prompt that can be used to generate targeted assessment questions
+
+Be specific and practical. Use industry-standard terminology.
+Return ONLY valid JSON."""}
+        ],
+        response_format={"type": "json_object"},
+        max_completion_tokens=4096,
+    )
+
+    content = response.choices[0].message.content or "{}"
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        return {"error": "Failed to generate job recommendations", "raw": content[:500]}
+
+
+async def ai_generate_career_report(
+    candidate_name: str,
+    cv_analysis: dict,
+    assessment_data: dict,
+    behavioral_scores: dict | None = None,
+) -> dict:
+    context = {
+        "candidate": candidate_name,
+        "skills": cv_analysis.get("skills", []),
+        "tools": cv_analysis.get("tools", []),
+        "experience_years": cv_analysis.get("years_experience", 0),
+        "education": cv_analysis.get("education", []),
+        "last_position": cv_analysis.get("last_position", ""),
+        "key_strengths": cv_analysis.get("key_strengths", []),
+        "assessment_score": assessment_data.get("score", 0),
+        "theta": assessment_data.get("theta", 0),
+        "questions_answered": assessment_data.get("questions_answered", 0),
+    }
+
+    if behavioral_scores:
+        context["personality"] = {
+            "openness": behavioral_scores.get("openness", 50),
+            "conscientiousness": behavioral_scores.get("conscientiousness", 50),
+            "extraversion": behavioral_scores.get("extraversion", 50),
+            "agreeableness": behavioral_scores.get("agreeableness", 50),
+            "neuroticism": behavioral_scores.get("neuroticism", 50),
+        }
+
+    prompt = f"""Based on the following candidate profile and assessment results, generate a personalized career development report.
+
+Candidate Data:
+{json.dumps(context, indent=2)}
+
+Generate a JSON report with:
+- career_summary: 2-3 sentence overview of where the candidate stands professionally
+- strengths: array of objects with {{area, description, actionable_tip}}
+- development_areas: array of objects with {{area, current_level, target_description, resources: array of specific learning recommendations}}
+- career_paths: array of objects with {{role_title, fit_score (0-100), reasoning, timeline (e.g. "6-12 months"), skills_to_develop: array}}
+- short_term_goals: array of specific, actionable goals for the next 3-6 months
+- long_term_vision: 2-3 sentence forward-looking career trajectory
+- learning_roadmap: array of objects with {{topic, priority ("high"|"medium"|"low"), type ("course"|"certification"|"project"|"mentorship"), estimated_duration}}
+- personality_insights: brief paragraph on how their personality traits influence their career (only if personality data available)
+
+Make recommendations specific, actionable, and encouraging. Focus on growth rather than deficits.
+Return ONLY valid JSON."""
+
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=[
+            {"role": "system", "content": "You are a senior career coach and talent development specialist. Generate insightful, personalized, and actionable career development reports. Be encouraging but realistic. Return only valid JSON."},
+            {"role": "user", "content": prompt}
+        ],
+        response_format={"type": "json_object"},
+        max_completion_tokens=4096,
+    )
+
+    content = response.choices[0].message.content or "{}"
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        return {"error": "Failed to generate career report", "raw": content[:500]}
+
+
 def generate_embeddings(texts: list[str], dimensions: int = 384) -> list[list[float]]:
     if not texts:
         return []

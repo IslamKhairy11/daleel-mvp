@@ -39,6 +39,15 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - 3 new tables: candidate_skill_embeddings, job_skill_embeddings, behavioral_questions
 - Skill gap analysis showing matched/missing skills and match percentage on candidate detail
 
+### Latest Features (Feb 15, 2026)
+- AI-assisted job post creation: describe needs in freeform prompt → AI generates title, description, skills, experience requirements
+- Personalized career development report for candidates with AI-generated career paths, learning roadmap, goals, and personality insights
+- Team access management: admins invite section heads by email with role-based job access
+- Team invitation flow: invite → join via link with password creation → auto-assigned to organization and jobs
+- 2 new tables: team_invitations, user_job_access
+- Auth page updated with logo image and tagline
+- OAuth uses HMAC-signed state tokens (stateless, works across autoscale)
+
 ## Frontend Routes
 - `/` - Landing page (public, framer-motion animations)
 - `/login` - Login page (auth tabs)
@@ -48,7 +57,8 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - `/profile-review/:candidateId` - Profile review with editable parsed CV data (public, candidate flow)
 - `/assessment/:candidateId` - Adaptive IRT assessment with time estimate (with ?job= query param)
 - `/results/:candidateId` - Candidate results page with radar chart, strengths, areas for growth
-- `/employer/dashboard` - Employer dashboard with sortable candidate table (Name, Technical, Potential, Behavioral, Yrs Exp) + job postings tabs (protected)
+- `/join/:token` - Team invitation acceptance page (public, creates account + joins org)
+- `/employer/dashboard` - Employer dashboard with sortable candidate table + job postings + team management tabs (protected)
 - `/employer/candidates/:id` - Candidate detail with Profile/Skill Map/Scores/Assessment/AI Report tabs + Export PDF (protected)
 
 ## API Routes (FastAPI, proxied through Express)
@@ -76,7 +86,18 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - `POST /api/jobs/:id/referral-link` - Generate referral link (protected)
 - `GET /api/jobs/:id/referral-links` - List referral links (protected)
 - `POST /api/jobs/:id/generate-questions` - AI-generate assessment questions (protected)
+- `POST /api/jobs/ai-recommend` - AI-generate job posting from freeform prompt (protected)
 - `GET /api/jobs/referral/validate/:token` - Validate referral link (public)
+
+### Team
+- `POST /api/team/invite` - Invite team member by email (protected, admin/hiring_manager)
+- `GET /api/team/members` - List team members (protected)
+- `GET /api/team/invitations` - List invitations (protected)
+- `DELETE /api/team/invitations/:id` - Revoke invitation (protected)
+- `PUT /api/team/members/:id/access` - Update member role and job access (protected)
+- `DELETE /api/team/members/:id` - Remove team member (protected)
+- `GET /api/team/join/:token` - Validate invitation link (public)
+- `POST /api/team/join/:token` - Accept invitation and create/update account (public)
 
 ### Assessment
 - `POST /api/assessment/start` - Start assessment session (public)

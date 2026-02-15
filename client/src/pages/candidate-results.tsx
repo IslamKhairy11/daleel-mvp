@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -7,7 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Trophy, Target, Brain, TrendingUp, Star,
-  CheckCircle2, ArrowRight, Sparkles, Home
+  CheckCircle2, ArrowRight, Sparkles, Home,
+  GraduationCap, Compass, BookOpen, Rocket, Lightbulb, MapPin
 } from "lucide-react";
 
 function RadarChart({ values }: { values: { label: string; value: number }[] }) {
@@ -76,6 +78,7 @@ function RadarChart({ values }: { values: { label: string; value: number }[] }) 
 export default function CandidateResults() {
   const params = useParams<{ candidateId: string }>();
   const [, setLocation] = useLocation();
+  const [showCareerReport, setShowCareerReport] = useState(false);
 
   const { data: assessmentResults, isLoading: assessLoading } = useQuery<any[]>({
     queryKey: ["/api/assessment/candidate", params.candidateId, "results"],
@@ -90,6 +93,11 @@ export default function CandidateResults() {
   const { data: profile } = useQuery<any>({
     queryKey: ["/api/candidates", params.candidateId, "profile"],
     enabled: !!params.candidateId,
+  });
+
+  const { data: careerData, isLoading: careerLoading, refetch: fetchCareerReport } = useQuery<any>({
+    queryKey: ["/api/assessment/candidate", params.candidateId, "career-report"],
+    enabled: showCareerReport,
   });
 
   const isLoading = assessLoading || justLoading;
@@ -124,6 +132,8 @@ export default function CandidateResults() {
     .sort((a, b) => a.value - b.value);
 
   const overallScore = hasScores ? Number(justification.final_potential_score) : (latestSession?.score || 0);
+
+  const report = careerData?.report;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
@@ -261,6 +271,216 @@ export default function CandidateResults() {
                   </div>
                 </CardContent>
               </Card>
+            </motion.div>
+          )}
+
+          {!showCareerReport && latestSession && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.7 }}
+              className="mb-6"
+            >
+              <Card className="border-0 shadow-xl bg-gradient-to-br from-indigo-50 to-purple-50">
+                <CardContent className="p-6 text-center">
+                  <div className="w-14 h-14 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <Compass className="w-7 h-7 text-white" />
+                  </div>
+                  <h3 className="font-bold text-slate-900 text-lg mb-2">Your Career Development Report</h3>
+                  <p className="text-sm text-slate-500 mb-4">
+                    Get a personalized career roadmap with actionable recommendations, learning paths, and career trajectory insights based on your assessment.
+                  </p>
+                  <Button
+                    onClick={() => setShowCareerReport(true)}
+                    className="bg-gradient-to-r from-indigo-600 to-purple-600 shadow-lg shadow-indigo-500/20"
+                  >
+                    <Rocket className="w-4 h-4 mr-2" />
+                    Generate My Career Report
+                  </Button>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
+          {showCareerReport && careerLoading && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-6"
+            >
+              <Card className="border-0 shadow-xl">
+                <CardContent className="p-8 text-center">
+                  <div className="animate-pulse space-y-4">
+                    <div className="w-14 h-14 bg-indigo-100 rounded-2xl flex items-center justify-center mx-auto">
+                      <Compass className="w-7 h-7 text-indigo-400 animate-spin" />
+                    </div>
+                    <p className="text-slate-500 font-medium">Generating your personalized career report...</p>
+                    <p className="text-xs text-slate-400">This may take a moment</p>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
+          {report && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="space-y-6 mb-6"
+            >
+              {report.career_summary && (
+                <Card className="border-0 shadow-xl">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Compass className="w-5 h-5 text-indigo-500" />
+                      <h3 className="font-bold text-slate-900">Career Overview</h3>
+                    </div>
+                    <p className="text-slate-600 leading-relaxed">{report.career_summary}</p>
+                  </CardContent>
+                </Card>
+              )}
+
+              {report.strengths?.length > 0 && (
+                <Card className="border-0 shadow-xl">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Lightbulb className="w-5 h-5 text-amber-500" />
+                      <h3 className="font-bold text-slate-900">Key Strengths</h3>
+                    </div>
+                    <div className="space-y-3">
+                      {report.strengths.map((s: any, i: number) => (
+                        <div key={i} className="bg-amber-50 rounded-xl p-4">
+                          <p className="font-medium text-slate-800 mb-1">{s.area}</p>
+                          <p className="text-sm text-slate-600 mb-2">{s.description}</p>
+                          {s.actionable_tip && (
+                            <div className="flex items-start gap-2 mt-2 bg-white rounded-lg p-3">
+                              <ArrowRight className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
+                              <p className="text-xs text-slate-500">{s.actionable_tip}</p>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {report.career_paths?.length > 0 && (
+                <Card className="border-0 shadow-xl">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <MapPin className="w-5 h-5 text-purple-500" />
+                      <h3 className="font-bold text-slate-900">Recommended Career Paths</h3>
+                    </div>
+                    <div className="space-y-4">
+                      {report.career_paths.map((path: any, i: number) => (
+                        <div key={i} className="bg-purple-50 rounded-xl p-4">
+                          <div className="flex items-center justify-between mb-2">
+                            <p className="font-semibold text-slate-800">{path.role_title}</p>
+                            {path.fit_score && (
+                              <Badge className="bg-purple-100 text-purple-700 border-0">
+                                {path.fit_score}% fit
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-sm text-slate-600 mb-2">{path.reasoning}</p>
+                          {path.timeline && (
+                            <p className="text-xs text-purple-600 font-medium">Timeline: {path.timeline}</p>
+                          )}
+                          {path.skills_to_develop?.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {path.skills_to_develop.map((skill: string, j: number) => (
+                                <Badge key={j} variant="outline" className="text-xs border-purple-200 text-purple-600">
+                                  {skill}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {report.learning_roadmap?.length > 0 && (
+                <Card className="border-0 shadow-xl">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <BookOpen className="w-5 h-5 text-blue-500" />
+                      <h3 className="font-bold text-slate-900">Learning Roadmap</h3>
+                    </div>
+                    <div className="space-y-3">
+                      {report.learning_roadmap.map((item: any, i: number) => (
+                        <div key={i} className="flex items-center gap-3 bg-blue-50 rounded-xl p-4">
+                          <div className={`w-3 h-3 rounded-full shrink-0 ${
+                            item.priority === "high" ? "bg-red-400" :
+                            item.priority === "medium" ? "bg-amber-400" : "bg-green-400"
+                          }`} />
+                          <div className="flex-1">
+                            <p className="font-medium text-slate-800 text-sm">{item.topic}</p>
+                            <div className="flex items-center gap-2 mt-1">
+                              <Badge variant="outline" className="text-xs border-blue-200 text-blue-600">{item.type}</Badge>
+                              {item.estimated_duration && (
+                                <span className="text-xs text-slate-400">{item.estimated_duration}</span>
+                              )}
+                            </div>
+                          </div>
+                          <Badge className={`text-xs border-0 ${
+                            item.priority === "high" ? "bg-red-100 text-red-700" :
+                            item.priority === "medium" ? "bg-amber-100 text-amber-700" : "bg-green-100 text-green-700"
+                          }`}>
+                            {item.priority}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {report.short_term_goals?.length > 0 && (
+                <Card className="border-0 shadow-xl">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Target className="w-5 h-5 text-teal-500" />
+                      <h3 className="font-bold text-slate-900">Short-Term Goals (3-6 months)</h3>
+                    </div>
+                    <div className="space-y-2">
+                      {report.short_term_goals.map((goal: string, i: number) => (
+                        <div key={i} className="flex items-start gap-3 bg-teal-50 rounded-xl p-4">
+                          <CheckCircle2 className="w-4 h-4 text-teal-500 mt-0.5 shrink-0" />
+                          <p className="text-sm text-slate-700">{goal}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {report.long_term_vision && (
+                <Card className="border-0 shadow-xl bg-gradient-to-br from-indigo-50 to-purple-50">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Rocket className="w-5 h-5 text-indigo-500" />
+                      <h3 className="font-bold text-slate-900">Long-Term Vision</h3>
+                    </div>
+                    <p className="text-slate-600 leading-relaxed">{report.long_term_vision}</p>
+                  </CardContent>
+                </Card>
+              )}
+
+              {report.personality_insights && (
+                <Card className="border-0 shadow-xl">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <GraduationCap className="w-5 h-5 text-rose-500" />
+                      <h3 className="font-bold text-slate-900">Personality Insights</h3>
+                    </div>
+                    <p className="text-sm text-slate-600 leading-relaxed">{report.personality_insights}</p>
+                  </CardContent>
+                </Card>
+              )}
             </motion.div>
           )}
 

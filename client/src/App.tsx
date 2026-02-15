@@ -13,6 +13,7 @@ import ReferralApply from "@/pages/referral-apply";
 import AssessmentPage from "@/pages/assessment";
 import ProfileReview from "@/pages/profile-review";
 import CandidateResults from "@/pages/candidate-results";
+import JoinTeam from "@/pages/join-team";
 
 function ProtectedRoute({ component: Component }: { component: () => JSX.Element }) {
   const token = localStorage.getItem("daleel_token");
@@ -34,6 +35,7 @@ function Router() {
         <Route path="/profile-review/:candidateId" component={ProfileReview} />
         <Route path="/assessment/:candidateId" component={AssessmentPage} />
         <Route path="/results/:candidateId" component={CandidateResults} />
+        <Route path="/join/:token" component={JoinTeam} />
         <Route path="/employer/dashboard">{() => <ProtectedRoute component={EmployerDashboard} />}</Route>
         <Route path="/employer/candidates/:id">{() => <ProtectedRoute component={CandidateDetail} />}</Route>
         <Route component={NotFound} />

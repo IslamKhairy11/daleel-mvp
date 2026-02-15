@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from typing import Optional
 from backend.database import fetch_one, fetch_all, execute_returning, execute
 from backend.deps import get_current_user_dep
-from backend.services.ai_service import ai_generate_questions
+from backend.services.ai_service import ai_generate_questions, ai_generate_job_recommendations
 from backend.services.skill_matching import store_job_skill_embeddings
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -21,6 +21,10 @@ class JobPostingCreate(BaseModel):
 class ReferralLinkCreate(BaseModel):
     max_uses: int = 0
     expires_in_days: int = 30
+
+
+class AIJobPrompt(BaseModel):
+    prompt: str
 
 
 @router.post("")
@@ -137,6 +141,22 @@ async def generate_questions_for_job(job_id: str, user=Depends(get_current_user_
             saved.append(saved_q)
 
     return {"generated": len(saved), "questions": saved}
+
+
+@router.post("/ai-recommend")
+async def ai_recommend_job(data: AIJobPrompt, user=Depends(get_current_user_dep)):
+    if not data.prompt or len(data.prompt.strip()) < 10:
+        raise HTTPException(status_code=400, detail="Please provide a more detailed description")
+
+    try:
+        recommendations = await ai_generate_job_recommendations(data.prompt)
+        if "error" in recommendations:
+            raise HTTPException(status_code=500, detail="AI generation failed")
+        return recommendations
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to generate recommendations: {str(e)}")
 
 
 @router.get("/referral/validate/{token}")

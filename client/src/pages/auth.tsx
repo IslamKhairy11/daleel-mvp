@@ -14,6 +14,7 @@ import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, ArrowLeft, Sparkles } from "lucide-react";
 import { SiGoogle, SiLinkedin } from "react-icons/si";
+import logoImg from "@assets/black_logo_with_tagline_1771187586356.png";
 
 const loginSchema = z.object({
   email: z.string().email("Valid email required"),
@@ -140,10 +141,7 @@ export default function AuthPage({ mode = "login" }: { mode?: "login" | "registe
               <ArrowLeft className="w-4 h-4" /> Back to home
             </div>
           </Link>
-          <div className="inline-flex items-center gap-2 mb-4">
-            <Sparkles className="w-6 h-6 text-teal-600" />
-            <span className="text-2xl font-bold bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent">Daleel.ai</span>
-          </div>
+          <img src={logoImg} alt="Daleel.ai" className="h-16 mx-auto mb-2" />
         </div>
 
         <Card className="border-0 shadow-xl">

@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
@@ -8,6 +9,9 @@ from backend.services.irt_engine import (
     estimate_theta_mle, select_next_item, should_stop,
     theta_to_score, prob_2pl
 )
+from backend.services.ai_service import ai_generate_career_report
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/assessment", tags=["assessment"])
 
@@ -380,3 +384,88 @@ async def submit_behavioral(candidate_id: str, data: BehavioralAnswerRequest):
         "success": True,
         "scores": final_scores,
     }
+
+
+@router.get("/candidate/{candidate_id}/career-report")
+async def get_career_report(candidate_id: str):
+    existing = fetch_one(
+        "SELECT * FROM ai_reports WHERE candidate_id = %s AND report_type = 'career_development' ORDER BY created_at DESC LIMIT 1",
+        (candidate_id,)
+    )
+    if existing:
+        report_data = existing.get("justification_report")
+        if isinstance(report_data, str):
+            try:
+                report_data = json.loads(report_data)
+            except (json.JSONDecodeError, TypeError):
+                pass
+        return {"report": report_data, "created_at": existing.get("created_at")}
+
+    candidate = fetch_one("SELECT * FROM candidates WHERE id = %s", (candidate_id,))
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+
+    session = fetch_one(
+        "SELECT * FROM assessment_sessions WHERE candidate_id = %s AND status = 'completed' ORDER BY completed_at DESC LIMIT 1",
+        (candidate_id,)
+    )
+    if not session:
+        raise HTTPException(status_code=400, detail="No completed assessment found")
+
+    profile = fetch_one("SELECT * FROM candidate_profiles WHERE candidate_id = %s", (candidate_id,))
+    cv_analysis = {}
+    if profile:
+        for key in ["education_json", "experience_json", "skills_json", "tools_json"]:
+            val = profile.get(key)
+            if isinstance(val, str):
+                try:
+                    cv_analysis[key.replace("_json", "")] = json.loads(val)
+                except (json.JSONDecodeError, TypeError):
+                    cv_analysis[key.replace("_json", "")] = val
+            else:
+                cv_analysis[key.replace("_json", "")] = val or []
+        cv_analysis["years_experience"] = profile.get("years_experience", 0)
+        cv_analysis["last_position"] = profile.get("last_position", "")
+        cv_analysis["last_employer"] = profile.get("last_employer", "")
+
+    ai_cv = fetch_one(
+        "SELECT cv_analysis FROM ai_reports WHERE candidate_id = %s AND report_type = 'cv_analysis' ORDER BY created_at DESC LIMIT 1",
+        (candidate_id,)
+    )
+    if ai_cv and ai_cv.get("cv_analysis"):
+        ai_data = ai_cv["cv_analysis"]
+        if isinstance(ai_data, str):
+            try:
+                ai_data = json.loads(ai_data)
+            except (json.JSONDecodeError, TypeError):
+                ai_data = {}
+        if isinstance(ai_data, dict):
+            cv_analysis["key_strengths"] = ai_data.get("key_strengths", [])
+            if not cv_analysis.get("skills"):
+                cv_analysis["skills"] = ai_data.get("skills", [])
+
+    assessment_data = {
+        "score": theta_to_score(session["theta"]),
+        "theta": session["theta"],
+        "questions_answered": session["questions_answered"],
+    }
+
+    behavioral = fetch_one("SELECT * FROM behavior_scores WHERE candidate_id = %s", (candidate_id,))
+    behavioral_scores = dict(behavioral) if behavioral else None
+
+    try:
+        report = await ai_generate_career_report(
+            candidate["name"], cv_analysis, assessment_data, behavioral_scores
+        )
+    except Exception as e:
+        logger.error(f"Career report generation failed for {candidate_id}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to generate career report")
+
+    execute_returning(
+        """INSERT INTO ai_reports (candidate_id, job_posting_id, report_type, justification_report, model_used)
+           VALUES (%s, %s, 'career_development', %s, 'gpt-5-mini')
+           RETURNING id""",
+        (candidate_id, candidate.get("job_posting_id"), json.dumps(report))
+    )
+
+    return {"report": report, "created_at": datetime.now(timezone.utc).isoformat()}

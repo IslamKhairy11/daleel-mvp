@@ -16,6 +16,39 @@ def extract_text_from_pdf(file_path: str) -> str:
     return text.strip()
 
 
+def _estimate_years_from_experience(experience_text: str) -> int:
+    date_ranges = re.findall(
+        r'((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*)?'
+        r'(20\d{2}|19[89]\d)'
+        r'\s*[-–—to]+\s*'
+        r'(?:((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*)?'
+        r'(20\d{2}|19[89]\d)|[Pp]resent|[Cc]urrent|[Nn]ow|[Oo]ngoing)',
+        experience_text
+    )
+
+    if not date_ranges:
+        return 0
+
+    from datetime import datetime
+    current_year = datetime.now().year
+    total_years = 0
+
+    for match in date_ranges:
+        start_year = int(match[1]) if match[1] else 0
+        end_year = int(match[3]) if match[3] else current_year
+        if start_year > 0:
+            diff = end_year - start_year
+            if 0 < diff <= 40:
+                total_years += diff
+
+    if total_years == 0:
+        exp_years_in_text = re.findall(r'(\d+)\+?\s*years?\s*(?:of\s+)?(?:experience|exp)', experience_text, re.IGNORECASE)
+        if exp_years_in_text:
+            total_years = max(int(y) for y in exp_years_in_text)
+
+    return min(total_years, 50)
+
+
 def parse_cv_text(raw_text: str) -> dict:
     sections = {
         "education": [],
@@ -64,11 +97,13 @@ def parse_cv_text(raw_text: str) -> dict:
     if current_section and section_content:
         sections[current_section] = _parse_section(current_section, section_content)
 
-    year_pattern = re.findall(r'20\d{2}|19\d{2}', raw_text)
-    if year_pattern:
-        years = [int(y) for y in year_pattern]
-        if len(years) >= 2:
-            sections["years_experience"] = max(years) - min(years)
+    exp_text = "\n".join([
+        item.get("description", "") if isinstance(item, dict) else str(item)
+        for item in sections.get("experience", [])
+    ])
+    if not exp_text:
+        exp_text = raw_text
+    sections["years_experience"] = _estimate_years_from_experience(exp_text)
 
     if sections["experience"] and isinstance(sections["experience"], list) and len(sections["experience"]) > 0:
         last = sections["experience"][0]
@@ -132,6 +167,28 @@ async def process_cv(candidate_id: str, file_path: str) -> dict:
     raw_text = extract_text_from_pdf(file_path)
     parsed = parse_cv_text(raw_text)
     parsed["raw_text"] = raw_text
+
+    try:
+        from backend.services.ai_service import ai_parse_cv
+        ai_result = await ai_parse_cv(raw_text)
+        if ai_result and "error" not in ai_result:
+            if ai_result.get("years_experience") is not None:
+                parsed["years_experience"] = int(ai_result["years_experience"])
+            if ai_result.get("skills"):
+                parsed["skills"] = ai_result["skills"]
+            if ai_result.get("tools"):
+                parsed["tools"] = ai_result["tools"]
+            if ai_result.get("education"):
+                parsed["education"] = ai_result["education"]
+            if ai_result.get("experience"):
+                parsed["experience"] = ai_result["experience"]
+            if ai_result.get("last_employer"):
+                parsed["last_employer"] = ai_result["last_employer"]
+            if ai_result.get("last_position"):
+                parsed["last_position"] = ai_result["last_position"]
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning(f"AI CV parsing failed, using regex fallback: {e}")
 
     execute_returning(
         """INSERT INTO candidate_profiles (candidate_id, education_json, experience_json,
