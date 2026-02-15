@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Shield, ArrowRight, BarChart3, Brain, Users, FileText, Zap, Target, Sparkles, CheckCircle2 } from "lucide-react";
-import daleelLogo from "@assets/daleel.ai_-_black_logo_1766957726297.png";
+import daleelLogo from "@assets/black_logo_with_tagline_1771187586356.png";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
