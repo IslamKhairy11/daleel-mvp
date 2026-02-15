@@ -4,7 +4,7 @@ hidden = [".config", ".git", "generated-icon.png", "node_modules", "dist"]
 
 [nix]
 channel = "stable-24_05"
-packages = ["libxcrypt", "python312", "python312Packages.fastapi", "python312Packages.numpy", "python312Packages.pip", "python312Packages.pydantic", "python312Packages.requests", "python312Packages.uvicorn"]
+packages = ["cargo", "libiconv", "libxcrypt", "python312", "python312Packages.fastapi", "python312Packages.numpy", "python312Packages.pip", "python312Packages.pydantic", "python312Packages.requests", "python312Packages.uvicorn", "rustc"]
 
 [deployment]
 deploymentTarget = "autoscale"
@@ -41,3 +41,8 @@ author = "agent"
 task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5000
+
+[userenv]
+
+[userenv.shared]
+JWT_SECRET = "aNmBLVNct2goGA0U8aKEffH_vKSIs4u2jPKg_Q28mxtALK-gYFYnmYoT1DFodVG3"
