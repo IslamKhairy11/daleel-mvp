@@ -7,6 +7,7 @@ from typing import Optional
 from backend.database import execute_returning, execute, fetch_one
 from backend.services.cv_parser import process_cv
 from backend.services.ai_service import ai_parse_cv
+from backend.services.skill_matching import store_candidate_skill_embeddings
 from backend.config import UPLOAD_DIR
 import json
 
@@ -58,6 +59,11 @@ async def _process_cv_background(candidate_id: str, file_path: str, job_posting_
                         (candidate_id, job_posting_id,
                          json.dumps(ai_analysis), json.dumps(skills))
                     )
+
+                    try:
+                        store_candidate_skill_embeddings(candidate_id, skills, tools)
+                    except Exception as emb_err:
+                        logger.warning(f"Embedding generation failed for {candidate_id}: {emb_err}")
             except Exception as e:
                 logger.warning(f"AI parsing failed for {candidate_id}: {e}")
 

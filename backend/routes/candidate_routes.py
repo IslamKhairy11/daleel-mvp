@@ -5,6 +5,7 @@ from backend.models import CandidateResponse, CandidateProfileResponse, Potentia
 from backend.database import fetch_one, fetch_all, execute_returning
 from backend.services.cv_parser import process_cv
 from backend.services.scoring_engine import compute_potential_score
+from backend.services.skill_matching import compute_skill_match
 from backend.config import UPLOAD_DIR
 from backend.deps import get_current_user_dep
 
@@ -145,6 +146,25 @@ async def score_candidate(candidate_id: str, user=Depends(get_current_user_dep))
         return justification
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/{candidate_id}/skill-match")
+async def get_skill_match(candidate_id: str, user=Depends(get_current_user_dep)):
+    candidate = fetch_one(
+        "SELECT * FROM candidates WHERE id = %s", (candidate_id,)
+    )
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+
+    job_posting_id = candidate.get("job_posting_id")
+    if not job_posting_id:
+        return {"match_percentage": 0, "matched_skills": [], "missing_skills": [], "extra_skills": [], "details": [], "no_job": True}
+
+    try:
+        result = compute_skill_match(candidate_id, str(job_posting_id))
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/{candidate_id}/justification")

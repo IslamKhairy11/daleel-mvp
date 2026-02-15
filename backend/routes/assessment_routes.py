@@ -24,6 +24,10 @@ class SubmitAnswerRequest(BaseModel):
     response_time_ms: int = 0
 
 
+class BehavioralAnswerRequest(BaseModel):
+    answers: list[dict]
+
+
 @router.post("/start")
 async def start_assessment(data: StartAssessmentRequest):
     candidate = fetch_one(
@@ -285,3 +289,94 @@ async def get_candidate_assessment_results(candidate_id: str):
         })
 
     return results
+
+
+@router.get("/behavioral/questions")
+async def get_behavioral_questions():
+    questions = fetch_all(
+        "SELECT id, trait, question_text, reverse_scored FROM behavioral_questions WHERE is_active = true ORDER BY trait, created_at"
+    )
+    return questions
+
+
+@router.post("/behavioral/submit/{candidate_id}")
+async def submit_behavioral(candidate_id: str, data: BehavioralAnswerRequest):
+    candidate = fetch_one(
+        "SELECT * FROM candidates WHERE id = %s", (candidate_id,)
+    )
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+
+    session = fetch_one(
+        """SELECT id FROM assessment_sessions
+           WHERE candidate_id = %s AND status = 'completed'
+           ORDER BY completed_at DESC LIMIT 1""",
+        (candidate_id,)
+    )
+    if not session:
+        raise HTTPException(
+            status_code=403,
+            detail="Behavioral assessment requires a completed technical assessment session"
+        )
+
+    trait_scores: dict[str, list[float]] = {
+        "openness": [], "conscientiousness": [], "extraversion": [],
+        "agreeableness": [], "neuroticism": [],
+    }
+
+    for answer in data.answers:
+        question_id = answer.get("question_id")
+        rating = answer.get("rating", 3)
+        if not isinstance(rating, (int, float)) or rating < 1 or rating > 5:
+            rating = 3
+
+        question = fetch_one(
+            "SELECT trait, reverse_scored FROM behavioral_questions WHERE id = %s",
+            (question_id,)
+        )
+        if not question:
+            continue
+
+        trait = question["trait"]
+        reverse = question["reverse_scored"]
+
+        score = (6 - rating) if reverse else rating
+        normalized = (score - 1) / 4 * 100
+
+        if trait in trait_scores:
+            trait_scores[trait].append(normalized)
+
+    final_scores = {}
+    for trait, scores in trait_scores.items():
+        if scores:
+            final_scores[trait] = round(sum(scores) / len(scores), 1)
+        else:
+            final_scores[trait] = 50.0
+
+    existing = fetch_one(
+        "SELECT candidate_id FROM behavior_scores WHERE candidate_id = %s",
+        (candidate_id,)
+    )
+    if existing:
+        execute(
+            """UPDATE behavior_scores SET openness = %s, conscientiousness = %s,
+               extraversion = %s, agreeableness = %s, neuroticism = %s
+               WHERE candidate_id = %s""",
+            (final_scores["openness"], final_scores["conscientiousness"],
+             final_scores["extraversion"], final_scores["agreeableness"],
+             final_scores["neuroticism"], candidate_id)
+        )
+    else:
+        execute_returning(
+            """INSERT INTO behavior_scores (candidate_id, openness, conscientiousness, extraversion, agreeableness, neuroticism)
+               VALUES (%s, %s, %s, %s, %s, %s)
+               RETURNING candidate_id""",
+            (candidate_id, final_scores["openness"], final_scores["conscientiousness"],
+             final_scores["extraversion"], final_scores["agreeableness"],
+             final_scores["neuroticism"])
+        )
+
+    return {
+        "success": True,
+        "scores": final_scores,
+    }

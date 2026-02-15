@@ -1,9 +1,9 @@
 import json
-from backend.database import fetch_one, execute_returning
+from backend.database import fetch_one, fetch_all, execute_returning
 from backend.services.ai_service import ai_generate_justification
 
 
-def compute_technical_score(profile: dict) -> float:
+def compute_technical_score(profile: dict, job_posting_id: str | None = None) -> float:
     score = 0.0
     skills = profile.get("skills_json") or []
     if isinstance(skills, str):
@@ -15,17 +15,36 @@ def compute_technical_score(profile: dict) -> float:
     skill_count = len(skills) if isinstance(skills, list) else 0
     tool_count = len(tools) if isinstance(tools, list) else 0
 
-    score += min(skill_count * 5, 40)
-    score += min(tool_count * 5, 20)
-
     years = profile.get("years_experience") or 0
-    score += min(years * 4, 20)
 
     experience = profile.get("experience_json") or []
     if isinstance(experience, str):
         experience = json.loads(experience)
-    if isinstance(experience, list):
-        score += min(len(experience) * 5, 20)
+
+    candidate_id = profile.get("candidate_id")
+    semantic_match_available = False
+    if candidate_id and job_posting_id:
+        try:
+            from backend.services.skill_matching import compute_skill_match
+            match_result = compute_skill_match(str(candidate_id), str(job_posting_id))
+            match_pct = match_result.get("match_percentage", 0)
+            if match_result.get("matched_skills") or match_result.get("missing_skills"):
+                semantic_match_available = True
+                score += min(skill_count * 2, 20)
+                score += min(tool_count * 2, 10)
+                score += min(years * 2, 10)
+                if isinstance(experience, list):
+                    score += min(len(experience) * 3, 10)
+                score += min(match_pct * 0.50, 50)
+        except Exception:
+            pass
+
+    if not semantic_match_available:
+        score += min(skill_count * 5, 40)
+        score += min(tool_count * 5, 20)
+        score += min(years * 4, 20)
+        if isinstance(experience, list):
+            score += min(len(experience) * 5, 20)
 
     return min(round(score, 1), 100.0)
 
@@ -113,7 +132,7 @@ def compute_cognitive_score(profile: dict) -> float:
 
 async def compute_potential_score(candidate_id: str, use_ai: bool = True) -> dict:
     profile = fetch_one(
-        """SELECT cp.*, c.name as candidate_name FROM candidate_profiles cp
+        """SELECT cp.*, c.name as candidate_name, c.job_posting_id FROM candidate_profiles cp
            JOIN candidates c ON c.id = cp.candidate_id
            WHERE cp.candidate_id = %s""",
         (candidate_id,)
@@ -121,7 +140,8 @@ async def compute_potential_score(candidate_id: str, use_ai: bool = True) -> dic
     if not profile:
         raise ValueError("Candidate profile not found")
 
-    technical = compute_technical_score(profile)
+    job_posting_id = profile.get("job_posting_id")
+    technical = compute_technical_score(profile, str(job_posting_id) if job_posting_id else None)
     experience = compute_experience_depth(profile)
     behavioral = compute_behavioral_alignment(profile)
     cognitive = compute_cognitive_score(profile)

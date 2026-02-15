@@ -34,6 +34,10 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - Referral flow: share link → candidate applies → takes assessment → employer reviews results
 - Assessment results with theta/SE tracking and cognitive score integration
 - 6 new database tables: job_postings, referral_links, assessment_questions, assessment_sessions, assessment_responses, ai_reports
+- Semantic skill matching via OpenAI embeddings (text-embedding-3-small, 384-dim) with pgvector cosine similarity
+- Behavioral assessment (Big Five personality inventory) with 20 Likert-scale questions
+- 3 new tables: candidate_skill_embeddings, job_skill_embeddings, behavioral_questions
+- Skill gap analysis showing matched/missing skills and match percentage on candidate detail
 
 ## Frontend Routes
 - `/` - Landing page (public, framer-motion animations)
@@ -61,6 +65,7 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - `POST /api/candidates` - Add candidate with CV (FormData, protected)
 - `GET /api/candidates/:id` - Get candidate details (protected)
 - `GET /api/candidates/:id/profile` - Get parsed CV profile (protected)
+- `GET /api/candidates/:id/skill-match` - Get semantic skill-job match analysis (protected)
 - `POST /api/candidates/:id/score` - Run AI scoring engine (protected)
 - `GET /api/candidates/:id/justification` - Get justification report (protected)
 
@@ -78,6 +83,8 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - `POST /api/assessment/:sessionId/answer` - Submit answer (public)
 - `GET /api/assessment/:sessionId` - Get session details
 - `GET /api/assessment/candidate/:id/results` - Get candidate assessment results
+- `GET /api/assessment/behavioral/questions` - Get behavioral assessment questions (public)
+- `POST /api/assessment/behavioral/submit/:candidateId` - Submit behavioral answers (public)
 
 ### Public
 - `POST /api/public/apply` - Public candidate application (FormData)
@@ -96,6 +103,7 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - `backend/services/ai_service.py` - OpenAI integration (CV parsing, question generation, justification)
 - `backend/services/irt_engine.py` - IRT 2PL model (adaptive item selection, MLE estimation, stopping criteria)
 - `backend/services/scoring_engine.py` - 4-dimension scoring + AI justification generation
+- `backend/services/skill_matching.py` - OpenAI embeddings + pgvector cosine similarity for skill-job matching
 - `backend/routes/auth_routes.py` - Auth endpoints
 - `backend/routes/candidate_routes.py` - Candidate CRUD + scoring (protected)
 - `backend/routes/public_routes.py` - Public application endpoint
@@ -138,6 +146,9 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - `assessment_sessions` - Assessment sessions with theta, SE, status tracking
 - `assessment_responses` - Individual question responses with theta_after, se_after
 - `ai_reports` - AI-generated reports (cv_analysis, justification, full_report)
+- `candidate_skill_embeddings` - Candidate skill vectors (384-dim) for semantic matching
+- `job_skill_embeddings` - Job required skill vectors for semantic matching
+- `behavioral_questions` - Big Five personality assessment questions (20 Likert-scale)
 
 ## IRT Assessment Engine
 - **Model**: 2-Parameter Logistic (2PL) with guessing parameter

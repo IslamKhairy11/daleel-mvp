@@ -146,3 +146,20 @@ Return ONLY valid JSON."""
         return json.loads(content)
     except json.JSONDecodeError:
         return {"error": "Failed to generate justification", "raw": content[:500]}
+
+
+def generate_embeddings(texts: list[str], dimensions: int = 384) -> list[list[float]]:
+    if not texts:
+        return []
+    response = client.embeddings.create(
+        model="text-embedding-3-small",
+        input=texts,
+        dimensions=dimensions,
+    )
+    sorted_data = sorted(response.data, key=lambda x: x.index)
+    return [d.embedding for d in sorted_data]
+
+
+def generate_embedding(text: str, dimensions: int = 384) -> list[float]:
+    result = generate_embeddings([text], dimensions)
+    return result[0] if result else []

@@ -6,6 +6,7 @@ from typing import Optional
 from backend.database import fetch_one, fetch_all, execute_returning, execute
 from backend.deps import get_current_user_dep
 from backend.services.ai_service import ai_generate_questions
+from backend.services.skill_matching import store_job_skill_embeddings
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
@@ -32,6 +33,13 @@ async def create_job_posting(data: JobPostingCreate, user=Depends(get_current_us
         (str(user.organization_id), data.title, data.description,
          json.dumps(data.skills_required), data.experience_min, str(user.id))
     )
+
+    if data.skills_required:
+        try:
+            store_job_skill_embeddings(str(job["id"]), data.skills_required)
+        except Exception:
+            pass
+
     return job
 
 

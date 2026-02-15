@@ -102,6 +102,11 @@ export default function CandidateDetail() {
     enabled: !!id,
   });
 
+  const { data: skillMatch } = useQuery<any>({
+    queryKey: ["/api/candidates", id, "skill-match"],
+    enabled: !!id,
+  });
+
   const scoreMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", `/api/candidates/${id}/score`);
@@ -283,6 +288,92 @@ export default function CandidateDetail() {
 
           <TabsContent value="skillmap">
             <motion.div initial="hidden" animate="visible" variants={fadeIn}>
+              {skillMatch && !skillMatch.no_job && (
+                <Card className="border-0 shadow-md mb-6">
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between mb-6">
+                      <h4 className="font-semibold text-slate-900 text-sm flex items-center gap-2">
+                        <Target className="w-4 h-4 text-teal-500" /> Skill-Job Match Analysis
+                      </h4>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-slate-400">Match Score</span>
+                        <span className={`text-2xl font-bold ${
+                          skillMatch.match_percentage >= 70 ? "text-emerald-600" :
+                          skillMatch.match_percentage >= 40 ? "text-amber-600" : "text-red-500"
+                        }`}>
+                          {skillMatch.match_percentage}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="w-full bg-slate-100 rounded-full h-3 mb-6">
+                      <div
+                        className={`h-3 rounded-full transition-all duration-1000 ${
+                          skillMatch.match_percentage >= 70 ? "bg-gradient-to-r from-emerald-500 to-teal-500" :
+                          skillMatch.match_percentage >= 40 ? "bg-gradient-to-r from-amber-400 to-orange-500" :
+                          "bg-gradient-to-r from-red-400 to-rose-500"
+                        }`}
+                        style={{ width: `${Math.min(skillMatch.match_percentage, 100)}%` }}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {skillMatch.matched_skills?.length > 0 && (
+                        <div>
+                          <h5 className="text-xs font-semibold text-emerald-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Matched Skills ({skillMatch.matched_skills.length})
+                          </h5>
+                          <div className="space-y-2">
+                            {skillMatch.matched_skills.map((m: any, i: number) => (
+                              <div key={i} className="bg-emerald-50 rounded-lg p-3 flex items-center justify-between">
+                                <div>
+                                  <span className="text-sm font-medium text-emerald-800">
+                                    {typeof m === "string" ? m : m.required}
+                                  </span>
+                                  {typeof m === "object" && m.candidate_skill && m.candidate_skill !== m.required && (
+                                    <span className="text-xs text-emerald-600 ml-1">
+                                      (via {m.candidate_skill})
+                                    </span>
+                                  )}
+                                </div>
+                                {typeof m === "object" && m.similarity != null && (
+                                  <Badge className="bg-emerald-100 text-emerald-700 border-0 text-xs">
+                                    {Math.round(m.similarity * 100)}%
+                                  </Badge>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {skillMatch.missing_skills?.length > 0 && (
+                        <div>
+                          <h5 className="text-xs font-semibold text-red-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                            <AlertCircle className="w-3.5 h-3.5" /> Missing Skills ({skillMatch.missing_skills.length})
+                          </h5>
+                          <div className="space-y-2">
+                            {skillMatch.missing_skills.map((s: string, i: number) => (
+                              <div key={i} className="bg-red-50 rounded-lg p-3">
+                                <span className="text-sm font-medium text-red-700">{s}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    {skillMatch.extra_skills?.length > 0 && (
+                      <div className="mt-6">
+                        <h5 className="text-xs font-semibold text-blue-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5" /> Additional Skills ({skillMatch.extra_skills.length})
+                        </h5>
+                        <div className="flex flex-wrap gap-2">
+                          {skillMatch.extra_skills.map((s: string, i: number) => (
+                            <Badge key={i} className="bg-blue-50 text-blue-700 border-0 text-sm">{s}</Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
               <Card className="border-0 shadow-md">
                 <CardContent className="p-6">
                   {profileLoading ? (

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import {
   Loader2, Brain, CheckCircle2, ArrowRight, Clock,
-  Target, Sparkles, Trophy, AlertCircle
+  Target, Sparkles, Trophy, AlertCircle, Heart, Users
 } from "lucide-react";
 
 const fadeSlide = {
@@ -17,6 +17,14 @@ const fadeSlide = {
   animate: { opacity: 1, x: 0, transition: { duration: 0.4, ease: "easeOut" } },
   exit: { opacity: 0, x: -40, transition: { duration: 0.3 } },
 };
+
+const LIKERT_OPTIONS = [
+  { value: 1, label: "Strongly Disagree" },
+  { value: 2, label: "Disagree" },
+  { value: 3, label: "Neutral" },
+  { value: 4, label: "Agree" },
+  { value: 5, label: "Strongly Agree" },
+];
 
 export default function AssessmentPage() {
   const params = useParams<{ candidateId: string }>();
@@ -26,7 +34,7 @@ export default function AssessmentPage() {
   const searchParams = new URLSearchParams(window.location.search);
   const jobPostingId = searchParams.get("job");
 
-  const [phase, setPhase] = useState<"intro" | "loading" | "question" | "completed" | "error">("intro");
+  const [phase, setPhase] = useState<"intro" | "loading" | "question" | "irt_done" | "behavioral" | "completed" | "error">("intro");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState<any>(null);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
@@ -37,6 +45,10 @@ export default function AssessmentPage() {
   const [finalScore, setFinalScore] = useState(0);
   const [theta, setTheta] = useState(0);
   const [startTime, setStartTime] = useState(0);
+
+  const [behavioralQuestions, setBehavioralQuestions] = useState<any[]>([]);
+  const [behavioralAnswers, setBehavioralAnswers] = useState<Record<string, number>>({});
+  const [currentBehavioralIndex, setCurrentBehavioralIndex] = useState(0);
 
   const startMutation = useMutation({
     mutationFn: async () => {
@@ -60,7 +72,7 @@ export default function AssessmentPage() {
       setTotalQuestions(data.total_questions || 20);
       if (data.status === "completed") {
         setFinalScore(data.score || 0);
-        setPhase("completed");
+        setPhase("irt_done");
       } else if (data.next_question) {
         setCurrentQuestion(data.next_question);
         setStartTime(Date.now());
@@ -102,7 +114,7 @@ export default function AssessmentPage() {
 
         if (data.status === "completed" || !data.next_question) {
           setFinalScore(data.score || 0);
-          setPhase("completed");
+          setPhase("irt_done");
         } else {
           setCurrentQuestion(data.next_question);
           setStartTime(Date.now());
@@ -113,6 +125,41 @@ export default function AssessmentPage() {
       toast({ title: "Error", description: e.message, variant: "destructive" });
     },
   });
+
+  const behavioralSubmitMutation = useMutation({
+    mutationFn: async (answers: Record<string, number>) => {
+      const answerList = Object.entries(answers).map(([question_id, rating]) => ({
+        question_id,
+        rating,
+      }));
+      const res = await fetch(`/api/assessment/behavioral/submit/${params.candidateId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answers: answerList }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    },
+    onSuccess: () => {
+      setPhase("completed");
+    },
+    onError: (e: Error) => {
+      toast({ title: "Error submitting behavioral assessment", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const loadBehavioralQuestions = async () => {
+    try {
+      const res = await fetch("/api/assessment/behavioral/questions");
+      if (!res.ok) throw new Error("Failed to load questions");
+      const data = await res.json();
+      setBehavioralQuestions(data);
+      setCurrentBehavioralIndex(0);
+      setPhase("behavioral");
+    } catch {
+      setPhase("completed");
+    }
+  };
 
   const handleStart = () => {
     setPhase("loading");
@@ -125,7 +172,23 @@ export default function AssessmentPage() {
     answerMutation.mutate({ questionId: currentQuestion.id, selectedIndex: index });
   };
 
+  const handleBehavioralRating = (questionId: string, rating: number) => {
+    setBehavioralAnswers(prev => ({ ...prev, [questionId]: rating }));
+    setTimeout(() => {
+      if (currentBehavioralIndex < behavioralQuestions.length - 1) {
+        setCurrentBehavioralIndex(prev => prev + 1);
+      }
+    }, 300);
+  };
+
+  const handleBehavioralSubmit = () => {
+    behavioralSubmitMutation.mutate(behavioralAnswers);
+  };
+
   const progress = totalQuestions > 0 ? (questionsAnswered / totalQuestions) * 100 : 0;
+  const behavioralProgress = behavioralQuestions.length > 0
+    ? (Object.keys(behavioralAnswers).length / behavioralQuestions.length) * 100
+    : 0;
 
   if (phase === "intro") {
     return (
@@ -141,28 +204,27 @@ export default function AssessmentPage() {
               >
                 <Brain className="w-10 h-10 text-white" />
               </motion.div>
-              <h1 className="text-3xl font-bold text-slate-900 mb-3 tracking-tight">Adaptive Assessment</h1>
+              <h1 className="text-3xl font-bold text-slate-900 mb-3 tracking-tight">Talent Assessment</h1>
               <p className="text-slate-500 mb-6 leading-relaxed">
-                This assessment uses Item Response Theory to adapt to your skill level.
-                Questions will get harder or easier based on your answers.
+                This assessment has two parts: an adaptive technical evaluation that adjusts to your skill level,
+                followed by a behavioral profile to understand your work style.
               </p>
               <div className="bg-purple-50 rounded-xl p-4 mb-6 text-center">
                 <Clock className="w-6 h-6 text-purple-500 mx-auto mb-2" />
-                <p className="text-lg font-bold text-purple-700">Estimated Time: 10-20 minutes</p>
-                <p className="text-xs text-purple-400 mt-1">10-20 adaptive questions · ~1 minute per question</p>
+                <p className="text-lg font-bold text-purple-700">Estimated Time: 15-25 minutes</p>
+                <p className="text-xs text-purple-400 mt-1">Part 1: Technical (10-20 min) · Part 2: Behavioral (5 min)</p>
               </div>
-              <div className="grid grid-cols-3 gap-4 mb-8">
-                {[
-                  { icon: Target, label: "Adaptive", desc: "Adjusts to you" },
-                  { icon: Clock, label: "10-20 Qs", desc: "AI stops when precise" },
-                  { icon: Sparkles, label: "AI-Scored", desc: "Fair evaluation" },
-                ].map((f) => (
-                  <div key={f.label} className="bg-slate-50 rounded-xl p-4 text-center">
-                    <f.icon className="w-5 h-5 text-purple-500 mx-auto mb-2" />
-                    <p className="text-xs font-bold text-slate-700">{f.label}</p>
-                    <p className="text-xs text-slate-400">{f.desc}</p>
-                  </div>
-                ))}
+              <div className="grid grid-cols-2 gap-4 mb-8">
+                <div className="bg-slate-50 rounded-xl p-4 text-center">
+                  <Brain className="w-5 h-5 text-purple-500 mx-auto mb-2" />
+                  <p className="text-xs font-bold text-slate-700">Part 1: Technical</p>
+                  <p className="text-xs text-slate-400">Adaptive questions that adjust to your ability</p>
+                </div>
+                <div className="bg-slate-50 rounded-xl p-4 text-center">
+                  <Heart className="w-5 h-5 text-rose-500 mx-auto mb-2" />
+                  <p className="text-xs font-bold text-slate-700">Part 2: Behavioral</p>
+                  <p className="text-xs text-slate-400">Work style and personality profile</p>
+                </div>
               </div>
               <Button
                 className="w-full bg-gradient-to-r from-purple-600 to-violet-600 py-6 text-lg rounded-xl shadow-lg shadow-purple-500/25 hover:-translate-y-0.5 transition-all"
@@ -206,6 +268,156 @@ export default function AssessmentPage() {
     );
   }
 
+  if (phase === "irt_done") {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white flex items-center justify-center p-4">
+        <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", damping: 20 }}>
+          <Card className="max-w-lg border-0 shadow-xl">
+            <CardContent className="p-10 text-center">
+              <motion.div
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                transition={{ delay: 0.3, type: "spring", stiffness: 200 }}
+                className="w-20 h-20 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg shadow-emerald-500/30"
+              >
+                <CheckCircle2 className="w-10 h-10 text-white" />
+              </motion.div>
+              <h1 className="text-2xl font-bold text-slate-900 mb-2">Part 1 Complete!</h1>
+              <p className="text-slate-500 mb-4">Technical assessment finished. Your score: <span className="font-bold text-teal-600">{finalScore.toFixed(0)}/100</span></p>
+              <p className="text-slate-400 text-sm mb-8">
+                Now let's move on to Part 2 — a short behavioral profile to understand your work style.
+                This takes about 5 minutes.
+              </p>
+              <Button
+                className="w-full bg-gradient-to-r from-rose-500 to-pink-600 py-5 text-lg rounded-xl shadow-lg shadow-rose-500/20"
+                onClick={loadBehavioralQuestions}
+              >
+                <Heart className="w-5 h-5 mr-2" /> Start Behavioral Profile
+              </Button>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
+    );
+  }
+
+  if (phase === "behavioral") {
+    const currentQ = behavioralQuestions[currentBehavioralIndex];
+    const allAnswered = Object.keys(behavioralAnswers).length === behavioralQuestions.length;
+
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-rose-50/50 to-white">
+        <div className="max-w-3xl mx-auto px-4 py-8">
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-gradient-to-br from-rose-500 to-pink-600 rounded-xl flex items-center justify-center">
+                  <Heart className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-slate-900">Part 2: Behavioral Profile</p>
+                  <p className="text-xs text-slate-400">
+                    {Object.keys(behavioralAnswers).length} of {behavioralQuestions.length} answered
+                  </p>
+                </div>
+              </div>
+              <Badge variant="secondary" className="text-xs capitalize">
+                {currentQ?.trait || "personality"}
+              </Badge>
+            </div>
+            <Progress value={behavioralProgress} className="h-2 bg-slate-100" />
+          </div>
+
+          <AnimatePresence mode="wait">
+            <motion.div key={currentBehavioralIndex} {...fadeSlide}>
+              <Card className="border-0 shadow-xl mb-6">
+                <CardContent className="p-8">
+                  <p className="text-xs text-slate-400 uppercase tracking-wider mb-2">
+                    Question {currentBehavioralIndex + 1} of {behavioralQuestions.length}
+                  </p>
+                  <h2 className="text-xl font-semibold text-slate-900 leading-relaxed mb-8">
+                    {currentQ?.question_text}
+                  </h2>
+                  <div className="space-y-3">
+                    {LIKERT_OPTIONS.map((option) => {
+                      const isSelected = behavioralAnswers[currentQ?.id] === option.value;
+                      return (
+                        <motion.button
+                          key={option.value}
+                          whileHover={{ scale: 1.01 }}
+                          whileTap={{ scale: 0.99 }}
+                          onClick={() => handleBehavioralRating(currentQ.id, option.value)}
+                          className={`w-full text-left p-5 rounded-xl border-2 transition-all duration-200 ${
+                            isSelected
+                              ? "border-rose-400 bg-rose-50 ring-2 ring-rose-200"
+                              : "border-slate-200 bg-white hover:border-rose-300 hover:bg-rose-50/30"
+                          }`}
+                        >
+                          <div className="flex items-center gap-4">
+                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold flex-shrink-0 ${
+                              isSelected ? "bg-rose-500 text-white" : "bg-slate-100 text-slate-500"
+                            }`}>
+                              {option.value}
+                            </div>
+                            <span className="text-slate-700">{option.label}</span>
+                          </div>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          </AnimatePresence>
+
+          <div className="flex items-center justify-between">
+            <Button
+              variant="outline"
+              disabled={currentBehavioralIndex === 0}
+              onClick={() => setCurrentBehavioralIndex(prev => Math.max(0, prev - 1))}
+            >
+              Previous
+            </Button>
+            <div className="flex gap-1">
+              {behavioralQuestions.map((q: any, i: number) => (
+                <button
+                  key={i}
+                  onClick={() => setCurrentBehavioralIndex(i)}
+                  className={`w-2.5 h-2.5 rounded-full transition-all ${
+                    i === currentBehavioralIndex ? "bg-rose-500 scale-125" :
+                    behavioralAnswers[q.id] ? "bg-rose-300" : "bg-slate-200"
+                  }`}
+                />
+              ))}
+            </div>
+            {allAnswered ? (
+              <Button
+                className="bg-gradient-to-r from-rose-500 to-pink-600 shadow-lg"
+                onClick={handleBehavioralSubmit}
+                disabled={behavioralSubmitMutation.isPending}
+              >
+                {behavioralSubmitMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 mr-2" />
+                )}
+                Submit
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                disabled={currentBehavioralIndex === behavioralQuestions.length - 1}
+                onClick={() => setCurrentBehavioralIndex(prev => Math.min(behavioralQuestions.length - 1, prev + 1))}
+              >
+                Next
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (phase === "completed") {
     return (
       <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white flex items-center justify-center p-4">
@@ -221,20 +433,22 @@ export default function AssessmentPage() {
                 <Trophy className="w-12 h-12 text-white" />
               </motion.div>
               <h1 className="text-3xl font-bold text-slate-900 mb-2">Assessment Complete!</h1>
-              <p className="text-slate-500 mb-6">Thank you for completing the assessment.</p>
+              <p className="text-slate-500 mb-6">Thank you for completing both parts of the assessment.</p>
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.5 }}
                 className="bg-gradient-to-br from-slate-50 to-teal-50/30 rounded-2xl p-6 mb-8"
               >
-                <p className="text-sm text-slate-400 mb-1">Your Score</p>
+                <p className="text-sm text-slate-400 mb-1">Technical Score</p>
                 <p className="text-6xl font-bold bg-gradient-to-r from-teal-600 to-emerald-500 bg-clip-text text-transparent">
                   {finalScore.toFixed(0)}
                 </p>
                 <p className="text-sm text-slate-400 mt-1">out of 100</p>
                 <div className="mt-4 flex items-center justify-center gap-4 text-sm text-slate-500">
-                  <span>{questionsAnswered} questions answered</span>
+                  <span>{questionsAnswered} technical questions</span>
+                  <span>+</span>
+                  <span>Behavioral profile</span>
                 </div>
               </motion.div>
               <Button
@@ -261,7 +475,7 @@ export default function AssessmentPage() {
                 <Brain className="w-5 h-5 text-white" />
               </div>
               <div>
-                <p className="text-sm font-medium text-slate-900">Question {questionsAnswered + 1}</p>
+                <p className="text-sm font-medium text-slate-900">Part 1: Technical · Question {questionsAnswered + 1}</p>
                 <p className="text-xs text-slate-400">of up to {totalQuestions}</p>
               </div>
             </div>
