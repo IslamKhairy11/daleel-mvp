@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.routes.auth_routes import router as auth_router
+from backend.routes.oauth_routes import router as oauth_router
 from backend.routes.candidate_routes import router as candidate_router
 from backend.routes.public_routes import router as public_router
 from backend.routes.job_routes import router as job_router
@@ -22,6 +23,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(oauth_router)
 app.include_router(candidate_router)
 app.include_router(public_router)
 app.include_router(job_router)

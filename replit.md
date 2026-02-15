@@ -51,6 +51,10 @@ Core flow: Employer registers → creates job posting → generates referral lin
 ### Auth
 - `POST /api/auth/register` - Register user with organization
 - `POST /api/auth/login` - Login, returns JWT
+- `GET /api/auth/google` - Google OAuth redirect
+- `GET /api/auth/google/callback` - Google OAuth callback
+- `GET /api/auth/linkedin` - LinkedIn OAuth redirect
+- `GET /api/auth/linkedin/callback` - LinkedIn OAuth callback
 
 ### Candidates
 - `GET /api/candidates` - List employer's candidates (protected)

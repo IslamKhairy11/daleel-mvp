@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation, Link } from "wouter";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, ArrowLeft, Sparkles } from "lucide-react";
+import { SiGoogle, SiLinkedin } from "react-icons/si";
 
 const loginSchema = z.object({
   email: z.string().email("Valid email required"),
@@ -33,6 +34,28 @@ export default function AuthPage({ mode = "login" }: { mode?: "login" | "registe
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState(mode);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oauthSuccess = params.get("oauth");
+    const error = params.get("error");
+
+    if (oauthSuccess === "success") {
+      const cookies = document.cookie.split(";").map(c => c.trim());
+      const tokenCookie = cookies.find(c => c.startsWith("daleel_oauth_token="));
+      if (tokenCookie) {
+        const token = tokenCookie.split("=").slice(1).join("=");
+        setToken(token);
+        document.cookie = "daleel_oauth_token=; max-age=0; path=/";
+        window.history.replaceState({}, "", window.location.pathname);
+        setLocation("/employer/dashboard");
+      }
+    }
+    if (error) {
+      toast({ title: "Authentication failed", description: "Could not sign in with social provider. Please try again.", variant: "destructive" });
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
 
   const loginForm = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -186,6 +209,34 @@ export default function AuthPage({ mode = "login" }: { mode?: "login" | "registe
                 </Form>
               </TabsContent>
             </Tabs>
+
+            <div className="relative my-6">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-slate-200" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-white px-3 text-slate-400">Or continue with</span>
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                className="w-1/2 h-11 rounded-lg border-slate-200 hover:bg-slate-50 hover:border-slate-300"
+                onClick={() => { window.location.href = "/api/auth/google"; }}
+              >
+                <SiGoogle className="w-4 h-4 mr-2 text-[#4285F4]" />
+                Google
+              </Button>
+              <Button
+                variant="outline"
+                className="w-1/2 h-11 rounded-lg border-slate-200 hover:bg-slate-50 hover:border-slate-300"
+                onClick={() => { window.location.href = "/api/auth/linkedin"; }}
+              >
+                <SiLinkedin className="w-4 h-4 mr-2 text-[#0A66C2]" />
+                LinkedIn
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </motion.div>
