@@ -24,6 +24,12 @@ _STATE_SECRET = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "daleel-oauth-state
 
 
 def _get_base_url(request: Request = None):
+    is_deployment = os.environ.get("REPLIT_DEPLOYMENT") == "1"
+    if is_deployment:
+        domain = os.environ.get("REPLIT_DOMAINS", "").split(",")[0].strip()
+        if domain:
+            return f"https://{domain}"
+
     if request:
         forwarded_host = request.headers.get("x-forwarded-host", "")
         host = request.headers.get("host", "")
@@ -31,6 +37,7 @@ def _get_base_url(request: Request = None):
         if actual_host and "localhost" not in actual_host and "127.0.0.1" not in actual_host:
             proto = request.headers.get("x-forwarded-proto", "https")
             return f"{proto}://{actual_host}"
+
     domain = os.environ.get("REPLIT_DEV_DOMAIN", "")
     if domain:
         return f"https://{domain}"
