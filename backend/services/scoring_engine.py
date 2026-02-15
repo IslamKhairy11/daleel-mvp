@@ -1,5 +1,6 @@
 import json
 from backend.database import fetch_one, execute_returning
+from backend.services.ai_service import ai_generate_justification
 
 
 def compute_technical_score(profile: dict) -> float:
@@ -55,11 +56,12 @@ def compute_experience_depth(profile: dict) -> float:
         leadership_terms = ["managed", "led", "directed", "supervised", "head", "chief", "principal", "senior"]
         leadership_count = sum(1 for t in leadership_terms if t in exp_text)
         score += min(leadership_count * 5, 25)
-
         score += min(len(experience) * 5, 20)
 
     if isinstance(education, list):
-        edu_text = " ".join(education).lower() if education else ""
+        edu_text = " ".join(
+            [e.get("degree", "") + " " + e.get("field", "") if isinstance(e, dict) else str(e) for e in education]
+        ).lower() if education else ""
         if any(w in edu_text for w in ["phd", "doctorate", "ph.d"]):
             score += 20
         elif any(w in edu_text for w in ["master", "msc", "mba", "m.sc"]):
@@ -109,20 +111,141 @@ def compute_cognitive_score(profile: dict) -> float:
     return min(round((logical * 0.5 + reasoning * 0.5), 1), 100.0)
 
 
-def generate_justification(
-    candidate_name: str,
-    technical: float,
-    cognitive: float,
-    behavioral: float,
-    experience: float,
-    final_score: float,
-    profile: dict
+async def compute_potential_score(candidate_id: str, use_ai: bool = True) -> dict:
+    profile = fetch_one(
+        """SELECT cp.*, c.name as candidate_name FROM candidate_profiles cp
+           JOIN candidates c ON c.id = cp.candidate_id
+           WHERE cp.candidate_id = %s""",
+        (candidate_id,)
+    )
+    if not profile:
+        raise ValueError("Candidate profile not found")
+
+    technical = compute_technical_score(profile)
+    experience = compute_experience_depth(profile)
+    behavioral = compute_behavioral_alignment(profile)
+    cognitive = compute_cognitive_score(profile)
+
+    final = round(
+        technical * 0.30 +
+        cognitive * 0.20 +
+        behavioral * 0.20 +
+        experience * 0.30,
+        1
+    )
+
+    assessment_result = None
+    session = fetch_one(
+        """SELECT * FROM assessment_sessions
+           WHERE candidate_id = %s AND status = 'completed'
+           ORDER BY completed_at DESC LIMIT 1""",
+        (candidate_id,)
+    )
+    if session:
+        assessment_result = {
+            "theta": session["theta"],
+            "se": session["se"],
+            "questions_answered": session["questions_answered"],
+        }
+
+    if use_ai:
+        try:
+            cv_analysis = {
+                "summary": "",
+                "skills": profile.get("skills_json", []),
+                "years_experience": profile.get("years_experience", 0),
+                "education": profile.get("education_json", []),
+                "experience": profile.get("experience_json", []),
+                "last_employer": profile.get("last_employer", ""),
+                "last_position": profile.get("last_position", ""),
+                "key_strengths": [],
+            }
+            for key in cv_analysis:
+                val = cv_analysis[key]
+                if isinstance(val, str):
+                    try:
+                        cv_analysis[key] = json.loads(val)
+                    except (json.JSONDecodeError, TypeError):
+                        pass
+
+            ai_report = fetch_one(
+                """SELECT cv_analysis FROM ai_reports
+                   WHERE candidate_id = %s AND report_type = 'cv_analysis'
+                   ORDER BY created_at DESC LIMIT 1""",
+                (candidate_id,)
+            )
+            if ai_report and ai_report.get("cv_analysis"):
+                ai_cv = ai_report["cv_analysis"]
+                if isinstance(ai_cv, str):
+                    ai_cv = json.loads(ai_cv)
+                cv_analysis.update(ai_cv)
+
+            scores = {
+                "technical": technical,
+                "cognitive": cognitive,
+                "behavioral": behavioral,
+                "experience": experience,
+                "final": final,
+            }
+
+            justification = await ai_generate_justification(
+                profile["candidate_name"], cv_analysis, scores, assessment_result
+            )
+        except Exception:
+            justification = _generate_fallback_justification(
+                profile["candidate_name"], technical, cognitive, behavioral, experience, final, profile
+            )
+    else:
+        justification = _generate_fallback_justification(
+            profile["candidate_name"], technical, cognitive, behavioral, experience, final, profile
+        )
+
+    execute_returning(
+        """INSERT INTO potential_scores
+           (candidate_id, technical_score, cognitive_score, behavioral_alignment,
+            experience_depth, final_potential_score, justification_json)
+           VALUES (%s, %s, %s, %s, %s, %s, %s)
+           ON CONFLICT (candidate_id) DO UPDATE SET
+           technical_score = EXCLUDED.technical_score,
+           cognitive_score = EXCLUDED.cognitive_score,
+           behavioral_alignment = EXCLUDED.behavioral_alignment,
+           experience_depth = EXCLUDED.experience_depth,
+           final_potential_score = EXCLUDED.final_potential_score,
+           justification_json = EXCLUDED.justification_json
+           RETURNING candidate_id""",
+        (candidate_id, technical, cognitive, behavioral, experience, final, json.dumps(justification))
+    )
+
+    if use_ai:
+        try:
+            execute_returning(
+                """INSERT INTO ai_reports (candidate_id, report_type, justification_json, model_used)
+                   VALUES (%s, 'justification', %s, 'gpt-5-mini')
+                   RETURNING id""",
+                (candidate_id, json.dumps(justification))
+            )
+        except Exception:
+            pass
+
+    return {
+        "candidate_name": profile["candidate_name"],
+        "technical_score": technical,
+        "cognitive_score": cognitive,
+        "behavioral_alignment": behavioral,
+        "experience_depth": experience,
+        "final_potential_score": final,
+        "justification_json": justification,
+    }
+
+
+def _generate_fallback_justification(
+    candidate_name: str, technical: float, cognitive: float,
+    behavioral: float, experience: float, final_score: float, profile: dict
 ) -> dict:
     evidence = []
     skills = profile.get("skills_json") or []
     if isinstance(skills, str):
         skills = json.loads(skills)
-
     if isinstance(skills, list) and skills:
         evidence.append({
             "category": "Technical Skills",
@@ -174,62 +297,12 @@ def generate_justification(
         confidence = "Low"
 
     return {
-        "candidate_name": candidate_name,
-        "overall_score": final_score,
-        "technical_readiness": technical,
-        "cognitive_ability": cognitive,
-        "behavioral_fit": behavioral,
-        "experience_depth": experience,
-        "evidence_summary": evidence,
         "recommendation": recommendation,
         "confidence_level": confidence,
+        "overall_assessment": f"{candidate_name} achieved a final score of {final_score}. Technical readiness: {technical}, Experience depth: {experience}.",
+        "evidence_summary": evidence,
         "risk_factors": risk_factors,
         "growth_indicators": growth_indicators,
+        "interview_recommendations": ["Technical deep-dive", "Culture fit assessment"],
+        "development_areas": [],
     }
-
-
-async def compute_potential_score(candidate_id: str) -> dict:
-    profile = fetch_one(
-        """SELECT cp.*, c.name as candidate_name FROM candidate_profiles cp
-           JOIN candidates c ON c.id = cp.candidate_id
-           WHERE cp.candidate_id = %s""",
-        (candidate_id,)
-    )
-    if not profile:
-        raise ValueError("Candidate profile not found")
-
-    technical = compute_technical_score(profile)
-    experience = compute_experience_depth(profile)
-    behavioral = compute_behavioral_alignment(profile)
-    cognitive = compute_cognitive_score(profile)
-
-    final = round(
-        technical * 0.30 +
-        cognitive * 0.20 +
-        behavioral * 0.20 +
-        experience * 0.30,
-        1
-    )
-
-    justification = generate_justification(
-        profile["candidate_name"], technical, cognitive,
-        behavioral, experience, final, profile
-    )
-
-    execute_returning(
-        """INSERT INTO potential_scores
-           (candidate_id, technical_score, cognitive_score, behavioral_alignment,
-            experience_depth, final_potential_score, justification_json)
-           VALUES (%s, %s, %s, %s, %s, %s, %s)
-           ON CONFLICT (candidate_id) DO UPDATE SET
-           technical_score = EXCLUDED.technical_score,
-           cognitive_score = EXCLUDED.cognitive_score,
-           behavioral_alignment = EXCLUDED.behavioral_alignment,
-           experience_depth = EXCLUDED.experience_depth,
-           final_potential_score = EXCLUDED.final_potential_score,
-           justification_json = EXCLUDED.justification_json
-           RETURNING candidate_id""",
-        (candidate_id, technical, cognitive, behavioral, experience, final, json.dumps(justification))
-    )
-
-    return justification

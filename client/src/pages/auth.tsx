@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 import { setToken } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2 } from "lucide-react";
+import { Loader2, ArrowLeft, Sparkles } from "lucide-react";
 
 const loginSchema = z.object({
   email: z.string().email("Valid email required"),
@@ -28,7 +29,7 @@ const registerSchema = z.object({
 type LoginValues = z.infer<typeof loginSchema>;
 type RegisterValues = z.infer<typeof registerSchema>;
 
-export default function AuthPage({ mode }: { mode: "login" | "register" }) {
+export default function AuthPage({ mode = "login" }: { mode?: "login" | "register" }) {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState(mode);
@@ -44,133 +45,150 @@ export default function AuthPage({ mode }: { mode: "login" | "register" }) {
   });
 
   const loginMutation = useMutation({
-    mutationFn: async (values: LoginValues) => {
+    mutationFn: async (data: LoginValues) => {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify(data),
       });
       if (!res.ok) {
         const text = await res.text();
-        throw new Error(text || "Login failed");
+        throw new Error(text);
       }
       return res.json();
     },
     onSuccess: (data) => {
       setToken(data.access_token);
-      toast({ title: "Welcome back!", description: `Logged in as ${data.user.name || data.user.email}` });
       setLocation("/employer/dashboard");
     },
-    onError: (error: Error) => {
-      toast({ title: "Login failed", description: error.message, variant: "destructive" });
+    onError: (e: Error) => {
+      toast({ title: "Login failed", description: e.message, variant: "destructive" });
     },
   });
 
   const registerMutation = useMutation({
-    mutationFn: async (values: RegisterValues) => {
+    mutationFn: async (data: RegisterValues) => {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, role: "hiring_manager" }),
+        body: JSON.stringify({ ...data, role: "hiring_manager" }),
       });
       if (!res.ok) {
         const text = await res.text();
-        throw new Error(text || "Registration failed");
+        throw new Error(text);
       }
       return res.json();
     },
     onSuccess: (data) => {
       setToken(data.access_token);
-      toast({ title: "Account created!", description: "Welcome to Daleel.ai" });
       setLocation("/employer/dashboard");
     },
-    onError: (error: Error) => {
-      toast({ title: "Registration failed", description: error.message, variant: "destructive" });
+    onError: (e: Error) => {
+      toast({ title: "Registration failed", description: e.message, variant: "destructive" });
     },
   });
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-teal-50 to-white p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-teal-50/50 via-white to-white" />
+
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="w-full max-w-md relative z-10"
+      >
+        <div className="text-center mb-8">
           <Link href="/">
-            <span className="text-2xl font-bold text-teal-600 cursor-pointer">Daleel.ai</span>
+            <div className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-teal-600 transition-colors cursor-pointer mb-6">
+              <ArrowLeft className="w-4 h-4" /> Back to home
+            </div>
           </Link>
-          <CardDescription>Verified Talent Justification Engine</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "login" | "register")}>
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="login">Login</TabsTrigger>
-              <TabsTrigger value="register">Register</TabsTrigger>
-            </TabsList>
+          <div className="inline-flex items-center gap-2 mb-4">
+            <Sparkles className="w-6 h-6 text-teal-600" />
+            <span className="text-2xl font-bold bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent">Daleel.ai</span>
+          </div>
+        </div>
 
-            <TabsContent value="login">
-              <Form {...loginForm}>
-                <form onSubmit={loginForm.handleSubmit((v) => loginMutation.mutate(v))} className="space-y-4 mt-4">
-                  <FormField control={loginForm.control} name="email" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl><Input placeholder="you@company.com" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={loginForm.control} name="password" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Password</FormLabel>
-                      <FormControl><Input type="password" placeholder="••••••" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <Button type="submit" className="w-full bg-teal-600 hover:bg-teal-700" disabled={loginMutation.isPending}>
-                    {loginMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Sign In
-                  </Button>
-                </form>
-              </Form>
-            </TabsContent>
+        <Card className="border-0 shadow-xl">
+          <CardContent className="p-6">
+            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "login" | "register")}>
+              <TabsList className="w-full bg-slate-100/50 p-1 mb-6">
+                <TabsTrigger value="login" className="w-1/2 data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                  Sign In
+                </TabsTrigger>
+                <TabsTrigger value="register" className="w-1/2 data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                  Register
+                </TabsTrigger>
+              </TabsList>
 
-            <TabsContent value="register">
-              <Form {...registerForm}>
-                <form onSubmit={registerForm.handleSubmit((v) => registerMutation.mutate(v))} className="space-y-4 mt-4">
-                  <FormField control={registerForm.control} name="name" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Full Name</FormLabel>
-                      <FormControl><Input placeholder="John Smith" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={registerForm.control} name="email" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl><Input placeholder="you@company.com" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={registerForm.control} name="password" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Password</FormLabel>
-                      <FormControl><Input type="password" placeholder="••••••" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={registerForm.control} name="organization_name" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Organization</FormLabel>
-                      <FormControl><Input placeholder="Acme Corp" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <Button type="submit" className="w-full bg-teal-600 hover:bg-teal-700" disabled={registerMutation.isPending}>
-                    {registerMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Create Account
-                  </Button>
-                </form>
-              </Form>
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
+              <TabsContent value="login">
+                <Form {...loginForm}>
+                  <form onSubmit={loginForm.handleSubmit((d) => loginMutation.mutate(d))} className="space-y-4">
+                    <FormField control={loginForm.control} name="email" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-slate-700">Email</FormLabel>
+                        <FormControl><Input {...field} type="email" placeholder="you@company.com" className="rounded-lg h-11" /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={loginForm.control} name="password" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-slate-700">Password</FormLabel>
+                        <FormControl><Input {...field} type="password" placeholder="Enter password" className="rounded-lg h-11" /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <Button type="submit" className="w-full bg-gradient-to-r from-teal-600 to-emerald-600 py-5 rounded-lg shadow-lg shadow-teal-500/20" disabled={loginMutation.isPending}>
+                      {loginMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Sign In
+                    </Button>
+                  </form>
+                </Form>
+              </TabsContent>
+
+              <TabsContent value="register">
+                <Form {...registerForm}>
+                  <form onSubmit={registerForm.handleSubmit((d) => registerMutation.mutate(d))} className="space-y-4">
+                    <FormField control={registerForm.control} name="name" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-slate-700">Full Name</FormLabel>
+                        <FormControl><Input {...field} placeholder="Your name" className="rounded-lg h-11" /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={registerForm.control} name="email" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-slate-700">Email</FormLabel>
+                        <FormControl><Input {...field} type="email" placeholder="you@company.com" className="rounded-lg h-11" /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={registerForm.control} name="password" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-slate-700">Password</FormLabel>
+                        <FormControl><Input {...field} type="password" placeholder="Create password" className="rounded-lg h-11" /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={registerForm.control} name="organization_name" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-slate-700">Organization</FormLabel>
+                        <FormControl><Input {...field} placeholder="Your company name" className="rounded-lg h-11" /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <Button type="submit" className="w-full bg-gradient-to-r from-teal-600 to-emerald-600 py-5 rounded-lg shadow-lg shadow-teal-500/20" disabled={registerMutation.isPending}>
+                      {registerMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Create Account
+                    </Button>
+                  </form>
+                </Form>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+      </motion.div>
     </div>
   );
 }

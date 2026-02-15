@@ -1,5 +1,4 @@
-import { useState, useEffect } from "react";
-import { Switch, Route, useLocation, Redirect } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -10,6 +9,8 @@ import AuthPage from "@/pages/auth";
 import EmployerDashboard from "@/pages/employer-dashboard-new";
 import CandidateDetail from "@/pages/candidate-detail";
 import PublicApply from "@/pages/public-apply";
+import ReferralApply from "@/pages/referral-apply";
+import AssessmentPage from "@/pages/assessment";
 
 function ProtectedRoute({ component: Component }: { component: () => JSX.Element }) {
   const token = localStorage.getItem("daleel_token");
@@ -27,6 +28,8 @@ function Router() {
         <Route path="/login">{() => <AuthPage mode="login" />}</Route>
         <Route path="/register">{() => <AuthPage mode="register" />}</Route>
         <Route path="/apply" component={PublicApply} />
+        <Route path="/refer/:token" component={ReferralApply} />
+        <Route path="/assessment/:candidateId" component={AssessmentPage} />
         <Route path="/employer/dashboard">{() => <ProtectedRoute component={EmployerDashboard} />}</Route>
         <Route path="/employer/candidates/:id">{() => <ProtectedRoute component={CandidateDetail} />}</Route>
         <Route component={NotFound} />

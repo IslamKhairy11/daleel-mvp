@@ -1,5 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams, Link } from "wouter";
+import { motion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -8,13 +9,21 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Zap, Loader2, AlertCircle, CheckCircle2, TrendingUp, ShieldAlert } from "lucide-react";
+import {
+  ArrowLeft, Sparkles, Loader2, AlertCircle, CheckCircle2,
+  TrendingUp, ShieldAlert, Brain, Target, FileText, Star
+} from "lucide-react";
+
+const fadeIn = {
+  hidden: { opacity: 0, y: 10 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.4 } },
+};
 
 function RadarChart({ values }: { values: { label: string; value: number }[] }) {
-  const size = 200;
+  const size = 240;
   const cx = size / 2;
   const cy = size / 2;
-  const r = 80;
+  const r = 90;
   const levels = 4;
   const n = values.length;
 
@@ -36,20 +45,30 @@ function RadarChart({ values }: { values: { label: string; value: number }[] }) 
   return (
     <svg viewBox={`0 0 ${size} ${size}`} className="w-full max-w-[280px] mx-auto">
       {gridPolygons.map((pts, i) => (
-        <polygon key={i} points={pts} fill="none" stroke="#e5e7eb" strokeWidth="1" />
+        <polygon key={i} points={pts} fill="none" stroke="#e2e8f0" strokeWidth="1" />
       ))}
       {values.map((_, i) => {
         const p = getPoint(i, r);
-        return <line key={i} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke="#e5e7eb" strokeWidth="1" />;
+        return <line key={i} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke="#e2e8f0" strokeWidth="1" />;
       })}
-      <polygon points={dataPolygon} fill="rgba(13,148,136,0.2)" stroke="#0d9488" strokeWidth="2" />
+      <polygon points={dataPolygon} fill="url(#radarGradient)" stroke="url(#radarStroke)" strokeWidth="2.5" />
+      <defs>
+        <linearGradient id="radarGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="rgba(13,148,136,0.15)" />
+          <stop offset="100%" stopColor="rgba(16,185,129,0.15)" />
+        </linearGradient>
+        <linearGradient id="radarStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#0d9488" />
+          <stop offset="100%" stopColor="#10b981" />
+        </linearGradient>
+      </defs>
       {dataPoints.map((p, i) => (
-        <circle key={i} cx={p.x} cy={p.y} r="4" fill="#0d9488" />
+        <circle key={i} cx={p.x} cy={p.y} r="5" fill="white" stroke="#0d9488" strokeWidth="2.5" />
       ))}
       {values.map((v, i) => {
-        const p = getPoint(i, r + 20);
+        const p = getPoint(i, r + 24);
         return (
-          <text key={i} x={p.x} y={p.y} textAnchor="middle" dominantBaseline="middle" className="text-[10px] fill-gray-600">
+          <text key={i} x={p.x} y={p.y} textAnchor="middle" dominantBaseline="middle" className="text-[11px] font-medium fill-slate-500">
             {v.label}
           </text>
         );
@@ -77,6 +96,11 @@ export default function CandidateDetail() {
     enabled: !!id,
   });
 
+  const { data: assessmentResults } = useQuery<any[]>({
+    queryKey: ["/api/assessment/candidate", id, "results"],
+    enabled: !!id,
+  });
+
   const scoreMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", `/api/candidates/${id}/score`);
@@ -85,7 +109,7 @@ export default function CandidateDetail() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/candidates", id] });
       queryClient.invalidateQueries({ queryKey: ["/api/candidates", id, "justification"] });
-      toast({ title: "Scoring complete" });
+      toast({ title: "AI scoring complete" });
     },
     onError: (e: Error) => {
       toast({ title: "Scoring failed", description: e.message, variant: "destructive" });
@@ -96,8 +120,8 @@ export default function CandidateDetail() {
     return (
       <div className="max-w-4xl mx-auto p-8 space-y-4">
         <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-32 w-full rounded-xl" />
+        <Skeleton className="h-64 w-full rounded-xl" />
       </div>
     );
   }
@@ -105,8 +129,8 @@ export default function CandidateDetail() {
   if (!candidate) {
     return (
       <div className="max-w-4xl mx-auto p-8 text-center">
-        <AlertCircle className="w-12 h-12 mx-auto text-gray-400 mb-4" />
-        <p className="text-gray-500">Candidate not found</p>
+        <AlertCircle className="w-12 h-12 mx-auto text-slate-300 mb-4" />
+        <p className="text-slate-500">Candidate not found</p>
         <Link href="/employer/dashboard">
           <Button variant="outline" className="mt-4">Back to Dashboard</Button>
         </Link>
@@ -119,11 +143,11 @@ export default function CandidateDetail() {
     if (Array.isArray(data)) {
       return (
         <div className="mb-6">
-          <h4 className="font-semibold text-gray-900 mb-2">{title}</h4>
+          <h4 className="font-semibold text-slate-900 mb-3 text-sm">{title}</h4>
           <div className="flex flex-wrap gap-2">
             {data.map((item: any, i: number) => (
-              <Badge key={i} variant="secondary" className="bg-teal-50 text-teal-700 border-0">
-                {typeof item === "string" ? item : JSON.stringify(item)}
+              <Badge key={i} className="bg-teal-50 text-teal-700 border-0 font-medium">
+                {typeof item === "string" ? item : (item.degree || item.title || item.company || JSON.stringify(item))}
               </Badge>
             ))}
           </div>
@@ -133,12 +157,12 @@ export default function CandidateDetail() {
     if (typeof data === "object") {
       return (
         <div className="mb-6">
-          <h4 className="font-semibold text-gray-900 mb-2">{title}</h4>
-          <div className="bg-gray-50 rounded-lg p-4 space-y-2">
+          <h4 className="font-semibold text-slate-900 mb-3 text-sm">{title}</h4>
+          <div className="bg-slate-50 rounded-xl p-4 space-y-2">
             {Object.entries(data).map(([k, v]) => (
               <div key={k} className="flex justify-between text-sm">
-                <span className="text-gray-500 capitalize">{k.replace(/_/g, " ")}</span>
-                <span className="text-gray-900">{typeof v === "object" ? JSON.stringify(v) : String(v)}</span>
+                <span className="text-slate-400 capitalize">{k.replace(/_/g, " ")}</span>
+                <span className="text-slate-700 font-medium">{typeof v === "object" ? JSON.stringify(v) : String(v)}</span>
               </div>
             ))}
           </div>
@@ -147,215 +171,300 @@ export default function CandidateDetail() {
     }
     return (
       <div className="mb-6">
-        <h4 className="font-semibold text-gray-900 mb-2">{title}</h4>
-        <p className="text-gray-700">{String(data)}</p>
+        <h4 className="font-semibold text-slate-900 mb-2 text-sm">{title}</h4>
+        <p className="text-slate-600">{String(data)}</p>
       </div>
     );
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+      <header className="bg-white/80 backdrop-blur-xl border-b border-slate-100">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center">
           <Link href="/employer/dashboard">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="w-4 h-4 mr-2" /> Back to Dashboard
+            <Button variant="ghost" size="sm" className="text-slate-500 hover:text-slate-700">
+              <ArrowLeft className="w-4 h-4 mr-2" /> Dashboard
             </Button>
           </Link>
         </div>
       </header>
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Card className="mb-6">
-          <CardContent className="p-6 flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">{candidate.name}</h1>
-              <p className="text-gray-500">{candidate.email}</p>
-              <div className="mt-2">
-                {candidate.parsed_status === "parsed" ? (
-                  <Badge className="bg-green-100 text-green-700 border-0">Parsed</Badge>
-                ) : candidate.parsed_status === "error" ? (
-                  <Badge variant="destructive">Error</Badge>
-                ) : (
-                  <Badge variant="secondary">Pending</Badge>
-                )}
+        <motion.div initial="hidden" animate="visible" variants={fadeIn}>
+          <Card className="mb-6 border-0 shadow-lg">
+            <CardContent className="p-6 flex items-center justify-between">
+              <div>
+                <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{candidate.name}</h1>
+                <p className="text-slate-400 mt-1">{candidate.email}</p>
+                <div className="mt-3 flex items-center gap-2">
+                  {candidate.parsed_status === "parsed" ? (
+                    <Badge className="bg-emerald-50 text-emerald-700 border-0">Parsed</Badge>
+                  ) : candidate.parsed_status === "error" ? (
+                    <Badge variant="destructive">Error</Badge>
+                  ) : (
+                    <Badge variant="secondary">Pending</Badge>
+                  )}
+                  {assessmentResults && assessmentResults.length > 0 && (
+                    <Badge className="bg-purple-50 text-purple-700 border-0">Assessment Complete</Badge>
+                  )}
+                </div>
               </div>
-            </div>
-            <Button
-              className="bg-teal-600 hover:bg-teal-700"
-              disabled={scoreMutation.isPending || candidate.parsed_status !== "parsed"}
-              onClick={() => scoreMutation.mutate()}
-            >
-              {scoreMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Zap className="w-4 h-4 mr-2" />}
-              Score Candidate
-            </Button>
-          </CardContent>
-        </Card>
+              <Button
+                className="bg-gradient-to-r from-teal-600 to-emerald-600 shadow-lg shadow-teal-500/20"
+                disabled={scoreMutation.isPending || candidate.parsed_status !== "parsed"}
+                onClick={() => scoreMutation.mutate()}
+              >
+                {scoreMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Sparkles className="w-4 h-4 mr-2" />}
+                AI Score
+              </Button>
+            </CardContent>
+          </Card>
+        </motion.div>
 
         <Tabs defaultValue="profile">
-          <TabsList>
-            <TabsTrigger value="profile">Profile</TabsTrigger>
-            <TabsTrigger value="scores">Scores</TabsTrigger>
-            <TabsTrigger value="justification">Justification Report</TabsTrigger>
+          <TabsList className="bg-slate-100/50 p-1 mb-6">
+            <TabsTrigger value="profile" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              <FileText className="w-4 h-4 mr-2" /> Profile
+            </TabsTrigger>
+            <TabsTrigger value="scores" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              <Target className="w-4 h-4 mr-2" /> Scores
+            </TabsTrigger>
+            <TabsTrigger value="assessment" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              <Brain className="w-4 h-4 mr-2" /> Assessment
+            </TabsTrigger>
+            <TabsTrigger value="justification" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              <Star className="w-4 h-4 mr-2" /> AI Report
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="profile">
-            <Card>
-              <CardContent className="p-6">
-                {profileLoading ? (
-                  <div className="space-y-3">
-                    {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
-                  </div>
-                ) : !profile ? (
-                  <p className="text-gray-500 text-center py-8">No profile data available. CV may not be parsed yet.</p>
-                ) : (
-                  <>
-                    {profile.years_experience && renderSection("Years of Experience", profile.years_experience)}
-                    {profile.last_employer && renderSection("Last Employer", profile.last_employer)}
-                    {profile.last_position && renderSection("Last Position", profile.last_position)}
-                    {profile.education_json && renderSection("Education", profile.education_json)}
-                    {profile.experience_json && renderSection("Experience", profile.experience_json)}
-                    {profile.skills_json && renderSection("Skills", profile.skills_json)}
-                    {profile.tools_json && renderSection("Tools", profile.tools_json)}
-                  </>
-                )}
-              </CardContent>
-            </Card>
+            <motion.div initial="hidden" animate="visible" variants={fadeIn}>
+              <Card className="border-0 shadow-md">
+                <CardContent className="p-6">
+                  {profileLoading ? (
+                    <div className="space-y-3">
+                      {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full rounded-lg" />)}
+                    </div>
+                  ) : !profile ? (
+                    <div className="text-center py-12">
+                      <FileText className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+                      <p className="text-slate-400">No profile data available. CV may not be parsed yet.</p>
+                    </div>
+                  ) : (
+                    <>
+                      {profile.years_experience != null && renderSection("Years of Experience", profile.years_experience)}
+                      {profile.last_employer && renderSection("Last Employer", profile.last_employer)}
+                      {profile.last_position && renderSection("Last Position", profile.last_position)}
+                      {profile.education_json && renderSection("Education", profile.education_json)}
+                      {profile.experience_json && renderSection("Experience", profile.experience_json)}
+                      {profile.skills_json && renderSection("Skills", profile.skills_json)}
+                      {profile.tools_json && renderSection("Tools & Technologies", profile.tools_json)}
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+            </motion.div>
           </TabsContent>
 
           <TabsContent value="scores">
-            <Card>
-              <CardContent className="p-6">
-                {justLoading ? (
-                  <Skeleton className="h-64 w-full" />
-                ) : !justification ? (
-                  <p className="text-gray-500 text-center py-8">No scores yet. Run scoring first.</p>
-                ) : (
-                  <div className="space-y-8">
-                    <div className="text-center">
-                      <p className="text-sm text-gray-500 mb-1">Final Potential Score</p>
-                      <p className="text-5xl font-bold text-teal-600">
-                        {Number(justification.final_potential_score || 0).toFixed(1)}
-                      </p>
+            <motion.div initial="hidden" animate="visible" variants={fadeIn}>
+              <Card className="border-0 shadow-md">
+                <CardContent className="p-6">
+                  {justLoading ? (
+                    <Skeleton className="h-64 w-full rounded-lg" />
+                  ) : !justification ? (
+                    <div className="text-center py-12">
+                      <Target className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+                      <p className="text-slate-400">No scores yet. Run AI scoring first.</p>
                     </div>
-                    <Separator />
-                    <RadarChart
-                      values={[
-                        { label: "Technical", value: Number(justification.technical_score || 0) },
-                        { label: "Cognitive", value: Number(justification.cognitive_score || 0) },
-                        { label: "Behavioral", value: Number(justification.behavioral_alignment || 0) },
-                        { label: "Experience", value: Number(justification.experience_depth || 0) },
-                      ]}
-                    />
-                    <div className="grid grid-cols-2 gap-4">
-                      {[
-                        { label: "Technical", value: justification.technical_score },
-                        { label: "Cognitive", value: justification.cognitive_score },
-                        { label: "Behavioral", value: justification.behavioral_alignment },
-                        { label: "Experience", value: justification.experience_depth },
-                      ].map((d) => (
-                        <div key={d.label} className="bg-gray-50 rounded-lg p-4">
-                          <p className="text-sm text-gray-500">{d.label}</p>
-                          <p className="text-2xl font-bold text-gray-900">{Number(d.value || 0).toFixed(1)}</p>
-                          <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
-                            <div
-                              className="bg-teal-500 h-2 rounded-full"
-                              style={{ width: `${Math.min(Number(d.value || 0), 100)}%` }}
-                            />
+                  ) : (
+                    <div className="space-y-8">
+                      <div className="text-center">
+                        <p className="text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Final Potential Score</p>
+                        <p className="text-6xl font-bold bg-gradient-to-r from-teal-600 to-emerald-500 bg-clip-text text-transparent">
+                          {Number(justification.final_potential_score || 0).toFixed(1)}
+                        </p>
+                      </div>
+                      <Separator />
+                      <RadarChart
+                        values={[
+                          { label: "Technical", value: Number(justification.technical_score || 0) },
+                          { label: "Cognitive", value: Number(justification.cognitive_score || 0) },
+                          { label: "Behavioral", value: Number(justification.behavioral_alignment || 0) },
+                          { label: "Experience", value: Number(justification.experience_depth || 0) },
+                        ]}
+                      />
+                      <div className="grid grid-cols-2 gap-4">
+                        {[
+                          { label: "Technical", value: justification.technical_score, gradient: "from-blue-500 to-indigo-500" },
+                          { label: "Cognitive", value: justification.cognitive_score, gradient: "from-purple-500 to-violet-500" },
+                          { label: "Behavioral", value: justification.behavioral_alignment, gradient: "from-teal-500 to-emerald-500" },
+                          { label: "Experience", value: justification.experience_depth, gradient: "from-orange-500 to-rose-500" },
+                        ].map((d) => (
+                          <div key={d.label} className="bg-slate-50 rounded-xl p-5">
+                            <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">{d.label}</p>
+                            <p className="text-3xl font-bold text-slate-900 mt-1">{Number(d.value || 0).toFixed(1)}</p>
+                            <div className="w-full bg-slate-200 rounded-full h-2 mt-3">
+                              <div
+                                className={`bg-gradient-to-r ${d.gradient} h-2 rounded-full transition-all duration-1000`}
+                                style={{ width: `${Math.min(Number(d.value || 0), 100)}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </motion.div>
+          </TabsContent>
+
+          <TabsContent value="assessment">
+            <motion.div initial="hidden" animate="visible" variants={fadeIn}>
+              <Card className="border-0 shadow-md">
+                <CardContent className="p-6">
+                  {!assessmentResults || assessmentResults.length === 0 ? (
+                    <div className="text-center py-12">
+                      <Brain className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+                      <p className="text-slate-400">No assessment taken yet.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {assessmentResults.map((session: any, i: number) => (
+                        <div key={i} className="bg-slate-50 rounded-xl p-5">
+                          <div className="flex items-center justify-between mb-3">
+                            <Badge className={session.status === "completed" ? "bg-emerald-50 text-emerald-700 border-0" : "bg-amber-50 text-amber-700 border-0"}>
+                              {session.status}
+                            </Badge>
+                            <span className="text-xs text-slate-400">
+                              {session.questions_answered} questions
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-4">
+                            <div>
+                              <p className="text-xs text-slate-400">Score</p>
+                              <p className="text-2xl font-bold text-slate-900">{session.score?.toFixed(0) || "--"}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-slate-400">Ability (theta)</p>
+                              <p className="text-2xl font-bold text-slate-900">{session.theta?.toFixed(2) || "--"}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-slate-400">Precision (SE)</p>
+                              <p className="text-2xl font-bold text-slate-900">{session.se?.toFixed(2) || "--"}</p>
+                            </div>
                           </div>
                         </div>
                       ))}
                     </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                  )}
+                </CardContent>
+              </Card>
+            </motion.div>
           </TabsContent>
 
           <TabsContent value="justification">
-            <Card>
-              <CardContent className="p-6">
-                {justLoading ? (
-                  <Skeleton className="h-64 w-full" />
-                ) : !justification?.justification_json ? (
-                  <p className="text-gray-500 text-center py-8">No justification report available. Run scoring first.</p>
-                ) : (
-                  <div className="space-y-6">
-                    {justification.justification_json.recommendation && (
-                      <div className="bg-teal-50 border border-teal-200 rounded-lg p-4">
-                        <div className="flex items-center gap-2 mb-2">
-                          <CheckCircle2 className="w-5 h-5 text-teal-600" />
-                          <h4 className="font-semibold text-teal-800">Recommendation</h4>
+            <motion.div initial="hidden" animate="visible" variants={fadeIn}>
+              <Card className="border-0 shadow-md">
+                <CardContent className="p-6">
+                  {justLoading ? (
+                    <Skeleton className="h-64 w-full rounded-lg" />
+                  ) : !justification?.justification_json ? (
+                    <div className="text-center py-12">
+                      <Star className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+                      <p className="text-slate-400">No AI report available. Run scoring first.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {justification.justification_json.recommendation && (
+                        <div className="bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200/50 rounded-xl p-5">
+                          <div className="flex items-center gap-2 mb-2">
+                            <CheckCircle2 className="w-5 h-5 text-teal-600" />
+                            <h4 className="font-bold text-teal-800">Recommendation</h4>
+                          </div>
+                          <p className="text-teal-700 font-medium text-lg">{justification.justification_json.recommendation}</p>
+                          {justification.justification_json.confidence_level && (
+                            <Badge className="mt-2 bg-teal-100 text-teal-700 border-0">
+                              {justification.justification_json.confidence_level} Confidence
+                            </Badge>
+                          )}
                         </div>
-                        <p className="text-teal-700">{justification.justification_json.recommendation}</p>
-                      </div>
-                    )}
+                      )}
 
-                    {justification.justification_json.confidence_level && (
-                      <div>
-                        <h4 className="font-semibold text-gray-900 mb-1">Confidence Level</h4>
-                        <Badge className="bg-blue-100 text-blue-700 border-0">
-                          {justification.justification_json.confidence_level}
-                        </Badge>
-                      </div>
-                    )}
+                      {justification.justification_json.overall_assessment && (
+                        <div>
+                          <h4 className="font-semibold text-slate-900 mb-2 text-sm">Overall Assessment</h4>
+                          <p className="text-slate-600 bg-slate-50 rounded-xl p-4">{justification.justification_json.overall_assessment}</p>
+                        </div>
+                      )}
 
-                    {justification.justification_json.evidence_summary?.length > 0 && (
-                      <div>
-                        <h4 className="font-semibold text-gray-900 mb-3">Evidence Summary</h4>
-                        <div className="space-y-2">
-                          {justification.justification_json.evidence_summary.map((e: any, i: number) => (
-                            <div key={i} className="bg-gray-50 rounded-lg p-3">
-                              {typeof e === "string" ? (
-                                <p className="text-gray-700 text-sm">{e}</p>
-                              ) : (
+                      {justification.justification_json.evidence_summary?.length > 0 && (
+                        <div>
+                          <h4 className="font-semibold text-slate-900 mb-3 text-sm">Evidence Summary</h4>
+                          <div className="space-y-2">
+                            {justification.justification_json.evidence_summary.map((e: any, i: number) => (
+                              <div key={i} className="bg-slate-50 rounded-xl p-4 flex items-start gap-3">
+                                <div className={`w-2 h-2 rounded-full mt-2 ${
+                                  e.impact === "positive" ? "bg-emerald-500" : e.impact === "negative" ? "bg-red-500" : "bg-slate-300"
+                                }`} />
                                 <div>
-                                  {e.category && <p className="font-medium text-gray-900 text-sm">{e.category}</p>}
-                                  {e.evidence && <p className="text-gray-600 text-sm">{e.evidence}</p>}
-                                  {e.description && <p className="text-gray-600 text-sm">{e.description}</p>}
+                                  {e.category && <p className="font-medium text-slate-700 text-sm">{e.category}</p>}
+                                  <p className="text-slate-500 text-sm">{e.finding || e.evidence || e.description}</p>
                                 </div>
-                              )}
-                            </div>
-                          ))}
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
 
-                    {justification.justification_json.risk_factors?.length > 0 && (
-                      <div>
-                        <div className="flex items-center gap-2 mb-3">
-                          <ShieldAlert className="w-5 h-5 text-amber-500" />
-                          <h4 className="font-semibold text-gray-900">Risk Factors</h4>
+                      {justification.justification_json.risk_factors?.length > 0 && (
+                        <div>
+                          <div className="flex items-center gap-2 mb-3">
+                            <ShieldAlert className="w-5 h-5 text-amber-500" />
+                            <h4 className="font-semibold text-slate-900 text-sm">Risk Factors</h4>
+                          </div>
+                          <ul className="space-y-2">
+                            {justification.justification_json.risk_factors.map((r: string, i: number) => (
+                              <li key={i} className="text-sm text-slate-600 bg-amber-50 rounded-lg p-3 flex items-start gap-2">
+                                <span className="text-amber-500 mt-0.5">!</span> {r}
+                              </li>
+                            ))}
+                          </ul>
                         </div>
-                        <ul className="space-y-1">
-                          {justification.justification_json.risk_factors.map((r: string, i: number) => (
-                            <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
-                              <span className="text-amber-500 mt-1">•</span> {r}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
+                      )}
 
-                    {justification.justification_json.growth_indicators?.length > 0 && (
-                      <div>
-                        <div className="flex items-center gap-2 mb-3">
-                          <TrendingUp className="w-5 h-5 text-green-500" />
-                          <h4 className="font-semibold text-gray-900">Growth Indicators</h4>
+                      {justification.justification_json.growth_indicators?.length > 0 && (
+                        <div>
+                          <div className="flex items-center gap-2 mb-3">
+                            <TrendingUp className="w-5 h-5 text-emerald-500" />
+                            <h4 className="font-semibold text-slate-900 text-sm">Growth Indicators</h4>
+                          </div>
+                          <ul className="space-y-2">
+                            {justification.justification_json.growth_indicators.map((g: string, i: number) => (
+                              <li key={i} className="text-sm text-slate-600 bg-emerald-50 rounded-lg p-3 flex items-start gap-2">
+                                <TrendingUp className="w-4 h-4 text-emerald-500 mt-0.5 flex-shrink-0" /> {g}
+                              </li>
+                            ))}
+                          </ul>
                         </div>
-                        <ul className="space-y-1">
-                          {justification.justification_json.growth_indicators.map((g: string, i: number) => (
-                            <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
-                              <span className="text-green-500 mt-1">•</span> {g}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                      )}
+
+                      {justification.justification_json.interview_recommendations?.length > 0 && (
+                        <div>
+                          <h4 className="font-semibold text-slate-900 mb-3 text-sm">Interview Recommendations</h4>
+                          <div className="flex flex-wrap gap-2">
+                            {justification.justification_json.interview_recommendations.map((r: string, i: number) => (
+                              <Badge key={i} className="bg-blue-50 text-blue-700 border-0">{r}</Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </motion.div>
           </TabsContent>
         </Tabs>
       </div>

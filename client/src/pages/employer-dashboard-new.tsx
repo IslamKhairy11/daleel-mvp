@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, Link } from "wouter";
+import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest, queryClient, clearToken } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -9,20 +10,44 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Users, FileCheck, BarChart3, Plus, Zap, LogOut, Loader2 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Users, FileCheck, BarChart3, Plus, Zap, LogOut, Loader2,
+  Briefcase, Link2, Copy, Check, ExternalLink, Sparkles, Target, Brain
+} from "lucide-react";
+
+const fadeIn = {
+  hidden: { opacity: 0, y: 20 },
+  visible: (i: number) => ({
+    opacity: 1, y: 0,
+    transition: { delay: i * 0.05, duration: 0.4, ease: "easeOut" },
+  }),
+};
 
 export default function EmployerDashboard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [jobDialogOpen, setJobDialogOpen] = useState(false);
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
   const [formName, setFormName] = useState("");
   const [formEmail, setFormEmail] = useState("");
   const [formFile, setFormFile] = useState<File | null>(null);
+  const [jobTitle, setJobTitle] = useState("");
+  const [jobDesc, setJobDesc] = useState("");
+  const [jobSkills, setJobSkills] = useState("");
 
   const { data: candidates, isLoading } = useQuery<any[]>({
     queryKey: ["/api/candidates"],
+  });
+
+  const { data: jobs, isLoading: jobsLoading } = useQuery<any[]>({
+    queryKey: ["/api/jobs"],
   });
 
   const addMutation = useMutation({
@@ -44,12 +69,64 @@ export default function EmployerDashboard() {
       queryClient.invalidateQueries({ queryKey: ["/api/candidates"] });
       toast({ title: "Candidate added" });
       setDialogOpen(false);
-      setFormName("");
-      setFormEmail("");
-      setFormFile(null);
+      setFormName(""); setFormEmail(""); setFormFile(null);
     },
     onError: (e: Error) => {
       toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const createJobMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/jobs", {
+        title: jobTitle,
+        description: jobDesc,
+        skills_required: jobSkills.split(",").map((s: string) => s.trim()).filter(Boolean),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/jobs"] });
+      toast({ title: "Job posting created" });
+      setJobDialogOpen(false);
+      setJobTitle(""); setJobDesc(""); setJobSkills("");
+    },
+    onError: (e: Error) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const createLinkMutation = useMutation({
+    mutationFn: async (jobId: string) => {
+      const res = await apiRequest("POST", `/api/jobs/${jobId}/referral-link`, {
+        max_uses: 0,
+        expires_in_days: 30,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/jobs"] });
+      const link = `${window.location.origin}/refer/${data.token}`;
+      navigator.clipboard.writeText(link);
+      setCopiedLink(data.token);
+      toast({ title: "Referral link created and copied!" });
+      setTimeout(() => setCopiedLink(null), 3000);
+    },
+    onError: (e: Error) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const generateQuestionsMutation = useMutation({
+    mutationFn: async (jobId: string) => {
+      const res = await apiRequest("POST", `/api/jobs/${jobId}/generate-questions`);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({ title: `Generated ${data.generated} assessment questions` });
+    },
+    onError: (e: Error) => {
+      toast({ title: "Error generating questions", description: e.message, variant: "destructive" });
     },
   });
 
@@ -60,171 +137,287 @@ export default function EmployerDashboard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/candidates"] });
-      toast({ title: "Scoring complete" });
+      toast({ title: "AI scoring complete" });
     },
     onError: (e: Error) => {
       toast({ title: "Scoring failed", description: e.message, variant: "destructive" });
     },
   });
 
-  const handleLogout = () => {
-    clearToken();
-    setLocation("/");
-  };
+  const handleLogout = () => { clearToken(); setLocation("/"); };
 
   const total = candidates?.length || 0;
   const parsed = candidates?.filter((c: any) => c.parsed_status === "parsed").length || 0;
   const scored = candidates?.filter((c: any) => c.scores?.final_score != null).length || 0;
 
-  const statusBadge = (status: string | null) => {
-    if (status === "parsed") return <Badge className="bg-green-100 text-green-700 border-0">Parsed</Badge>;
-    if (status === "error") return <Badge variant="destructive">Error</Badge>;
-    return <Badge variant="secondary">Pending</Badge>;
-  };
-
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b sticky top-0 z-40">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+      <header className="bg-white/80 backdrop-blur-xl border-b border-slate-100 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link href="/">
-            <span className="text-xl font-bold text-teal-600 cursor-pointer">Daleel.ai</span>
+            <span className="text-xl font-bold bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent cursor-pointer">Daleel.ai</span>
           </Link>
-          <Button variant="ghost" size="sm" onClick={handleLogout}>
+          <Button variant="ghost" size="sm" onClick={handleLogout} className="text-slate-500 hover:text-slate-700">
             <LogOut className="w-4 h-4 mr-2" /> Logout
           </Button>
         </div>
       </header>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Employer Dashboard</h1>
-            <p className="text-gray-500">Manage and evaluate candidates</p>
-          </div>
-          <Button className="bg-teal-600 hover:bg-teal-700" onClick={() => setDialogOpen(true)}>
-            <Plus className="w-4 h-4 mr-2" /> Add Candidate
-          </Button>
-        </div>
+        <motion.div initial="hidden" animate="visible" variants={{ visible: { transition: { staggerChildren: 0.05 } } }}>
+          <motion.div variants={fadeIn} custom={0} className="flex items-center justify-between mb-8">
+            <div>
+              <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Dashboard</h1>
+              <p className="text-slate-500 mt-1">Manage jobs, candidates, and assessments</p>
+            </div>
+            <div className="flex gap-3">
+              <Button variant="outline" className="border-slate-200" onClick={() => setJobDialogOpen(true)}>
+                <Briefcase className="w-4 h-4 mr-2" /> New Job
+              </Button>
+              <Button className="bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 shadow-lg shadow-teal-500/20" onClick={() => setDialogOpen(true)}>
+                <Plus className="w-4 h-4 mr-2" /> Add Candidate
+              </Button>
+            </div>
+          </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          {[
-            { label: "Total Candidates", value: total, icon: Users, color: "text-blue-600 bg-blue-50" },
-            { label: "CVs Parsed", value: parsed, icon: FileCheck, color: "text-green-600 bg-green-50" },
-            { label: "Scored", value: scored, icon: BarChart3, color: "text-teal-600 bg-teal-50" },
-          ].map((s) => (
-            <Card key={s.label}>
-              <CardContent className="p-6 flex items-center gap-4">
-                <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${s.color}`}>
-                  <s.icon className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-500">{s.label}</p>
-                  <p className="text-2xl font-bold">{s.value}</p>
-                </div>
+          <motion.div variants={fadeIn} custom={1} className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            {[
+              { label: "Total Candidates", value: total, icon: Users, gradient: "from-blue-500 to-indigo-500" },
+              { label: "CVs Parsed", value: parsed, icon: FileCheck, gradient: "from-emerald-500 to-teal-500" },
+              { label: "AI Scored", value: scored, icon: BarChart3, gradient: "from-purple-500 to-violet-500" },
+              { label: "Job Postings", value: jobs?.length || 0, icon: Briefcase, gradient: "from-orange-500 to-rose-500" },
+            ].map((s, i) => (
+              <motion.div key={s.label} variants={fadeIn} custom={i + 2}>
+                <Card className="border-0 shadow-md hover:shadow-lg transition-shadow">
+                  <CardContent className="p-5 flex items-center gap-4">
+                    <div className={`w-12 h-12 bg-gradient-to-br ${s.gradient} rounded-xl flex items-center justify-center shadow-lg`}>
+                      <s.icon className="w-6 h-6 text-white" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">{s.label}</p>
+                      <p className="text-2xl font-bold text-slate-900">{s.value}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </motion.div>
+        </motion.div>
+
+        <Tabs defaultValue="candidates" className="space-y-6">
+          <TabsList className="bg-slate-100/50 p-1">
+            <TabsTrigger value="candidates" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Candidates</TabsTrigger>
+            <TabsTrigger value="jobs" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Job Postings</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="candidates">
+            <Card className="border-0 shadow-md">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">Candidates</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {isLoading ? (
+                  <div className="space-y-3">
+                    {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full rounded-lg" />)}
+                  </div>
+                ) : !candidates?.length ? (
+                  <div className="text-center py-16">
+                    <div className="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                      <Users className="w-8 h-8 text-slate-300" />
+                    </div>
+                    <p className="text-slate-500 mb-2">No candidates yet</p>
+                    <p className="text-sm text-slate-400">Add candidates directly or create a job with a referral link</p>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent border-slate-100">
+                        <TableHead className="text-xs font-medium text-slate-400 uppercase">Name</TableHead>
+                        <TableHead className="text-xs font-medium text-slate-400 uppercase">Email</TableHead>
+                        <TableHead className="text-xs font-medium text-slate-400 uppercase">Status</TableHead>
+                        <TableHead className="text-xs font-medium text-slate-400 uppercase">Score</TableHead>
+                        <TableHead className="text-xs font-medium text-slate-400 uppercase">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {candidates.map((c: any) => (
+                        <TableRow
+                          key={c.id}
+                          className="cursor-pointer hover:bg-slate-50/50 border-slate-50 transition-colors"
+                          onClick={() => setLocation(`/employer/candidates/${c.id}`)}
+                        >
+                          <TableCell className="font-medium text-slate-900">{c.name}</TableCell>
+                          <TableCell className="text-slate-500">{c.email}</TableCell>
+                          <TableCell>
+                            {c.parsed_status === "parsed" ? (
+                              <Badge className="bg-emerald-50 text-emerald-700 border-0 font-medium">Parsed</Badge>
+                            ) : c.parsed_status === "error" ? (
+                              <Badge variant="destructive" className="font-medium">Error</Badge>
+                            ) : (
+                              <Badge variant="secondary" className="font-medium">Pending</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {c.scores?.final_score != null ? (
+                              <span className="font-bold bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent">
+                                {Number(c.scores.final_score).toFixed(1)}
+                              </span>
+                            ) : (
+                              <span className="text-slate-300">--</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-teal-200 text-teal-600 hover:bg-teal-50 text-xs"
+                              disabled={scoreMutation.isPending || c.parsed_status !== "parsed"}
+                              onClick={(e) => { e.stopPropagation(); scoreMutation.mutate(c.id); }}
+                            >
+                              {scoreMutation.isPending ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <><Sparkles className="w-3 h-3 mr-1" /> AI Score</>
+                              )}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
               </CardContent>
             </Card>
-          ))}
-        </div>
+          </TabsContent>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Candidates</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
-              </div>
-            ) : !candidates?.length ? (
-              <div className="text-center py-12 text-gray-500">
-                <Users className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                <p>No candidates yet. Add your first candidate to get started.</p>
-              </div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Score</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {candidates.map((c: any) => (
-                    <TableRow
-                      key={c.id}
-                      className="cursor-pointer"
-                      onClick={() => setLocation(`/employer/candidates/${c.id}`)}
-                    >
-                      <TableCell className="font-medium">{c.name}</TableCell>
-                      <TableCell>{c.email}</TableCell>
-                      <TableCell>{statusBadge(c.parsed_status)}</TableCell>
-                      <TableCell>
-                        {c.scores?.final_score != null ? (
-                          <span className="font-semibold text-teal-600">
-                            {Number(c.scores.final_score).toFixed(1)}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="border-teal-200 text-teal-600 hover:bg-teal-50"
-                          disabled={scoreMutation.isPending || c.parsed_status !== "parsed"}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            scoreMutation.mutate(c.id);
-                          }}
-                        >
-                          {scoreMutation.isPending ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <><Zap className="w-4 h-4 mr-1" /> Score</>
-                          )}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+          <TabsContent value="jobs">
+            <div className="space-y-4">
+              {jobsLoading ? (
+                <div className="space-y-3">
+                  {[1, 2].map((i) => <Skeleton key={i} className="h-32 w-full rounded-xl" />)}
+                </div>
+              ) : !jobs?.length ? (
+                <Card className="border-0 shadow-md">
+                  <CardContent className="text-center py-16">
+                    <div className="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                      <Briefcase className="w-8 h-8 text-slate-300" />
+                    </div>
+                    <p className="text-slate-500 mb-2">No job postings yet</p>
+                    <p className="text-sm text-slate-400 mb-4">Create a job posting to generate referral links</p>
+                    <Button onClick={() => setJobDialogOpen(true)} className="bg-gradient-to-r from-teal-600 to-emerald-600">
+                      <Plus className="w-4 h-4 mr-2" /> Create Job Posting
+                    </Button>
+                  </CardContent>
+                </Card>
+              ) : (
+                jobs.map((job: any) => (
+                  <motion.div key={job.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+                    <Card className="border-0 shadow-md hover:shadow-lg transition-shadow">
+                      <CardContent className="p-6">
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-3 mb-2">
+                              <h3 className="text-lg font-bold text-slate-900">{job.title}</h3>
+                              <Badge className={job.status === "active" ? "bg-emerald-50 text-emerald-700 border-0" : "bg-slate-100 text-slate-500 border-0"}>
+                                {job.status}
+                              </Badge>
+                            </div>
+                            {job.description && <p className="text-sm text-slate-500 mb-3 line-clamp-2">{job.description}</p>}
+                            <div className="flex items-center gap-4 text-xs text-slate-400">
+                              <span className="flex items-center gap-1"><Users className="w-3 h-3" /> {job.candidate_count || 0} candidates</span>
+                              <span className="flex items-center gap-1"><Link2 className="w-3 h-3" /> {job.link_count || 0} links</span>
+                            </div>
+                          </div>
+                          <div className="flex gap-2 ml-4">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-xs"
+                              onClick={() => generateQuestionsMutation.mutate(job.id)}
+                              disabled={generateQuestionsMutation.isPending}
+                            >
+                              {generateQuestionsMutation.isPending ? (
+                                <Loader2 className="w-3 h-3 animate-spin mr-1" />
+                              ) : (
+                                <Brain className="w-3 h-3 mr-1" />
+                              )}
+                              Generate Questions
+                            </Button>
+                            <Button
+                              size="sm"
+                              className="bg-gradient-to-r from-teal-600 to-emerald-600 text-xs"
+                              onClick={() => createLinkMutation.mutate(job.id)}
+                              disabled={createLinkMutation.isPending}
+                            >
+                              {copiedLink ? (
+                                <><Check className="w-3 h-3 mr-1" /> Copied!</>
+                              ) : createLinkMutation.isPending ? (
+                                <Loader2 className="w-3 h-3 animate-spin mr-1" />
+                              ) : (
+                                <><Link2 className="w-3 h-3 mr-1" /> Get Link</>
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                ))
+              )}
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Add Candidate</DialogTitle>
             <DialogDescription>Upload a CV to create a new candidate profile.</DialogDescription>
           </DialogHeader>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              addMutation.mutate();
-            }}
-            className="space-y-4"
-          >
+          <form onSubmit={(e) => { e.preventDefault(); addMutation.mutate(); }} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="cand-name">Name</Label>
-              <Input id="cand-name" value={formName} onChange={(e) => setFormName(e.target.value)} required />
+              <Input id="cand-name" value={formName} onChange={(e) => setFormName(e.target.value)} required className="rounded-lg" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="cand-email">Email</Label>
-              <Input id="cand-email" type="email" value={formEmail} onChange={(e) => setFormEmail(e.target.value)} required />
+              <Input id="cand-email" type="email" value={formEmail} onChange={(e) => setFormEmail(e.target.value)} required className="rounded-lg" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="cand-cv">CV File</Label>
-              <Input id="cand-cv" type="file" accept=".pdf,.doc,.docx" onChange={(e) => setFormFile(e.target.files?.[0] || null)} />
+              <Input id="cand-cv" type="file" accept=".pdf,.doc,.docx" onChange={(e) => setFormFile(e.target.files?.[0] || null)} className="rounded-lg" />
             </div>
-            <Button type="submit" className="w-full bg-teal-600 hover:bg-teal-700" disabled={addMutation.isPending}>
+            <Button type="submit" className="w-full bg-gradient-to-r from-teal-600 to-emerald-600 rounded-lg" disabled={addMutation.isPending}>
               {addMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Add Candidate
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={jobDialogOpen} onOpenChange={setJobDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create Job Posting</DialogTitle>
+            <DialogDescription>Create a job to generate referral links for candidates.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(e) => { e.preventDefault(); createJobMutation.mutate(); }} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="job-title">Job Title</Label>
+              <Input id="job-title" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} required placeholder="e.g. Senior Software Engineer" className="rounded-lg" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="job-desc">Description</Label>
+              <Textarea id="job-desc" value={jobDesc} onChange={(e) => setJobDesc(e.target.value)} placeholder="Describe the role..." rows={3} className="rounded-lg" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="job-skills">Required Skills (comma-separated)</Label>
+              <Input id="job-skills" value={jobSkills} onChange={(e) => setJobSkills(e.target.value)} placeholder="e.g. React, Node.js, Python" className="rounded-lg" />
+            </div>
+            <Button type="submit" className="w-full bg-gradient-to-r from-teal-600 to-emerald-600 rounded-lg" disabled={createJobMutation.isPending}>
+              {createJobMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Create Job Posting
             </Button>
           </form>
         </DialogContent>

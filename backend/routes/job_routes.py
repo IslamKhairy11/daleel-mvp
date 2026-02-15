@@ -1,0 +1,169 @@
+import secrets
+from datetime import datetime, timedelta, timezone
+from fastapi import APIRouter, HTTPException, Depends
+from pydantic import BaseModel
+from typing import Optional
+from backend.database import fetch_one, fetch_all, execute_returning, execute
+from backend.deps import get_current_user_dep
+from backend.services.ai_service import ai_generate_questions
+
+router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+
+
+class JobPostingCreate(BaseModel):
+    title: str
+    description: Optional[str] = None
+    skills_required: list[str] = []
+    experience_min: int = 0
+
+
+class ReferralLinkCreate(BaseModel):
+    max_uses: int = 0
+    expires_in_days: int = 30
+
+
+@router.post("")
+async def create_job_posting(data: JobPostingCreate, user=Depends(get_current_user_dep)):
+    import json
+    job = execute_returning(
+        """INSERT INTO job_postings (organization_id, title, description, skills_required, experience_min, created_by)
+           VALUES (%s, %s, %s, %s, %s, %s)
+           RETURNING *""",
+        (str(user.organization_id), data.title, data.description,
+         json.dumps(data.skills_required), data.experience_min, str(user.id))
+    )
+    return job
+
+
+@router.get("")
+async def list_job_postings(user=Depends(get_current_user_dep)):
+    jobs = fetch_all(
+        """SELECT jp.*, 
+           (SELECT COUNT(*) FROM referral_links rl WHERE rl.job_posting_id = jp.id) as link_count,
+           (SELECT COUNT(*) FROM candidates c WHERE c.job_posting_id = jp.id) as candidate_count
+           FROM job_postings jp
+           WHERE jp.organization_id = %s
+           ORDER BY jp.created_at DESC""",
+        (str(user.organization_id),)
+    )
+    return jobs
+
+
+@router.get("/{job_id}")
+async def get_job_posting(job_id: str, user=Depends(get_current_user_dep)):
+    job = fetch_one(
+        "SELECT * FROM job_postings WHERE id = %s AND organization_id = %s",
+        (job_id, str(user.organization_id))
+    )
+    if not job:
+        raise HTTPException(status_code=404, detail="Job posting not found")
+    return job
+
+
+@router.post("/{job_id}/referral-link")
+async def create_referral_link(job_id: str, data: ReferralLinkCreate, user=Depends(get_current_user_dep)):
+    job = fetch_one(
+        "SELECT * FROM job_postings WHERE id = %s AND organization_id = %s",
+        (job_id, str(user.organization_id))
+    )
+    if not job:
+        raise HTTPException(status_code=404, detail="Job posting not found")
+
+    token = secrets.token_urlsafe(32)
+    expires_at = datetime.now(timezone.utc) + timedelta(days=data.expires_in_days) if data.expires_in_days > 0 else None
+
+    link = execute_returning(
+        """INSERT INTO referral_links (job_posting_id, token, created_by, expires_at, max_uses)
+           VALUES (%s, %s, %s, %s, %s)
+           RETURNING *""",
+        (job_id, token, str(user.id), expires_at, data.max_uses)
+    )
+    return link
+
+
+@router.get("/{job_id}/referral-links")
+async def list_referral_links(job_id: str, user=Depends(get_current_user_dep)):
+    links = fetch_all(
+        """SELECT rl.*, jp.title as job_title
+           FROM referral_links rl
+           JOIN job_postings jp ON jp.id = rl.job_posting_id
+           WHERE rl.job_posting_id = %s
+           ORDER BY rl.created_at DESC""",
+        (job_id,)
+    )
+    return links
+
+
+@router.post("/{job_id}/generate-questions")
+async def generate_questions_for_job(job_id: str, user=Depends(get_current_user_dep)):
+    import json
+    job = fetch_one(
+        "SELECT * FROM job_postings WHERE id = %s AND organization_id = %s",
+        (job_id, str(user.organization_id))
+    )
+    if not job:
+        raise HTTPException(status_code=404, detail="Job posting not found")
+
+    skills = job.get("skills_required", [])
+    if isinstance(skills, str):
+        skills = json.loads(skills)
+
+    questions = await ai_generate_questions(job["title"], skills, count=20)
+
+    saved = []
+    for q in questions:
+        saved_q = execute_returning(
+            """INSERT INTO assessment_questions
+               (job_posting_id, category, skill_tags, question_text, options, correct_index,
+                difficulty, discrimination, guessing, explanation)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               RETURNING id, question_text, category, difficulty""",
+            (job_id, q.get("category", "general"),
+             json.dumps(q.get("skill_tags", [])),
+             q["question_text"], json.dumps(q["options"]),
+             q.get("correct_index", 0),
+             q.get("difficulty", 0.0), q.get("discrimination", 1.0),
+             q.get("guessing", 0.25), q.get("explanation", ""))
+        )
+        if saved_q:
+            saved.append(saved_q)
+
+    return {"generated": len(saved), "questions": saved}
+
+
+@router.get("/referral/validate/{token}")
+async def validate_referral_link(token: str):
+    link = fetch_one(
+        """SELECT rl.*, jp.title as job_title, jp.description as job_description,
+                  jp.skills_required, o.name as organization_name
+           FROM referral_links rl
+           JOIN job_postings jp ON jp.id = rl.job_posting_id
+           JOIN organizations o ON o.id = jp.organization_id
+           WHERE rl.token = %s""",
+        (token,)
+    )
+    if not link:
+        raise HTTPException(status_code=404, detail="Invalid referral link")
+
+    if not link.get("is_active"):
+        raise HTTPException(status_code=410, detail="This referral link has been deactivated")
+
+    if link.get("expires_at"):
+        expires = link["expires_at"]
+        if hasattr(expires, 'tzinfo') and expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        if expires < datetime.now(timezone.utc):
+            raise HTTPException(status_code=410, detail="This referral link has expired")
+
+    if link.get("max_uses", 0) > 0 and link.get("uses_count", 0) >= link["max_uses"]:
+        raise HTTPException(status_code=410, detail="This referral link has reached its usage limit")
+
+    return {
+        "valid": True,
+        "job_title": link["job_title"],
+        "job_description": link.get("job_description"),
+        "organization_name": link["organization_name"],
+        "job_posting_id": str(link["job_posting_id"]),
+        "referral_link_id": str(link["id"]),
+        "skills_required": link.get("skills_required", []),
+    }
