@@ -52,7 +52,20 @@ export default function AuthPage({ mode = "login" }: { mode?: "login" | "registe
       }
     }
     if (error) {
-      toast({ title: "Authentication failed", description: "Could not sign in with social provider. Please try again.", variant: "destructive" });
+      const errorMessages: Record<string, string> = {
+        google_auth_failed: "Google sign-in was cancelled or failed.",
+        linkedin_auth_failed: "LinkedIn sign-in was cancelled or failed.",
+        invalid_state: "Session expired. Please try signing in again.",
+        google_token_failed: "Could not complete Google sign-in. Please check that the callback URL is registered.",
+        linkedin_token_failed: "Could not complete LinkedIn sign-in. Please check that the callback URL is registered.",
+        google_userinfo_failed: "Could not retrieve your Google profile.",
+        linkedin_userinfo_failed: "Could not retrieve your LinkedIn profile.",
+        no_email: "No email address found in your account.",
+        google_exception: "An unexpected error occurred during Google sign-in.",
+        linkedin_exception: "An unexpected error occurred during LinkedIn sign-in.",
+      };
+      const desc = errorMessages[error] || "Could not sign in. Please try again.";
+      toast({ title: "Authentication failed", description: desc, variant: "destructive" });
       window.history.replaceState({}, "", window.location.pathname);
     }
   }, []);
