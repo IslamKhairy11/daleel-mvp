@@ -142,14 +142,19 @@ export default function AssessmentPage() {
                 <Brain className="w-10 h-10 text-white" />
               </motion.div>
               <h1 className="text-3xl font-bold text-slate-900 mb-3 tracking-tight">Adaptive Assessment</h1>
-              <p className="text-slate-500 mb-8 leading-relaxed">
+              <p className="text-slate-500 mb-6 leading-relaxed">
                 This assessment uses Item Response Theory to adapt to your skill level.
                 Questions will get harder or easier based on your answers.
               </p>
+              <div className="bg-purple-50 rounded-xl p-4 mb-6 text-center">
+                <Clock className="w-6 h-6 text-purple-500 mx-auto mb-2" />
+                <p className="text-lg font-bold text-purple-700">Estimated Time: 10-20 minutes</p>
+                <p className="text-xs text-purple-400 mt-1">10-20 adaptive questions · ~1 minute per question</p>
+              </div>
               <div className="grid grid-cols-3 gap-4 mb-8">
                 {[
                   { icon: Target, label: "Adaptive", desc: "Adjusts to you" },
-                  { icon: Clock, label: "10-20 min", desc: "Quick & precise" },
+                  { icon: Clock, label: "10-20 Qs", desc: "AI stops when precise" },
                   { icon: Sparkles, label: "AI-Scored", desc: "Fair evaluation" },
                 ].map((f) => (
                   <div key={f.label} className="bg-slate-50 rounded-xl p-4 text-center">
@@ -232,6 +237,12 @@ export default function AssessmentPage() {
                   <span>{questionsAnswered} questions answered</span>
                 </div>
               </motion.div>
+              <Button
+                className="w-full bg-gradient-to-r from-teal-600 to-emerald-600 py-5 text-lg rounded-xl shadow-lg shadow-teal-500/20 mb-4"
+                onClick={() => setLocation(`/results/${params.candidateId}`)}
+              >
+                <Trophy className="w-5 h-5 mr-2" /> View Full Results
+              </Button>
               <p className="text-sm text-slate-400">Your results have been sent to the employer for review.</p>
             </CardContent>
           </Card>

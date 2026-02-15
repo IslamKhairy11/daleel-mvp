@@ -11,7 +11,8 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ArrowLeft, Sparkles, Loader2, AlertCircle, CheckCircle2,
-  TrendingUp, ShieldAlert, Brain, Target, FileText, Star
+  TrendingUp, ShieldAlert, Brain, Target, FileText, Star,
+  Map, Download
 } from "lucide-react";
 
 const fadeIn = {
@@ -209,14 +210,25 @@ export default function CandidateDetail() {
                   )}
                 </div>
               </div>
-              <Button
-                className="bg-gradient-to-r from-teal-600 to-emerald-600 shadow-lg shadow-teal-500/20"
-                disabled={scoreMutation.isPending || candidate.parsed_status !== "parsed"}
-                onClick={() => scoreMutation.mutate()}
-              >
-                {scoreMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Sparkles className="w-4 h-4 mr-2" />}
-                AI Score
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="border-slate-200"
+                  onClick={() => {
+                    window.print();
+                  }}
+                >
+                  <Download className="w-4 h-4 mr-2" /> Export PDF
+                </Button>
+                <Button
+                  className="bg-gradient-to-r from-teal-600 to-emerald-600 shadow-lg shadow-teal-500/20"
+                  disabled={scoreMutation.isPending || candidate.parsed_status !== "parsed"}
+                  onClick={() => scoreMutation.mutate()}
+                >
+                  {scoreMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Sparkles className="w-4 h-4 mr-2" />}
+                  AI Score
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </motion.div>
@@ -225,6 +237,9 @@ export default function CandidateDetail() {
           <TabsList className="bg-slate-100/50 p-1 mb-6">
             <TabsTrigger value="profile" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">
               <FileText className="w-4 h-4 mr-2" /> Profile
+            </TabsTrigger>
+            <TabsTrigger value="skillmap" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              <Map className="w-4 h-4 mr-2" /> Skill Map
             </TabsTrigger>
             <TabsTrigger value="scores" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">
               <Target className="w-4 h-4 mr-2" /> Scores
@@ -260,6 +275,87 @@ export default function CandidateDetail() {
                       {profile.skills_json && renderSection("Skills", profile.skills_json)}
                       {profile.tools_json && renderSection("Tools & Technologies", profile.tools_json)}
                     </>
+                  )}
+                </CardContent>
+              </Card>
+            </motion.div>
+          </TabsContent>
+
+          <TabsContent value="skillmap">
+            <motion.div initial="hidden" animate="visible" variants={fadeIn}>
+              <Card className="border-0 shadow-md">
+                <CardContent className="p-6">
+                  {profileLoading ? (
+                    <div className="space-y-3">
+                      {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full rounded-lg" />)}
+                    </div>
+                  ) : !profile?.skills_json && !profile?.tools_json ? (
+                    <div className="text-center py-12">
+                      <Map className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+                      <p className="text-slate-400">No skill data available. CV may not be parsed yet.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {profile?.skills_json && (
+                        <div>
+                          <h4 className="font-semibold text-slate-900 mb-4 text-sm flex items-center gap-2">
+                            <Target className="w-4 h-4 text-teal-500" /> Skills
+                          </h4>
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                            {(Array.isArray(profile.skills_json) ? profile.skills_json : Object.keys(profile.skills_json)).map((skill: any, i: number) => {
+                              const name = typeof skill === "string" ? skill : (skill.name || skill.skill || JSON.stringify(skill));
+                              const level = typeof skill === "object" ? (skill.level || skill.proficiency) : null;
+                              return (
+                                <div key={i} className="bg-gradient-to-br from-slate-50 to-teal-50/30 rounded-xl p-4 border border-slate-100">
+                                  <p className="font-medium text-slate-800 text-sm">{name}</p>
+                                  {level && (
+                                    <div className="mt-2">
+                                      <div className="w-full bg-slate-200 rounded-full h-1.5">
+                                        <div
+                                          className="bg-gradient-to-r from-teal-500 to-emerald-500 h-1.5 rounded-full"
+                                          style={{ width: `${typeof level === "number" ? level : level === "expert" ? 90 : level === "advanced" ? 75 : level === "intermediate" ? 55 : 35}%` }}
+                                        />
+                                      </div>
+                                      <p className="text-xs text-slate-400 mt-1 capitalize">{String(level)}</p>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                      {profile?.tools_json && (
+                        <div>
+                          <h4 className="font-semibold text-slate-900 mb-4 text-sm flex items-center gap-2">
+                            <Sparkles className="w-4 h-4 text-purple-500" /> Tools & Technologies
+                          </h4>
+                          <div className="flex flex-wrap gap-2">
+                            {(Array.isArray(profile.tools_json) ? profile.tools_json : Object.keys(profile.tools_json)).map((tool: any, i: number) => (
+                              <Badge key={i} className="bg-purple-50 text-purple-700 border-0 px-3 py-1.5 text-sm font-medium">
+                                {typeof tool === "string" ? tool : (tool.name || JSON.stringify(tool))}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {justification && (
+                        <div className="mt-4">
+                          <Separator className="mb-4" />
+                          <h4 className="font-semibold text-slate-900 mb-4 text-sm flex items-center gap-2">
+                            <Brain className="w-4 h-4 text-blue-500" /> Dimension Scores
+                          </h4>
+                          <RadarChart
+                            values={[
+                              { label: "Technical", value: Number(justification.technical_score || 0) },
+                              { label: "Cognitive", value: Number(justification.cognitive_score || 0) },
+                              { label: "Behavioral", value: Number(justification.behavioral_alignment || 0) },
+                              { label: "Experience", value: Number(justification.experience_depth || 0) },
+                            ]}
+                          />
+                        </div>
+                      )}
+                    </div>
                   )}
                 </CardContent>
               </Card>

@@ -11,6 +11,8 @@ import CandidateDetail from "@/pages/candidate-detail";
 import PublicApply from "@/pages/public-apply";
 import ReferralApply from "@/pages/referral-apply";
 import AssessmentPage from "@/pages/assessment";
+import ProfileReview from "@/pages/profile-review";
+import CandidateResults from "@/pages/candidate-results";
 
 function ProtectedRoute({ component: Component }: { component: () => JSX.Element }) {
   const token = localStorage.getItem("daleel_token");
@@ -29,7 +31,9 @@ function Router() {
         <Route path="/register">{() => <AuthPage mode="register" />}</Route>
         <Route path="/apply" component={PublicApply} />
         <Route path="/refer/:token" component={ReferralApply} />
+        <Route path="/profile-review/:candidateId" component={ProfileReview} />
         <Route path="/assessment/:candidateId" component={AssessmentPage} />
+        <Route path="/results/:candidateId" component={CandidateResults} />
         <Route path="/employer/dashboard">{() => <ProtectedRoute component={EmployerDashboard} />}</Route>
         <Route path="/employer/candidates/:id">{() => <ProtectedRoute component={CandidateDetail} />}</Route>
         <Route component={NotFound} />

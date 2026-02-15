@@ -59,22 +59,16 @@ async def create_candidate(
 @router.get("", response_model=list[CandidateResponse])
 async def list_candidates(user=Depends(get_current_user_dep)):
     org_id = str(user.organization_id) if user.organization_id else None
+    base_query = """SELECT c.*, ps.final_potential_score, ps.justification_json,
+               ps.technical_score, ps.cognitive_score, ps.behavioral_alignment, ps.experience_depth,
+               cp.years_experience
+               FROM candidates c
+               LEFT JOIN potential_scores ps ON ps.candidate_id = c.id
+               LEFT JOIN candidate_profiles cp ON cp.candidate_id = c.id"""
     if org_id:
-        rows = fetch_all(
-            """SELECT c.*, ps.final_potential_score, ps.justification_json
-               FROM candidates c
-               LEFT JOIN potential_scores ps ON ps.candidate_id = c.id
-               WHERE c.organization_id = %s
-               ORDER BY c.created_at DESC""",
-            (org_id,)
-        )
+        rows = fetch_all(base_query + " WHERE c.organization_id = %s ORDER BY c.created_at DESC", (org_id,))
     else:
-        rows = fetch_all(
-            """SELECT c.*, ps.final_potential_score, ps.justification_json
-               FROM candidates c
-               LEFT JOIN potential_scores ps ON ps.candidate_id = c.id
-               ORDER BY c.created_at DESC"""
-        )
+        rows = fetch_all(base_query + " ORDER BY c.created_at DESC")
 
     result = []
     for r in rows:
@@ -82,6 +76,10 @@ async def list_candidates(user=Depends(get_current_user_dep)):
         if r.get("final_potential_score") is not None:
             scores = {
                 "final_score": r["final_potential_score"],
+                "technical_score": r.get("technical_score"),
+                "cognitive_score": r.get("cognitive_score"),
+                "behavioral_alignment": r.get("behavioral_alignment"),
+                "experience_depth": r.get("experience_depth"),
                 "justification": r.get("justification_json")
             }
         result.append(CandidateResponse(
@@ -89,7 +87,8 @@ async def list_candidates(user=Depends(get_current_user_dep)):
             organization_id=r.get("organization_id"),
             parsed_status=r.get("parsed_status"),
             created_at=r.get("created_at"),
-            scores=scores
+            scores=scores,
+            profile={"years_experience": r.get("years_experience")} if r.get("years_experience") is not None else None
         ))
     return result
 

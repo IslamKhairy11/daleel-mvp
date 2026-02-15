@@ -41,9 +41,11 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - `/register` - Register page (auth tabs)
 - `/apply` - Public candidate application (no auth)
 - `/refer/:token` - Referral-based application (validates link, shows job info)
-- `/assessment/:candidateId` - Adaptive IRT assessment (with ?job= query param)
-- `/employer/dashboard` - Employer dashboard with candidates + job postings tabs (protected)
-- `/employer/candidates/:id` - Candidate detail with profile/scores/assessment/AI report tabs (protected)
+- `/profile-review/:candidateId` - Profile review with editable parsed CV data (public, candidate flow)
+- `/assessment/:candidateId` - Adaptive IRT assessment with time estimate (with ?job= query param)
+- `/results/:candidateId` - Candidate results page with radar chart, strengths, areas for growth
+- `/employer/dashboard` - Employer dashboard with sortable candidate table (Name, Technical, Potential, Behavioral, Yrs Exp) + job postings tabs (protected)
+- `/employer/candidates/:id` - Candidate detail with Profile/Skill Map/Scores/Assessment/AI Report tabs + Export PDF (protected)
 
 ## API Routes (FastAPI, proxied through Express)
 ### Auth
@@ -102,11 +104,13 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - `client/src/lib/queryClient.ts` - React Query client with JWT auth headers
 - `client/src/pages/auth.tsx` - Login/Register with tabs and form validation
 - `client/src/pages/landing.tsx` - Public landing page with framer-motion animations
-- `client/src/pages/employer-dashboard-new.tsx` - Dashboard with candidates table + job postings tabs
-- `client/src/pages/candidate-detail.tsx` - Candidate detail with radar chart + 4 tabs (profile/scores/assessment/AI report)
+- `client/src/pages/employer-dashboard-new.tsx` - Dashboard with sortable candidates table + job postings tabs
+- `client/src/pages/candidate-detail.tsx` - Candidate detail with radar chart + 5 tabs (profile/skill map/scores/assessment/AI report) + Export PDF
 - `client/src/pages/public-apply.tsx` - Public candidate application with CV upload
 - `client/src/pages/referral-apply.tsx` - Referral-based application (validates link, shows job info, multi-step flow)
-- `client/src/pages/assessment.tsx` - Adaptive IRT assessment UI with answer feedback
+- `client/src/pages/profile-review.tsx` - Profile review with editable skills/tools after CV parsing
+- `client/src/pages/assessment.tsx` - Adaptive IRT assessment UI with time estimate and answer feedback
+- `client/src/pages/candidate-results.tsx` - Candidate results with radar chart, strengths, areas for growth
 
 ### Server (Express proxy)
 - `server/index.ts` - Express server + FastAPI child process spawn

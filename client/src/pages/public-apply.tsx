@@ -53,14 +53,14 @@ export default function PublicApply() {
                 <CheckCircle2 className="w-10 h-10 text-white" />
               </motion.div>
               <h2 className="text-2xl font-bold text-slate-900 mb-2">Application Submitted!</h2>
-              <p className="text-slate-500 mb-6">Your CV has been uploaded and is being analyzed by our AI system.</p>
+              <p className="text-slate-500 mb-6">Your CV has been uploaded and is being analyzed by our AI. Review your profile next.</p>
               {candidateId && (
                 <Button
-                  className="bg-gradient-to-r from-purple-600 to-violet-600 shadow-lg"
-                  onClick={() => setLocation(`/assessment/${candidateId}`)}
+                  className="bg-gradient-to-r from-teal-600 to-emerald-600 shadow-lg"
+                  onClick={() => setLocation(`/profile-review/${candidateId}`)}
                 >
-                  <Brain className="w-4 h-4 mr-2" />
-                  Take Assessment
+                  <FileText className="w-4 h-4 mr-2" />
+                  Review Profile
                   <ArrowRight className="w-4 h-4 ml-2" />
                 </Button>
               )}

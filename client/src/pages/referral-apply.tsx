@@ -118,14 +118,14 @@ export default function ReferralApply() {
                 <CheckCircle2 className="w-10 h-10 text-white" />
               </motion.div>
               <h2 className="text-2xl font-bold text-slate-900 mb-2">Application Submitted!</h2>
-              <p className="text-slate-500 mb-6">Your CV has been uploaded and is being analyzed by our AI. Take the assessment to complete your application.</p>
+              <p className="text-slate-500 mb-6">Your CV has been uploaded and is being analyzed by our AI. Review your profile and then take the assessment.</p>
               {candidateId && (
                 <Button
                   className="bg-gradient-to-r from-teal-600 to-emerald-600 shadow-lg shadow-teal-500/20"
-                  onClick={() => setLocation(`/assessment/${candidateId}${jobInfo?.job_posting_id ? `?job=${jobInfo.job_posting_id}` : ""}`)}
+                  onClick={() => setLocation(`/profile-review/${candidateId}${jobInfo?.job_posting_id ? `?job=${jobInfo.job_posting_id}` : ""}`)}
                 >
-                  <Brain className="w-4 h-4 mr-2" />
-                  Take Assessment
+                  <FileText className="w-4 h-4 mr-2" />
+                  Review Profile
                   <ArrowRight className="w-4 h-4 ml-2" />
                 </Button>
               )}

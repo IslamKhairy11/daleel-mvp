@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
@@ -16,7 +16,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Users, FileCheck, BarChart3, Plus, Zap, LogOut, Loader2,
-  Briefcase, Link2, Copy, Check, ExternalLink, Sparkles, Target, Brain
+  Briefcase, Link2, Copy, Check, ExternalLink, Sparkles, Target, Brain,
+  ArrowUpDown, ArrowUp, ArrowDown
 } from "lucide-react";
 
 const fadeIn = {
@@ -26,6 +27,9 @@ const fadeIn = {
     transition: { delay: i * 0.05, duration: 0.4, ease: "easeOut" },
   }),
 };
+
+type SortField = "name" | "technical_score" | "final_score" | "behavioral_alignment" | "years_experience";
+type SortDir = "asc" | "desc";
 
 export default function EmployerDashboard() {
   const [, setLocation] = useLocation();
@@ -41,6 +45,8 @@ export default function EmployerDashboard() {
   const [jobTitle, setJobTitle] = useState("");
   const [jobDesc, setJobDesc] = useState("");
   const [jobSkills, setJobSkills] = useState("");
+  const [sortField, setSortField] = useState<SortField | null>(null);
+  const [sortDir, setSortDir] = useState<SortDir>("desc");
 
   const { data: candidates, isLoading } = useQuery<any[]>({
     queryKey: ["/api/candidates"],
@@ -144,6 +150,41 @@ export default function EmployerDashboard() {
     },
   });
 
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDir(sortDir === "asc" ? "desc" : "asc");
+    } else {
+      setSortField(field);
+      setSortDir("desc");
+    }
+  };
+
+  const sortedCandidates = useMemo(() => {
+    if (!candidates) return [];
+    if (!sortField) return candidates;
+    return [...candidates].sort((a, b) => {
+      let aVal: any, bVal: any;
+      if (sortField === "name") {
+        aVal = a.name?.toLowerCase() || "";
+        bVal = b.name?.toLowerCase() || "";
+      } else if (sortField === "years_experience") {
+        aVal = a.profile?.years_experience ?? -1;
+        bVal = b.profile?.years_experience ?? -1;
+      } else {
+        aVal = a.scores?.[sortField] ?? -1;
+        bVal = b.scores?.[sortField] ?? -1;
+      }
+      if (aVal < bVal) return sortDir === "asc" ? -1 : 1;
+      if (aVal > bVal) return sortDir === "asc" ? 1 : -1;
+      return 0;
+    });
+  }, [candidates, sortField, sortDir]);
+
+  const SortIcon = ({ field }: { field: SortField }) => {
+    if (sortField !== field) return <ArrowUpDown className="w-3 h-3 ml-1 opacity-40" />;
+    return sortDir === "asc" ? <ArrowUp className="w-3 h-3 ml-1 text-teal-600" /> : <ArrowDown className="w-3 h-3 ml-1 text-teal-600" />;
+  };
+
   const handleLogout = () => { clearToken(); setLocation("/"); };
 
   const total = candidates?.length || 0;
@@ -229,25 +270,64 @@ export default function EmployerDashboard() {
                     <p className="text-sm text-slate-400">Add candidates directly or create a job with a referral link</p>
                   </div>
                 ) : (
+                  <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow className="hover:bg-transparent border-slate-100">
-                        <TableHead className="text-xs font-medium text-slate-400 uppercase">Name</TableHead>
-                        <TableHead className="text-xs font-medium text-slate-400 uppercase">Email</TableHead>
+                        <TableHead className="text-xs font-medium text-slate-400 uppercase cursor-pointer select-none hover:text-slate-600 transition-colors" onClick={() => handleSort("name")}>
+                          <span className="flex items-center">Name <SortIcon field="name" /></span>
+                        </TableHead>
+                        <TableHead className="text-xs font-medium text-slate-400 uppercase cursor-pointer select-none hover:text-slate-600 transition-colors" onClick={() => handleSort("technical_score")}>
+                          <span className="flex items-center">Technical <SortIcon field="technical_score" /></span>
+                        </TableHead>
+                        <TableHead className="text-xs font-medium text-slate-400 uppercase cursor-pointer select-none hover:text-slate-600 transition-colors" onClick={() => handleSort("final_score")}>
+                          <span className="flex items-center">Potential <SortIcon field="final_score" /></span>
+                        </TableHead>
+                        <TableHead className="text-xs font-medium text-slate-400 uppercase cursor-pointer select-none hover:text-slate-600 transition-colors" onClick={() => handleSort("behavioral_alignment")}>
+                          <span className="flex items-center">Behavioral <SortIcon field="behavioral_alignment" /></span>
+                        </TableHead>
+                        <TableHead className="text-xs font-medium text-slate-400 uppercase cursor-pointer select-none hover:text-slate-600 transition-colors" onClick={() => handleSort("years_experience")}>
+                          <span className="flex items-center">Yrs Exp <SortIcon field="years_experience" /></span>
+                        </TableHead>
                         <TableHead className="text-xs font-medium text-slate-400 uppercase">Status</TableHead>
-                        <TableHead className="text-xs font-medium text-slate-400 uppercase">Score</TableHead>
                         <TableHead className="text-xs font-medium text-slate-400 uppercase">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {candidates.map((c: any) => (
+                      {sortedCandidates.map((c: any) => (
                         <TableRow
                           key={c.id}
                           className="cursor-pointer hover:bg-slate-50/50 border-slate-50 transition-colors"
                           onClick={() => setLocation(`/employer/candidates/${c.id}`)}
                         >
-                          <TableCell className="font-medium text-slate-900">{c.name}</TableCell>
-                          <TableCell className="text-slate-500">{c.email}</TableCell>
+                          <TableCell>
+                            <div>
+                              <p className="font-medium text-slate-900">{c.name}</p>
+                              <p className="text-xs text-slate-400">{c.email}</p>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {c.scores?.technical_score != null ? (
+                              <span className="font-semibold text-slate-700">{Number(c.scores.technical_score).toFixed(0)}</span>
+                            ) : <span className="text-slate-300">--</span>}
+                          </TableCell>
+                          <TableCell>
+                            {c.scores?.final_score != null ? (
+                              <span className="font-bold bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent">
+                                {Number(c.scores.final_score).toFixed(1)}
+                              </span>
+                            ) : <span className="text-slate-300">--</span>}
+                          </TableCell>
+                          <TableCell>
+                            {c.scores?.behavioral_alignment != null ? (
+                              <span className="font-semibold text-slate-700">{Number(c.scores.behavioral_alignment).toFixed(0)}</span>
+                            ) : <span className="text-slate-300">--</span>}
+                          </TableCell>
+                          <TableCell>
+                            {c.profile?.years_experience != null ? (
+                              <span className="font-semibold text-slate-700">{Number(c.profile.years_experience).toFixed(0)}</span>
+                            ) : <span className="text-slate-300">--</span>}
+                          </TableCell>
                           <TableCell>
                             {c.parsed_status === "parsed" ? (
                               <Badge className="bg-emerald-50 text-emerald-700 border-0 font-medium">Parsed</Badge>
@@ -255,15 +335,6 @@ export default function EmployerDashboard() {
                               <Badge variant="destructive" className="font-medium">Error</Badge>
                             ) : (
                               <Badge variant="secondary" className="font-medium">Pending</Badge>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {c.scores?.final_score != null ? (
-                              <span className="font-bold bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent">
-                                {Number(c.scores.final_score).toFixed(1)}
-                              </span>
-                            ) : (
-                              <span className="text-slate-300">--</span>
                             )}
                           </TableCell>
                           <TableCell>
@@ -285,6 +356,7 @@ export default function EmployerDashboard() {
                       ))}
                     </TableBody>
                   </Table>
+                  </div>
                 )}
               </CardContent>
             </Card>
