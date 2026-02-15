@@ -2,9 +2,9 @@
 
 ## Overview
 
-Daleel.ai is a B2B SaaS platform for screening and assessing talent with AI-powered justification of candidate potential. The system uses multi-layered evaluation (CV parsing, skill scoring, experience analysis, behavioral and cognitive profiling) to provide employers with evidence-based hiring recommendations.
+Daleel.ai is a B2B SaaS platform for screening and assessing talent with AI-powered justification of candidate potential. The system uses multi-layered evaluation (AI CV parsing, IRT-based adaptive assessments, 4-dimension scoring, and GPT-powered justification reports) to provide employers with evidence-based hiring recommendations.
 
-Core flow: Employer registers → adds candidates (with CV upload) → system parses CV and extracts profile → scoring engine evaluates 4 dimensions (technical, cognitive, behavioral, experience) → generates justification report with recommendation, confidence level, risk factors, and growth indicators.
+Core flow: Employer registers → creates job posting → generates referral link → shares with candidates → candidate clicks link, uploads CV (AI-parsed), takes adaptive IRT assessment → scoring engine evaluates 4 dimensions (technical, cognitive, behavioral, experience) → AI generates justification report with recommendation, confidence level, risk factors, and growth indicators.
 
 ## System Architecture
 
@@ -13,41 +13,67 @@ Core flow: Employer registers → adds candidates (with CV upload) → system pa
 - **Backend**: Python FastAPI on internal port 8000
 - **Proxy**: Express proxies `/api/*` requests to FastAPI (path preserved)
 - **Database**: Supabase PostgreSQL with pgvector extension (384-dim embeddings)
-- **Auth**: JWT tokens (python-jose + bcrypt), stored in localStorage
+- **Auth**: JWT tokens (python-jose + bcrypt), stored in localStorage as "daleel_token"
+- **AI**: OpenAI GPT (via Replit AI Integrations) for CV parsing, question generation, and justification reports
 
 ### Key Technical Details
 - Express spawns FastAPI as child process on startup
 - `express.json()` is NOT used (would consume body before proxy)
 - Supabase connection uses pooler URL with URL-encoded password
 - Frontend uses `@tanstack/react-query` with JWT auth headers
+- IRT engine uses 2PL model with MLE ability estimation
+- AI service uses OpenAI Python SDK with Replit AI Integrations env vars
 
 ## Recent Changes (February 2026)
 
-### Complete Rebuild as Talent Justification Engine
-- Replaced AEC intake/screening with general-purpose talent justification engine
-- Python/FastAPI backend replacing Express API routes
-- Supabase PostgreSQL database (11 tables) replacing Drizzle/Neon
-- JWT-based auth replacing session-based auth
-- New scoring engine with 4-dimension evaluation + justification reports
-- New frontend: landing page, auth, employer dashboard, candidate detail, public apply
+### V2 Complete Rebuild
+- Job postings and referral link system for candidate sourcing
+- IRT-based adaptive assessment engine (2PL model)
+- AI-powered CV parsing, question generation, and justification reports via OpenAI
+- Modern frontend with framer-motion animations and gradients
+- Referral flow: share link → candidate applies → takes assessment → employer reviews results
+- Assessment results with theta/SE tracking and cognitive score integration
+- 6 new database tables: job_postings, referral_links, assessment_questions, assessment_sessions, assessment_responses, ai_reports
 
 ## Frontend Routes
-- `/` - Landing page (public)
-- `/login` - Login page
-- `/register` - Register page
+- `/` - Landing page (public, framer-motion animations)
+- `/login` - Login page (auth tabs)
+- `/register` - Register page (auth tabs)
 - `/apply` - Public candidate application (no auth)
-- `/employer/dashboard` - Employer dashboard with candidate table (protected)
-- `/employer/candidates/:id` - Candidate detail with profile/scores/justification (protected)
+- `/refer/:token` - Referral-based application (validates link, shows job info)
+- `/assessment/:candidateId` - Adaptive IRT assessment (with ?job= query param)
+- `/employer/dashboard` - Employer dashboard with candidates + job postings tabs (protected)
+- `/employer/candidates/:id` - Candidate detail with profile/scores/assessment/AI report tabs (protected)
 
 ## API Routes (FastAPI, proxied through Express)
+### Auth
 - `POST /api/auth/register` - Register user with organization
 - `POST /api/auth/login` - Login, returns JWT
-- `GET /api/candidates` - List employer's candidates
-- `POST /api/candidates` - Add candidate with CV (FormData)
-- `GET /api/candidates/:id` - Get candidate details
-- `GET /api/candidates/:id/profile` - Get parsed CV profile
-- `POST /api/candidates/:id/score` - Run scoring engine
-- `GET /api/candidates/:id/justification` - Get justification report
+
+### Candidates
+- `GET /api/candidates` - List employer's candidates (protected)
+- `POST /api/candidates` - Add candidate with CV (FormData, protected)
+- `GET /api/candidates/:id` - Get candidate details (protected)
+- `GET /api/candidates/:id/profile` - Get parsed CV profile (protected)
+- `POST /api/candidates/:id/score` - Run AI scoring engine (protected)
+- `GET /api/candidates/:id/justification` - Get justification report (protected)
+
+### Jobs
+- `GET /api/jobs` - List job postings (protected)
+- `POST /api/jobs` - Create job posting (protected)
+- `GET /api/jobs/:id` - Get job details (protected)
+- `POST /api/jobs/:id/referral-link` - Generate referral link (protected)
+- `GET /api/jobs/:id/referral-links` - List referral links (protected)
+- `POST /api/jobs/:id/generate-questions` - AI-generate assessment questions (protected)
+- `GET /api/jobs/referral/validate/:token` - Validate referral link (public)
+
+### Assessment
+- `POST /api/assessment/start` - Start assessment session (public)
+- `POST /api/assessment/:sessionId/answer` - Submit answer (public)
+- `GET /api/assessment/:sessionId` - Get session details
+- `GET /api/assessment/candidate/:id/results` - Get candidate assessment results
+
+### Public
 - `POST /api/public/apply` - Public candidate application (FormData)
 - `GET /api/health` - Health check
 
@@ -61,19 +87,26 @@ Core flow: Employer registers → adds candidates (with CV upload) → system pa
 - `backend/deps.py` - FastAPI dependencies (auth guard)
 - `backend/services/auth_service.py` - JWT auth, password hashing
 - `backend/services/cv_parser.py` - PDF text extraction + section parsing
-- `backend/services/scoring_engine.py` - 4-dimension scoring + justification generation
+- `backend/services/ai_service.py` - OpenAI integration (CV parsing, question generation, justification)
+- `backend/services/irt_engine.py` - IRT 2PL model (adaptive item selection, MLE estimation, stopping criteria)
+- `backend/services/scoring_engine.py` - 4-dimension scoring + AI justification generation
 - `backend/routes/auth_routes.py` - Auth endpoints
 - `backend/routes/candidate_routes.py` - Candidate CRUD + scoring (protected)
 - `backend/routes/public_routes.py` - Public application endpoint
+- `backend/routes/job_routes.py` - Job posting CRUD + referral links + question generation
+- `backend/routes/assessment_routes.py` - Assessment session management + IRT integration
+- `backend/migrate_v2.py` - Database migration script for V2 tables
 
 ### Frontend (React + Vite)
-- `client/src/App.tsx` - Main app with JWT-based routing
+- `client/src/App.tsx` - Main app with JWT-based routing (wouter)
 - `client/src/lib/queryClient.ts` - React Query client with JWT auth headers
-- `client/src/pages/auth.tsx` - Login/Register with tabs
-- `client/src/pages/landing.tsx` - Public landing page
-- `client/src/pages/employer-dashboard-new.tsx` - Dashboard with candidate table
-- `client/src/pages/candidate-detail.tsx` - Candidate detail with radar chart
-- `client/src/pages/public-apply.tsx` - Public candidate application
+- `client/src/pages/auth.tsx` - Login/Register with tabs and form validation
+- `client/src/pages/landing.tsx` - Public landing page with framer-motion animations
+- `client/src/pages/employer-dashboard-new.tsx` - Dashboard with candidates table + job postings tabs
+- `client/src/pages/candidate-detail.tsx` - Candidate detail with radar chart + 4 tabs (profile/scores/assessment/AI report)
+- `client/src/pages/public-apply.tsx` - Public candidate application with CV upload
+- `client/src/pages/referral-apply.tsx` - Referral-based application (validates link, shows job info, multi-step flow)
+- `client/src/pages/assessment.tsx` - Adaptive IRT assessment UI with answer feedback
 
 ### Server (Express proxy)
 - `server/index.ts` - Express server + FastAPI child process spawn
@@ -81,22 +114,34 @@ Core flow: Employer registers → adds candidates (with CV upload) → system pa
 - `server/vite.ts` - Vite dev server setup (DO NOT MODIFY)
 
 ## Database Schema (Supabase)
-11 tables with pgvector extension:
+17 tables with pgvector extension:
 - `organizations` - Employer organizations
 - `users` - Users with roles (admin, hiring_manager, recruiter, candidate)
-- `candidates` - Candidate records with parsed status
+- `candidates` - Candidate records with parsed status, job_posting_id, referral_link_id
 - `candidate_profiles` - Parsed CV data (education, experience, skills, tools)
 - `skills_master` - Skills catalog with embeddings
-- `questions` - Assessment questions (for future Layer 3)
-- `assessment_sessions` - Assessment session tracking
-- `responses` - Assessment responses
+- `questions` - Legacy assessment questions
 - `behavior_scores` - Big Five personality scores
 - `cognitive_scores` - Cognitive ability scores
-- `potential_scores` - Final scores with justification reports
+- `potential_scores` - Final scores with justification reports (unique per candidate)
+- `job_postings` - Job postings with title, description, skills_required
+- `referral_links` - Referral links with token, uses_count, max_uses, expiry
+- `assessment_questions` - IRT assessment questions with difficulty, discrimination, guessing params
+- `assessment_sessions` - Assessment sessions with theta, SE, status tracking
+- `assessment_responses` - Individual question responses with theta_after, se_after
+- `ai_reports` - AI-generated reports (cv_analysis, justification, full_report)
+
+## IRT Assessment Engine
+- **Model**: 2-Parameter Logistic (2PL) with guessing parameter
+- **Parameters**: difficulty (b), discrimination (a), guessing (c)
+- **Estimation**: Maximum Likelihood Estimation (MLE) with 30 iterations
+- **Item Selection**: Maximum information at current theta
+- **Stopping Criteria**: Max questions reached OR SE < 0.3
+- **Score Conversion**: theta mapped to 0-100 scale via sigmoid
 
 ## Scoring Dimensions
 1. **Technical Score** (30% weight) - Skills, tools, experience count
-2. **Cognitive Score** (20% weight) - Logical + reasoning scores
+2. **Cognitive Score** (20% weight) - IRT assessment theta → score
 3. **Behavioral Alignment** (20% weight) - Big Five personality fit
 4. **Experience Depth** (30% weight) - Years, leadership, education level
 
@@ -106,8 +151,10 @@ Core flow: Employer registers → adds candidates (with CV upload) → system pa
 - **FastAPI + Uvicorn**: Python web framework
 - **pdfplumber**: PDF text extraction
 - **python-jose + bcrypt**: JWT auth
+- **OpenAI Python SDK**: AI integration (via Replit AI Integrations)
 - **React Query**: Frontend server state
 - **Shadcn/ui + Tailwind**: UI components
+- **framer-motion**: Frontend animations
 - **http-proxy-middleware**: Express → FastAPI proxy
 
 ## User Preferences
