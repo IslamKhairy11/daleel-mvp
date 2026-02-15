@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field
-from typing import Optional
+from typing import Optional, Any
 from uuid import UUID
 from datetime import datetime
 
@@ -58,10 +58,10 @@ class CandidateResponse(BaseModel):
 
 class CandidateProfileResponse(BaseModel):
     candidate_id: UUID
-    education_json: Optional[dict] = None
-    experience_json: Optional[dict] = None
-    skills_json: Optional[dict] = None
-    tools_json: Optional[dict] = None
+    education_json: Optional[Any] = None
+    experience_json: Optional[Any] = None
+    skills_json: Optional[Any] = None
+    tools_json: Optional[Any] = None
     years_experience: Optional[float] = None
     last_employer: Optional[str] = None
     last_position: Optional[str] = None

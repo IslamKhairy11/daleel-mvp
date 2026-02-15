@@ -1,6 +1,8 @@
 import os
 import uuid
-from fastapi import APIRouter, HTTPException, UploadFile, File, Form
+import asyncio
+import logging
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form, BackgroundTasks
 from typing import Optional
 from backend.database import execute_returning, execute, fetch_one
 from backend.services.cv_parser import process_cv
@@ -9,10 +11,67 @@ from backend.config import UPLOAD_DIR
 import json
 
 router = APIRouter(prefix="/api/public", tags=["public"])
+logger = logging.getLogger(__name__)
+
+
+def _run_cv_processing(candidate_id: str, file_path: str, job_posting_id: str | None):
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_until_complete(_process_cv_background(candidate_id, file_path, job_posting_id))
+    finally:
+        loop.close()
+
+
+async def _process_cv_background(candidate_id: str, file_path: str, job_posting_id: str | None):
+    try:
+        parsed = await process_cv(candidate_id, file_path)
+
+        raw_text = parsed.get("raw_text", "") if isinstance(parsed, dict) else ""
+        if raw_text:
+            try:
+                ai_analysis = await ai_parse_cv(raw_text)
+                if ai_analysis and "error" not in ai_analysis:
+                    skills = ai_analysis.get("skills", [])
+                    tools = ai_analysis.get("tools", [])
+                    education = ai_analysis.get("education", [])
+                    experience = ai_analysis.get("experience", [])
+
+                    execute(
+                        """UPDATE candidate_profiles SET
+                           skills_json = %s, tools_json = %s,
+                           education_json = %s, experience_json = %s,
+                           years_experience = %s, last_employer = %s, last_position = %s
+                           WHERE candidate_id = %s""",
+                        (json.dumps(skills), json.dumps(tools),
+                         json.dumps(education), json.dumps(experience),
+                         ai_analysis.get("years_experience", 0),
+                         ai_analysis.get("last_employer", ""),
+                         ai_analysis.get("last_position", ""),
+                         candidate_id)
+                    )
+
+                    execute_returning(
+                        """INSERT INTO ai_reports (candidate_id, job_posting_id, report_type, cv_analysis, skills_extracted, model_used)
+                           VALUES (%s, %s, 'cv_analysis', %s, %s, 'gpt-5-mini')
+                           RETURNING id""",
+                        (candidate_id, job_posting_id,
+                         json.dumps(ai_analysis), json.dumps(skills))
+                    )
+            except Exception as e:
+                logger.warning(f"AI parsing failed for {candidate_id}: {e}")
+
+    except Exception as e:
+        logger.error(f"CV processing failed for {candidate_id}: {e}")
+        execute(
+            "UPDATE candidates SET parsed_status = 'error' WHERE id = %s",
+            (candidate_id,)
+        )
 
 
 @router.post("/apply")
 async def public_apply(
+    background_tasks: BackgroundTasks,
     name: str = Form(...),
     email: str = Form(...),
     organization_id: str = Form(None),
@@ -57,55 +116,37 @@ async def public_apply(
         (file_path, str(candidate["id"]))
     )
 
-    try:
-        parsed = await process_cv(str(candidate["id"]), file_path)
+    background_tasks.add_task(_run_cv_processing, str(candidate["id"]), file_path, job_posting_id)
 
-        try:
-            raw_text = parsed.get("raw_text", "") if isinstance(parsed, dict) else ""
-            if raw_text:
-                ai_analysis = await ai_parse_cv(raw_text)
-                if ai_analysis and "error" not in ai_analysis:
-                    skills = ai_analysis.get("skills", [])
-                    tools = ai_analysis.get("tools", [])
-                    education = ai_analysis.get("education", [])
-                    experience = ai_analysis.get("experience", [])
+    return {
+        "success": True,
+        "candidate_id": str(candidate["id"]),
+        "message": "Application submitted. CV is being processed."
+    }
 
-                    execute(
-                        """UPDATE candidate_profiles SET
-                           skills_json = %s, tools_json = %s,
-                           education_json = %s, experience_json = %s,
-                           years_experience = %s, last_employer = %s, last_position = %s
-                           WHERE candidate_id = %s""",
-                        (json.dumps(skills), json.dumps(tools),
-                         json.dumps(education), json.dumps(experience),
-                         ai_analysis.get("years_experience", 0),
-                         ai_analysis.get("last_employer", ""),
-                         ai_analysis.get("last_position", ""),
-                         str(candidate["id"]))
-                    )
 
-                    execute_returning(
-                        """INSERT INTO ai_reports (candidate_id, job_posting_id, report_type, cv_analysis, skills_extracted, model_used)
-                           VALUES (%s, %s, 'cv_analysis', %s, %s, 'gpt-5-mini')
-                           RETURNING id""",
-                        (str(candidate["id"]), job_posting_id,
-                         json.dumps(ai_analysis), json.dumps(skills))
-                    )
-        except Exception:
-            pass
+@router.get("/profile/{candidate_id}")
+async def get_public_profile(candidate_id: str):
+    profile = fetch_one(
+        "SELECT * FROM candidate_profiles WHERE candidate_id = %s",
+        (candidate_id,)
+    )
+    candidate = fetch_one(
+        "SELECT parsed_status FROM candidates WHERE id = %s",
+        (candidate_id,)
+    )
+    status = candidate["parsed_status"] if candidate else "unknown"
 
-        return {
-            "success": True,
-            "candidate_id": str(candidate["id"]),
-            "message": "Application submitted and CV processed successfully"
-        }
-    except Exception:
-        execute(
-            "UPDATE candidates SET parsed_status = 'error' WHERE id = %s",
-            (str(candidate["id"]),)
-        )
-        return {
-            "success": True,
-            "candidate_id": str(candidate["id"]),
-            "message": "Application submitted but CV parsing failed. We'll review it manually."
-        }
+    if not profile:
+        return {"status": status, "profile": None}
+
+    profile_data = dict(profile)
+    for key in ["education_json", "experience_json", "skills_json", "tools_json"]:
+        val = profile_data.get(key)
+        if isinstance(val, str):
+            try:
+                profile_data[key] = json.loads(val)
+            except (json.JSONDecodeError, TypeError):
+                pass
+
+    return {"status": status, "profile": profile_data}

@@ -26,10 +26,22 @@ export default function ProfileReview() {
   const searchParams = new URLSearchParams(window.location.search);
   const jobPostingId = searchParams.get("job");
 
-  const { data: profile, isLoading } = useQuery<any>({
-    queryKey: ["/api/candidates", params.candidateId, "profile"],
+  const { data: profileData, isLoading } = useQuery<any>({
+    queryKey: ["/api/public/profile", params.candidateId],
+    queryFn: async () => {
+      const res = await fetch(`/api/public/profile/${params.candidateId}`);
+      if (!res.ok) throw new Error("Failed to fetch profile");
+      return res.json();
+    },
     enabled: !!params.candidateId,
+    refetchInterval: (query) => {
+      const d = query.state.data;
+      if (!d || d.status === "pending") return 3000;
+      return false;
+    },
   });
+
+  const profile = profileData?.profile;
 
   const [editMode, setEditMode] = useState(false);
   const [editedSkills, setEditedSkills] = useState<string[]>([]);
@@ -90,16 +102,25 @@ export default function ProfileReview() {
   }
 
   if (!profile) {
+    const isPending = !profileData || profileData.status === "pending";
     return (
       <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white flex items-center justify-center p-4">
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           <Card className="max-w-md border-0 shadow-xl">
             <CardContent className="p-8 text-center">
-              <Loader2 className="w-10 h-10 text-teal-600 animate-spin mx-auto mb-4" />
-              <p className="text-slate-500">Your CV is still being processed. This may take a moment...</p>
-              <Button variant="outline" className="mt-4" onClick={() => window.location.reload()}>
-                Refresh
-              </Button>
+              {isPending ? (
+                <>
+                  <Loader2 className="w-10 h-10 text-teal-600 animate-spin mx-auto mb-4" />
+                  <h2 className="text-lg font-semibold text-slate-800 mb-2">Analyzing Your CV</h2>
+                  <p className="text-slate-500">We're extracting your skills, experience, and education. This usually takes just a few seconds...</p>
+                </>
+              ) : (
+                <>
+                  <FileText className="w-10 h-10 text-slate-400 mx-auto mb-4" />
+                  <h2 className="text-lg font-semibold text-slate-800 mb-2">Profile Not Found</h2>
+                  <p className="text-slate-500">We couldn't find your profile. Please try uploading your CV again.</p>
+                </>
+              )}
             </CardContent>
           </Card>
         </motion.div>

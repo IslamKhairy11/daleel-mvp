@@ -131,6 +131,7 @@ def _parse_section(section_type: str, lines: list[str]) -> list:
 async def process_cv(candidate_id: str, file_path: str) -> dict:
     raw_text = extract_text_from_pdf(file_path)
     parsed = parse_cv_text(raw_text)
+    parsed["raw_text"] = raw_text
 
     execute_returning(
         """INSERT INTO candidate_profiles (candidate_id, education_json, experience_json,
