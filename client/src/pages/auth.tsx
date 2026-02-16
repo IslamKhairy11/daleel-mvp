@@ -21,9 +21,26 @@ const loginSchema = z.object({
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
+const BLOCKED_EMAIL_DOMAINS = [
+  "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.uk", "yahoo.fr", "yahoo.de",
+  "outlook.com", "hotmail.com", "hotmail.co.uk", "live.com", "msn.com",
+  "aol.com", "icloud.com", "me.com", "mac.com",
+  "protonmail.com", "proton.me", "tutanota.com", "zoho.com",
+  "mail.com", "yandex.com", "yandex.ru", "gmx.com", "gmx.de",
+  "fastmail.com", "hushmail.com", "inbox.com",
+  "qq.com", "163.com", "126.com", "sina.com",
+  "rediffmail.com", "web.de", "t-online.de",
+];
+
 const registerSchema = z.object({
   name: z.string().min(2, "Name required"),
-  email: z.string().email("Valid email required"),
+  email: z.string().email("Valid email required").refine(
+    (email) => {
+      const domain = email.toLowerCase().split("@")[1];
+      return !BLOCKED_EMAIL_DOMAINS.includes(domain);
+    },
+    { message: "Please use your company email. Personal emails (Gmail, Outlook, Yahoo, etc.) are not allowed." }
+  ),
   password: z.string().min(6, "Password must be at least 6 characters"),
   organization_name: z.string().min(2, "Organization name required"),
 });
@@ -64,6 +81,7 @@ export default function AuthPage({ mode = "login" }: { mode?: "login" | "registe
         no_email: "No email address found in your account.",
         google_exception: "An unexpected error occurred during Google sign-in.",
         linkedin_exception: "An unexpected error occurred during LinkedIn sign-in.",
+        personal_email: "Please use your company email to register. Personal email providers (Gmail, Outlook, Yahoo, etc.) are not allowed for employer accounts.",
       };
       const desc = errorMessages[error] || "Could not sign in. Please try again.";
       toast({ title: "Authentication failed", description: desc, variant: "destructive" });

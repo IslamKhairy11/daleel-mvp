@@ -380,7 +380,7 @@ export default function EmployerDashboard() {
     return sortDir === "asc" ? <ArrowUp className="w-3 h-3 ml-1 text-teal-600" /> : <ArrowDown className="w-3 h-3 ml-1 text-teal-600" />;
   };
 
-  const handleLogout = () => { clearToken(); setLocation("/"); };
+  const handleLogout = () => { clearToken(); window.location.href = "/login"; };
 
   const total = candidates?.length || 0;
   const parsed = candidates?.filter((c: any) => c.parsed_status === "parsed").length || 0;

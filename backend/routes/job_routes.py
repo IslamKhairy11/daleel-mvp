@@ -109,6 +109,9 @@ async def list_referral_links(job_id: str, user=Depends(get_current_user_dep)):
 @router.post("/{job_id}/generate-questions")
 async def generate_questions_for_job(job_id: str, user=Depends(get_current_user_dep)):
     import json
+    import logging
+    logger = logging.getLogger(__name__)
+
     job = fetch_one(
         "SELECT * FROM job_postings WHERE id = %s AND organization_id = %s",
         (job_id, str(user.organization_id))
@@ -118,27 +121,58 @@ async def generate_questions_for_job(job_id: str, user=Depends(get_current_user_
 
     skills = job.get("skills_required", [])
     if isinstance(skills, str):
-        skills = json.loads(skills)
+        try:
+            skills = json.loads(skills)
+        except (json.JSONDecodeError, TypeError):
+            skills = []
+    if not skills:
+        skills = ["general professional skills"]
 
-    questions = await ai_generate_questions(job["title"], skills, count=20, job_description=job.get("description", ""))
+    try:
+        questions = await ai_generate_questions(job["title"], skills, count=20, job_description=job.get("description", ""))
+    except Exception as e:
+        logger.error(f"AI question generation failed: {e}")
+        raise HTTPException(status_code=500, detail=f"AI question generation failed: {str(e)}")
+
+    if not questions:
+        raise HTTPException(status_code=500, detail="AI returned no questions. Please try again.")
 
     saved = []
     for q in questions:
-        saved_q = execute_returning(
-            """INSERT INTO assessment_questions
-               (job_posting_id, category, skill_tags, question_text, options, correct_index,
-                difficulty, discrimination, guessing, explanation)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-               RETURNING id, question_text, category, difficulty""",
-            (job_id, q.get("category", "general"),
-             json.dumps(q.get("skill_tags", [])),
-             q["question_text"], json.dumps(q["options"]),
-             q.get("correct_index", 0),
-             q.get("difficulty", 0.0), q.get("discrimination", 1.0),
-             q.get("guessing", 0.25), q.get("explanation", ""))
-        )
-        if saved_q:
-            saved.append(saved_q)
+        try:
+            if not q.get("question_text"):
+                continue
+
+            options = q.get("options", [])
+            if isinstance(options, dict):
+                options = list(options.values())
+            if not isinstance(options, list) or len(options) < 2:
+                continue
+
+            correct_index = q.get("correct_index", 0)
+            if isinstance(correct_index, str):
+                idx_map = {"A": 0, "B": 1, "C": 2, "D": 3}
+                correct_index = idx_map.get(correct_index.upper(), 0)
+            correct_index = max(0, min(int(correct_index), len(options) - 1))
+
+            saved_q = execute_returning(
+                """INSERT INTO assessment_questions
+                   (job_posting_id, category, skill_tags, question_text, options, correct_index,
+                    difficulty, discrimination, guessing, explanation)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                   RETURNING id, question_text, category, difficulty""",
+                (job_id, q.get("category", "general"),
+                 json.dumps(q.get("skill_tags", [])),
+                 q["question_text"], json.dumps(options),
+                 correct_index,
+                 float(q.get("difficulty", 0.0)), float(q.get("discrimination", 1.0)),
+                 float(q.get("guessing", 0.25)), q.get("explanation", ""))
+            )
+            if saved_q:
+                saved.append(saved_q)
+        except Exception as e:
+            logger.warning(f"Skipping question due to error: {e}")
+            continue
 
     return {"generated": len(saved), "questions": saved}
 

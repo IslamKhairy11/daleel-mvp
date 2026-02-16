@@ -169,9 +169,23 @@ Return a JSON object with a "questions" array containing all questions."""
     content = response.choices[0].message.content or '{"questions": []}'
     try:
         data = json.loads(content)
-        return data.get("questions", [])
+        questions = data.get("questions", [])
+        if not questions and isinstance(data, list):
+            questions = data
+        return questions
     except json.JSONDecodeError:
-        return []
+        cleaned = content.strip()
+        if cleaned.endswith(","):
+            cleaned = cleaned[:-1]
+        if not cleaned.endswith("]}"):
+            last_brace = cleaned.rfind("}")
+            if last_brace > 0:
+                cleaned = cleaned[:last_brace + 1] + "]}"
+        try:
+            data = json.loads(cleaned)
+            return data.get("questions", [])
+        except json.JSONDecodeError:
+            return []
 
 
 async def ai_generate_justification(

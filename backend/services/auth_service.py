@@ -28,7 +28,27 @@ def decode_token(token: str) -> dict | None:
         return None
 
 
+BLOCKED_EMAIL_DOMAINS = [
+    "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.uk", "yahoo.fr", "yahoo.de",
+    "outlook.com", "hotmail.com", "hotmail.co.uk", "live.com", "msn.com",
+    "aol.com", "icloud.com", "me.com", "mac.com",
+    "protonmail.com", "proton.me", "tutanota.com", "zoho.com",
+    "mail.com", "yandex.com", "yandex.ru", "gmx.com", "gmx.de",
+    "fastmail.com", "hushmail.com", "inbox.com",
+    "qq.com", "163.com", "126.com", "sina.com",
+    "rediffmail.com", "web.de", "t-online.de",
+]
+
+
+def is_business_email(email: str) -> bool:
+    domain = email.lower().strip().split("@")[-1]
+    return domain not in BLOCKED_EMAIL_DOMAINS
+
+
 async def register_user(data: UserCreate) -> TokenResponse:
+    if not is_business_email(data.email):
+        raise ValueError("Please use your company email address. Personal email providers (Gmail, Outlook, Yahoo, etc.) are not allowed for employer accounts.")
+
     existing = fetch_one("SELECT id FROM users WHERE email = %s", (data.email,))
     if existing:
         raise ValueError("Email already registered")

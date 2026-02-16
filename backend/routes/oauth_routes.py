@@ -11,7 +11,7 @@ import traceback
 from fastapi import APIRouter, HTTPException, Response, Request
 from fastapi.responses import RedirectResponse
 from backend.database import fetch_one, execute_returning
-from backend.services.auth_service import create_token, hash_password
+from backend.services.auth_service import create_token, hash_password, is_business_email
 
 router = APIRouter(prefix="/api/auth", tags=["oauth"])
 
@@ -164,6 +164,11 @@ async def google_callback(request: Request, code: str = "", error: str = "", sta
             path="/",
         )
         return response
+    except ValueError as ve:
+        if "personal_email" in str(ve):
+            return RedirectResponse("/login?error=personal_email")
+        print(f"[OAuth] Google error: {traceback.format_exc()}")
+        return RedirectResponse("/login?error=google_exception")
     except Exception as e:
         print(f"[OAuth] Google error: {traceback.format_exc()}")
         return RedirectResponse("/login?error=google_exception")
@@ -257,6 +262,11 @@ async def linkedin_callback(request: Request, code: str = "", error: str = "", s
             path="/",
         )
         return response
+    except ValueError as ve:
+        if "personal_email" in str(ve):
+            return RedirectResponse("/login?error=personal_email")
+        print(f"[OAuth] LinkedIn error: {traceback.format_exc()}")
+        return RedirectResponse("/login?error=linkedin_exception")
     except Exception as e:
         print(f"[OAuth] LinkedIn error: {traceback.format_exc()}")
         return RedirectResponse("/login?error=linkedin_exception")
@@ -270,6 +280,9 @@ async def _find_or_create_oauth_user(email: str, name: str, provider: str) -> st
 
     if user:
         return create_token(str(user["id"]), user["role"])
+
+    if not is_business_email(email):
+        raise ValueError("personal_email")
 
     org = execute_returning(
         "INSERT INTO organizations (name) VALUES (%s) RETURNING id, name, industry, created_at",

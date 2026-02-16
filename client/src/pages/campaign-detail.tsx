@@ -21,7 +21,7 @@ import {
   XCircle, Clock, Filter, Zap, Shield, ClipboardList,
   TrendingUp, AlertTriangle, Eye, Download, Play, UserPlus,
   Upload, MessageSquare, ArrowRight, BarChart3, ThumbsUp, ThumbsDown,
-  Pause, MoreHorizontal, Settings, FileText
+  Pause, MoreHorizontal, Settings, FileText, Pencil, Trash2
 } from "lucide-react";
 
 const fadeIn = {
@@ -49,6 +49,8 @@ export default function CampaignDetail() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [addRoleOpen, setAddRoleOpen] = useState(false);
+  const [editRoleOpen, setEditRoleOpen] = useState(false);
+  const [editingRole, setEditingRole] = useState<any>(null);
   const [addCandidatesOpen, setAddCandidatesOpen] = useState(false);
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
   const [approvalOpen, setApprovalOpen] = useState(false);
@@ -63,6 +65,14 @@ export default function CampaignDetail() {
   const [roleHiresNeeded, setRoleHiresNeeded] = useState(1);
   const [roleAssessmentDepth, setRoleAssessmentDepth] = useState("standard");
   const [roleSkills, setRoleSkills] = useState("");
+  const [editTitle, setEditTitle] = useState("");
+  const [editDiscipline, setEditDiscipline] = useState("");
+  const [editExpMin, setEditExpMin] = useState(0);
+  const [editExpMax, setEditExpMax] = useState(99);
+  const [editHiresNeeded, setEditHiresNeeded] = useState(1);
+  const [editAssessmentDepth, setEditAssessmentDepth] = useState("standard");
+  const [editSkills, setEditSkills] = useState("");
+  const [editStatus, setEditStatus] = useState("active");
   const [stageFilter, setStageFilter] = useState<string>("all");
 
   const { data: campaign, isLoading } = useQuery<any>({
@@ -129,6 +139,61 @@ export default function CampaignDetail() {
       toast({ title: "Error", description: e.message, variant: "destructive" });
     },
   });
+
+  const editRoleMutation = useMutation({
+    mutationFn: async () => {
+      if (!editingRole) throw new Error("No role selected");
+      const res = await apiRequest("PUT", `/api/campaigns/${campaignId}/roles/${editingRole.id}`, {
+        title: editTitle,
+        discipline: editDiscipline || undefined,
+        experience_min: editExpMin,
+        experience_max: editExpMax,
+        hires_needed: editHiresNeeded,
+        assessment_depth: editAssessmentDepth,
+        skills_required: editSkills.split(",").map((s: string) => s.trim()).filter(Boolean),
+        status: editStatus,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId] });
+      toast({ title: "Role updated successfully" });
+      setEditRoleOpen(false);
+      setEditingRole(null);
+    },
+    onError: (e: Error) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const deleteRoleMutation = useMutation({
+    mutationFn: async (roleId: string) => {
+      const res = await apiRequest("DELETE", `/api/campaigns/${campaignId}/roles/${roleId}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId] });
+      toast({ title: "Role deleted" });
+      if (selectedRoleId === editingRole?.id) setSelectedRoleId(null);
+    },
+    onError: (e: Error) => {
+      toast({ title: "Cannot delete role", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const openEditRole = (role: any) => {
+    setEditingRole(role);
+    setEditTitle(role.title || "");
+    setEditDiscipline(role.discipline || "");
+    setEditExpMin(role.experience_min ?? 0);
+    setEditExpMax(role.experience_max ?? 99);
+    setEditHiresNeeded(role.hires_needed ?? 1);
+    setEditAssessmentDepth(role.assessment_depth || "standard");
+    const skills = role.skills_required;
+    setEditSkills(Array.isArray(skills) ? skills.join(", ") : typeof skills === "string" ? (() => { try { return JSON.parse(skills).join(", "); } catch { return skills; } })() : "");
+    setEditStatus(role.status || "active");
+    setEditRoleOpen(true);
+  };
 
   const addCandidatesMutation = useMutation({
     mutationFn: async () => {
@@ -416,8 +481,29 @@ export default function CampaignDetail() {
                             }}
                           >
                             <div className="flex items-center justify-between mb-1">
-                              <p className="text-sm font-medium text-slate-900 truncate">{role.title}</p>
-                              <Badge variant="outline" className="text-[10px] shrink-0">{role.candidate_count || 0}</Badge>
+                              <p className="text-sm font-medium text-slate-900 truncate flex-1">{role.title}</p>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  className="p-1 rounded hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition-colors"
+                                  onClick={(e) => { e.stopPropagation(); openEditRole(role); }}
+                                  title="Edit role"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                                <button
+                                  className="p-1 rounded hover:bg-red-100 text-slate-400 hover:text-red-600 transition-colors"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (confirm(`Delete role "${role.title}"? This cannot be undone.`)) {
+                                      deleteRoleMutation.mutate(role.id);
+                                    }
+                                  }}
+                                  title="Delete role"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                                <Badge variant="outline" className="text-[10px] ml-1">{role.candidate_count || 0}</Badge>
+                              </div>
                             </div>
                             {role.discipline && (
                               <p className="text-[11px] text-slate-500">{role.discipline}</p>
@@ -730,6 +816,91 @@ export default function CampaignDetail() {
             >
               {addRoleMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />}
               Add Role
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={editRoleOpen} onOpenChange={setEditRoleOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Role</DialogTitle>
+            <DialogDescription>Update role details and requirements</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 mt-2">
+            <div>
+              <Label>Role Title *</Label>
+              <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="e.g., Senior Structural Engineer" />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Discipline</Label>
+                <Select value={editDiscipline} onValueChange={setEditDiscipline}>
+                  <SelectTrigger><SelectValue placeholder="Select discipline" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="mechanical">Mechanical Engineering</SelectItem>
+                    <SelectItem value="electrical">Electrical Engineering</SelectItem>
+                    <SelectItem value="structural">Structural Engineering</SelectItem>
+                    <SelectItem value="civil">Civil Engineering</SelectItem>
+                    <SelectItem value="gis">GIS / Geomatics</SelectItem>
+                    <SelectItem value="architecture">Architecture</SelectItem>
+                    <SelectItem value="environmental">Environmental Engineering</SelectItem>
+                    <SelectItem value="project_management">Project Management</SelectItem>
+                    <SelectItem value="geotechnical">Geotechnical Engineering</SelectItem>
+                    <SelectItem value="water">Water & Wastewater</SelectItem>
+                    <SelectItem value="transportation">Transportation Engineering</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Assessment Depth</Label>
+                <Select value={editAssessmentDepth} onValueChange={setEditAssessmentDepth}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="basic">Basic (10 questions)</SelectItem>
+                    <SelectItem value="standard">Standard (20 questions)</SelectItem>
+                    <SelectItem value="advanced">Advanced (30 questions)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-4">
+              <div>
+                <Label>Min Experience (yrs)</Label>
+                <Input type="number" value={editExpMin} onChange={(e) => setEditExpMin(Number(e.target.value))} />
+              </div>
+              <div>
+                <Label>Max Experience (yrs)</Label>
+                <Input type="number" value={editExpMax} onChange={(e) => setEditExpMax(Number(e.target.value))} />
+              </div>
+              <div>
+                <Label>Hires Needed</Label>
+                <Input type="number" value={editHiresNeeded} onChange={(e) => setEditHiresNeeded(Number(e.target.value))} />
+              </div>
+            </div>
+            <div>
+              <Label>Required Skills (comma-separated)</Label>
+              <Input value={editSkills} onChange={(e) => setEditSkills(e.target.value)} placeholder="e.g., AutoCAD, ETABS, SAP2000" />
+            </div>
+            <div>
+              <Label>Status</Label>
+              <Select value={editStatus} onValueChange={setEditStatus}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="paused">Paused</SelectItem>
+                  <SelectItem value="closed">Closed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              className="w-full bg-gradient-to-r from-teal-600 to-emerald-600"
+              onClick={() => editRoleMutation.mutate()}
+              disabled={!editTitle.trim() || editRoleMutation.isPending}
+            >
+              {editRoleMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+              Save Changes
             </Button>
           </div>
         </DialogContent>

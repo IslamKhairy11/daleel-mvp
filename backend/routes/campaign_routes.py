@@ -353,6 +353,35 @@ async def update_campaign_role(campaign_id: str, role_id: str, data: CampaignRol
     return result
 
 
+@router.delete("/{campaign_id}/roles/{role_id}")
+async def delete_campaign_role(campaign_id: str, role_id: str, user=Depends(get_current_user_dep)):
+    campaign = fetch_one(
+        "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    existing = fetch_one("SELECT * FROM campaign_roles WHERE id = %s AND campaign_id = %s", (role_id, campaign_id))
+    if not existing:
+        raise HTTPException(status_code=404, detail="Role not found")
+
+    candidate_count = fetch_one(
+        "SELECT COUNT(*) as cnt FROM campaign_candidates WHERE campaign_role_id = %s",
+        (role_id,)
+    )
+    if candidate_count and candidate_count["cnt"] > 0:
+        raise HTTPException(status_code=400, detail=f"Cannot delete role with {candidate_count['cnt']} candidates. Remove candidates first.")
+
+    execute("DELETE FROM workflow_configs WHERE campaign_role_id = %s", (role_id,))
+    execute("DELETE FROM campaign_roles WHERE id = %s AND campaign_id = %s", (role_id, campaign_id))
+
+    _log_audit(str(user.organization_id), str(user.id), "campaign_role", role_id,
+               "role_deleted", {"campaign_id": campaign_id, "title": existing.get("title", "")})
+
+    return {"success": True}
+
+
 @router.put("/{campaign_id}/roles/{role_id}/workflow")
 async def update_workflow(campaign_id: str, role_id: str, data: WorkflowConfigUpdate, user=Depends(get_current_user_dep)):
     campaign = fetch_one(

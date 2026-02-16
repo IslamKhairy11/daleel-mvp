@@ -18,6 +18,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { clearToken } from "@/lib/queryClient";
 import { Separator } from "@/components/ui/separator";
 import { useQuery } from "@tanstack/react-query";
 
@@ -154,16 +155,15 @@ export default function EmployerLayout({ children }: EmployerLayoutProps) {
             )}
           </div>
           {!collapsed && (
-            <Link href="/auth">
-              <Button 
-                variant="ghost" 
-                className="w-full mt-3 text-gray-600 hover:text-gray-900"
-                data-testid="button-logout"
-              >
-                <LogOut className="h-4 w-4 mr-2" />
-                Sign Out
-              </Button>
-            </Link>
+            <Button 
+              variant="ghost" 
+              className="w-full mt-3 text-gray-600 hover:text-gray-900"
+              data-testid="button-logout"
+              onClick={() => { clearToken(); window.location.href = "/login"; }}
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              Sign Out
+            </Button>
           )}
         </div>
       </aside>

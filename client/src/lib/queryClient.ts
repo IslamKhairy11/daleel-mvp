@@ -5,11 +5,16 @@ function getToken(): string | null {
 }
 
 export function setToken(token: string) {
+  const oldToken = localStorage.getItem("daleel_token");
   localStorage.setItem("daleel_token", token);
+  if (oldToken && oldToken !== token) {
+    queryClient.clear();
+  }
 }
 
 export function clearToken() {
   localStorage.removeItem("daleel_token");
+  queryClient.clear();
 }
 
 function authHeaders(): Record<string, string> {
