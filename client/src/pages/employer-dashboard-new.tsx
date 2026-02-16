@@ -407,6 +407,9 @@ export default function EmployerDashboard() {
               <p className="text-slate-500 mt-1">Manage jobs, candidates, and assessments</p>
             </div>
             <div className="flex gap-3">
+              <Button variant="outline" className="border-slate-200" onClick={() => setLocation("/employer/pool")}>
+                <Users className="w-4 h-4 mr-2" /> Talent Pool
+              </Button>
               <Button variant="outline" className="border-slate-200" onClick={() => setJobDialogOpen(true)}>
                 <Briefcase className="w-4 h-4 mr-2" /> New Job
               </Button>

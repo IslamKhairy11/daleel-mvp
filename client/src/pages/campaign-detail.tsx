@@ -21,7 +21,8 @@ import {
   XCircle, Clock, Filter, Zap, Shield, ClipboardList,
   TrendingUp, AlertTriangle, Eye, Download, Play, UserPlus,
   Upload, MessageSquare, ArrowRight, BarChart3, ThumbsUp, ThumbsDown,
-  Pause, MoreHorizontal, Settings, FileText, Pencil, Trash2
+  Pause, MoreHorizontal, Settings, FileText, Pencil, Trash2,
+  Link2, Copy, Check
 } from "lucide-react";
 
 const fadeIn = {
@@ -279,6 +280,28 @@ export default function CampaignDetail() {
   });
 
   const [generatingRoleId, setGeneratingRoleId] = useState<string | null>(null);
+  const [copiedRoleLink, setCopiedRoleLink] = useState<string | null>(null);
+
+  const createAssessmentLinkMutation = useMutation({
+    mutationFn: async (jobPostingId: string) => {
+      const res = await apiRequest("POST", `/api/jobs/${jobPostingId}/referral-link`, {
+        max_uses: 0,
+        expires_in_days: 30,
+      });
+      return res.json();
+    },
+    onSuccess: (data, jobPostingId) => {
+      const link = `${window.location.origin}/refer/${data.token}`;
+      navigator.clipboard.writeText(link);
+      const role = roles.find((r: any) => r.job_posting_id === jobPostingId);
+      setCopiedRoleLink(role?.id || null);
+      toast({ title: "Assessment link copied to clipboard!" });
+      setTimeout(() => setCopiedRoleLink(null), 3000);
+    },
+    onError: (e: Error) => {
+      toast({ title: "Error creating link", description: e.message, variant: "destructive" });
+    },
+  });
 
   const generateQuestionsMutation = useMutation({
     mutationFn: async ({ jobPostingId, regenerate }: { jobPostingId: string; regenerate?: boolean }) => {
@@ -578,6 +601,36 @@ export default function CampaignDetail() {
                                     {generatingRoleId === role.id && generateQuestionsMutation.isPending ? "Generating..." : "Gen Questions"}
                                   </Button>
                                 )}
+                              </div>
+                            )}
+                            {role.job_posting_id && (
+                              <div className="mt-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className={`h-6 text-[10px] px-2 w-full justify-start ${
+                                    copiedRoleLink === role.id ? "text-emerald-600" : "text-blue-600 hover:text-blue-700"
+                                  }`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    createAssessmentLinkMutation.mutate(role.job_posting_id);
+                                  }}
+                                  disabled={createAssessmentLinkMutation.isPending}
+                                >
+                                  {copiedRoleLink === role.id ? (
+                                    <>
+                                      <Check className="w-3 h-3 mr-1" />
+                                      Link Copied!
+                                    </>
+                                  ) : createAssessmentLinkMutation.isPending ? (
+                                    <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                  ) : (
+                                    <>
+                                      <Link2 className="w-3 h-3 mr-1" />
+                                      Copy Assessment Link
+                                    </>
+                                  )}
+                                </Button>
                               </div>
                             )}
                           </div>

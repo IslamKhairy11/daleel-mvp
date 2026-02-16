@@ -1,4 +1,5 @@
 import os
+import json
 import uuid
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Depends
 from backend.models import CandidateResponse, CandidateProfileResponse, PotentialScoreResponse
@@ -55,6 +56,97 @@ async def create_candidate(
             )
 
     return CandidateResponse(**candidate)
+
+
+@router.get("/pool/dashboard")
+async def get_pool_dashboard(user=Depends(get_current_user_dep)):
+    org_id = str(user.organization_id) if user.organization_id else None
+    if not org_id:
+        return []
+
+    rows = fetch_all(
+        """SELECT c.id, c.name, c.email, c.parsed_status, c.created_at,
+               cp.years_experience, cp.last_employer, cp.last_position,
+               cp.education_json, cp.experience_json, cp.skills_json, cp.tools_json,
+               ps.final_potential_score, ps.technical_score, ps.cognitive_score,
+               ps.behavioral_alignment, ps.experience_depth,
+               bs.openness, bs.conscientiousness, bs.extraversion, bs.agreeableness, bs.neuroticism
+           FROM candidates c
+           LEFT JOIN candidate_profiles cp ON cp.candidate_id = c.id
+           LEFT JOIN potential_scores ps ON ps.candidate_id = c.id
+           LEFT JOIN behavior_scores bs ON bs.candidate_id = c.id
+           WHERE c.organization_id = %s
+           ORDER BY c.created_at DESC""",
+        (org_id,)
+    )
+
+    result = []
+    for r in rows:
+        education = r.get("education_json")
+        if isinstance(education, str):
+            try:
+                education = json.loads(education)
+            except (json.JSONDecodeError, TypeError):
+                education = []
+        education = education or []
+
+        experience = r.get("experience_json")
+        if isinstance(experience, str):
+            try:
+                experience = json.loads(experience)
+            except (json.JSONDecodeError, TypeError):
+                experience = []
+        experience = experience or []
+
+        skills = r.get("skills_json")
+        if isinstance(skills, str):
+            try:
+                skills = json.loads(skills)
+            except (json.JSONDecodeError, TypeError):
+                skills = []
+        skills = skills or []
+
+        latest_edu = education[0] if education else {}
+        edu_degree = latest_edu.get("degree", "") if isinstance(latest_edu, dict) else str(latest_edu) if latest_edu else ""
+        edu_field = latest_edu.get("field", "") if isinstance(latest_edu, dict) else ""
+        edu_institution = latest_edu.get("institution", "") if isinstance(latest_edu, dict) else ""
+
+        gaps = []
+        yrs = r.get("years_experience")
+        score = r.get("final_potential_score")
+        if yrs is not None and float(yrs) < 2:
+            gaps.append("Low experience")
+        if score is not None and float(score) < 40:
+            gaps.append("Low score")
+        if not skills:
+            gaps.append("No skills detected")
+        if r.get("parsed_status") == "error":
+            gaps.append("CV parse error")
+        if r.get("parsed_status") == "pending":
+            gaps.append("CV not parsed")
+
+        result.append({
+            "id": str(r["id"]),
+            "name": r.get("name", ""),
+            "email": r.get("email", ""),
+            "parsed_status": r.get("parsed_status"),
+            "created_at": str(r.get("created_at", "")),
+            "years_experience": float(r["years_experience"]) if r.get("years_experience") is not None else None,
+            "last_employer": r.get("last_employer"),
+            "last_position": r.get("last_position"),
+            "education_degree": edu_degree,
+            "education_field": edu_field,
+            "education_institution": edu_institution,
+            "skills": skills[:10] if skills else [],
+            "final_score": float(r["final_potential_score"]) if r.get("final_potential_score") is not None else None,
+            "technical_score": float(r["technical_score"]) if r.get("technical_score") is not None else None,
+            "cognitive_score": float(r["cognitive_score"]) if r.get("cognitive_score") is not None else None,
+            "behavioral_alignment": float(r["behavioral_alignment"]) if r.get("behavioral_alignment") is not None else None,
+            "experience_depth": float(r["experience_depth"]) if r.get("experience_depth") is not None else None,
+            "gaps": gaps,
+        })
+
+    return result
 
 
 @router.get("", response_model=list[CandidateResponse])
