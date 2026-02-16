@@ -32,7 +32,14 @@ export default function JoinTeam() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
       });
-      if (!res.ok) throw new Error((await res.json()).detail || "Failed to join");
+      if (!res.ok) {
+        let detail = "Failed to join team";
+        try {
+          const errData = await res.json();
+          detail = errData.detail || detail;
+        } catch {}
+        throw new Error(detail);
+      }
       return res.json();
     },
     onSuccess: (data) => {

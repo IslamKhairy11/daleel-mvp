@@ -49,7 +49,9 @@ export async function sendInvitationEmail(options: {
   const fullLink = options.inviteLink;
 
   const { data, error } = await resend.emails.send({
-    from: fromEmail || 'Daleel.ai <onboarding@resend.dev>',
+    from: (fromEmail && !fromEmail.includes('gmail.com') && !fromEmail.includes('yahoo.com') && !fromEmail.includes('hotmail.com'))
+      ? fromEmail
+      : 'Daleel.ai <onboarding@resend.dev>',
     to: options.to,
     subject: `You're invited to join ${options.organizationName} on Daleel.ai`,
     html: `

@@ -188,19 +188,28 @@ export default function EmployerDashboard() {
       });
       return res.json();
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/team/invitations"] });
       queryClient.invalidateQueries({ queryKey: ["/api/team/members"] });
 
-      if (data.email_sent) {
-        toast({ title: "Invitation email sent!", description: `An email was sent to ${data.email}.` });
-      } else {
-        const link = `${window.location.origin}${data.invite_link}`;
-        navigator.clipboard.writeText(link);
-        toast({
-          title: "Invitation created!",
-          description: "Link copied to clipboard. Use the share buttons to send it.",
+      const fullLink = `${window.location.origin}${data.invite_link}`;
+
+      try {
+        const token = localStorage.getItem("daleel_token");
+        const emailRes = await fetch("/api/email/send-invite", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+          body: JSON.stringify({ invitationId: data.id }),
         });
+        if (emailRes.ok) {
+          toast({ title: "Invitation email sent!", description: `A professional email was sent to ${data.email}.` });
+        } else {
+          navigator.clipboard.writeText(fullLink);
+          toast({ title: "Invitation created!", description: "Link copied to clipboard. Use the share buttons to send it." });
+        }
+      } catch {
+        navigator.clipboard.writeText(fullLink);
+        toast({ title: "Invitation created!", description: "Link copied to clipboard. Use the share buttons to send it." });
       }
 
       setInviteDialogOpen(false);
@@ -221,6 +230,27 @@ export default function EmployerDashboard() {
       toast({ title: "Invitation revoked" });
     },
   });
+
+  const [resendingId, setResendingId] = useState<string | null>(null);
+  const resendEmailToInvitee = async (inv: any) => {
+    setResendingId(inv.id);
+    try {
+      const token = localStorage.getItem("daleel_token");
+      const emailRes = await fetch("/api/email/send-invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ invitationId: inv.id }),
+      });
+      if (emailRes.ok) {
+        toast({ title: "Email sent!", description: `Invitation email resent to ${inv.email}.` });
+      } else {
+        toast({ title: "Email failed", description: "Could not send email. Try sharing the link instead.", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Email failed", description: "Could not send email. Try sharing the link instead.", variant: "destructive" });
+    }
+    setResendingId(null);
+  };
 
   const removeMemberMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -667,8 +697,18 @@ export default function EmployerDashboard() {
                                   </Button>
                                 </div>
                               </div>
-                              <div className="flex items-center gap-2 mt-3 pl-13">
-                                <span className="text-xs text-slate-400 mr-1">Share via:</span>
+                              <div className="flex flex-wrap items-center gap-2 mt-3 pl-13">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 px-3 text-xs bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100"
+                                  onClick={() => resendEmailToInvitee(inv)}
+                                  disabled={resendingId === inv.id}
+                                >
+                                  {resendingId === inv.id ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Mail className="w-3.5 h-3.5 mr-1.5" />}
+                                  {resendingId === inv.id ? "Sending..." : "Send Email"}
+                                </Button>
+                                <div className="w-px h-5 bg-slate-200 mx-1" />
                                 <Button
                                   size="sm"
                                   variant="outline"
@@ -695,15 +735,6 @@ export default function EmployerDashboard() {
                                 >
                                   <Mail className="w-3.5 h-3.5 mr-1.5" />
                                   Outlook
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-8 px-3 text-xs bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                                  onClick={() => shareViaMailto(inv)}
-                                >
-                                  <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
-                                  Email App
                                 </Button>
                                 <Button
                                   size="sm"
