@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion } from "framer-motion";
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   Trophy, Target, Brain, TrendingUp, Star,
   CheckCircle2, ArrowRight, Sparkles, Home,
-  GraduationCap, Compass, BookOpen, Rocket, Lightbulb, MapPin
+  GraduationCap, Compass, BookOpen, Rocket, Lightbulb, MapPin,
+  Download, FileText, Loader2
 } from "lucide-react";
 
 function RadarChart({ values }: { values: { label: string; value: number }[] }) {
@@ -78,7 +80,9 @@ function RadarChart({ values }: { values: { label: string; value: number }[] }) 
 export default function CandidateResults() {
   const params = useParams<{ candidateId: string }>();
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [showCareerReport, setShowCareerReport] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const { data: assessmentResults, isLoading: assessLoading } = useQuery<any[]>({
     queryKey: ["/api/assessment/candidate", params.candidateId, "results"],
@@ -135,6 +139,27 @@ export default function CandidateResults() {
 
   const report = careerData?.report;
 
+  const handleDownloadPdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      const res = await fetch(`/api/assessment/candidate/${params.candidateId}/career-report/pdf`);
+      if (!res.ok) throw new Error("Failed to generate PDF");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Career_Report.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      toast({ title: "Error", description: "Failed to download PDF", variant: "destructive" });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
       <div className="max-w-2xl mx-auto px-4 py-12">
@@ -148,8 +173,12 @@ export default function CandidateResults() {
             >
               <Trophy className="w-10 h-10 text-white" />
             </motion.div>
-            <h1 className="text-3xl font-bold text-slate-900 tracking-tight mb-2">Your Results</h1>
-            <p className="text-slate-500">Here's a summary of your evaluation</p>
+            <h1 className="text-3xl font-bold text-slate-900 tracking-tight mb-2">
+              {latestSession?.job_posting_id ? "Your Results" : "Skill Verification Results"}
+            </h1>
+            <p className="text-slate-500">
+              {latestSession?.job_posting_id ? "Here's a summary of your evaluation" : "Here's how you performed across your skill areas"}
+            </p>
           </div>
 
           <motion.div
@@ -481,6 +510,35 @@ export default function CandidateResults() {
                   </CardContent>
                 </Card>
               )}
+
+              <Card className="border-0 shadow-xl bg-gradient-to-br from-emerald-50 to-teal-50">
+                <CardContent className="p-6 text-center">
+                  <div className="w-14 h-14 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <FileText className="w-7 h-7 text-white" />
+                  </div>
+                  <h3 className="font-bold text-slate-900 text-lg mb-2">Download Your Report</h3>
+                  <p className="text-sm text-slate-500 mb-4">
+                    Save your complete career development report as a beautifully formatted PDF document.
+                  </p>
+                  <Button
+                    onClick={handleDownloadPdf}
+                    disabled={downloadingPdf}
+                    className="bg-gradient-to-r from-emerald-600 to-teal-600 shadow-lg shadow-emerald-500/20"
+                  >
+                    {downloadingPdf ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Preparing PDF...
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-4 h-4 mr-2" />
+                        Download PDF Report
+                      </>
+                    )}
+                  </Button>
+                </CardContent>
+              </Card>
             </motion.div>
           )}
 
@@ -490,7 +548,11 @@ export default function CandidateResults() {
             transition={{ delay: 0.7 }}
             className="text-center"
           >
-            <p className="text-sm text-slate-400 mb-4">Your results have been sent to the employer for review.</p>
+            <p className="text-sm text-slate-400 mb-4">
+              {latestSession?.job_posting_id
+                ? "Your results have been sent to the employer for review."
+                : "Your skill verification is complete. Use your career report to guide your development."}
+            </p>
             <Button variant="outline" onClick={() => setLocation("/")}>
               <Home className="w-4 h-4 mr-2" /> Back to Home
             </Button>

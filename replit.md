@@ -30,6 +30,8 @@ Forbidden Changes:
 - **AI-assisted Job Post Creation**: Allows AI to generate job titles, descriptions, skills, and requirements from freeform prompts.
 - **Team Management & Access Control**: Features include inviting team members via email, role-based job access, and a multi-step invitation acceptance flow.
 - **Campaign Workflow Platform**: An enterprise layer for orchestrating hiring campaigns, including configurable pipeline stages (sourced, screened, assessed, shortlisted, etc.), candidate import, rule-based and AI screening, bulk scoring, auto-shortlisting, and approval governance with audit trails.
+- **Self-Directed Skill Verification (Workera-style)**: Candidates applying without referral links get a personalized skill verification assessment. AI generates questions based on CV-detected skills, providing per-skill proficiency benchmarking. The flow: public-apply → profile-review (with skill generation step) → assessment (skill verification mode) → results.
+- **Career Development Report PDF**: Server-side PDF generation using fpdf2 with branded layout, multi-section report including scores, strengths, career paths, learning roadmap, and goals. Downloadable from the candidate results page.
 - **Frontend UI/UX**: Modern design using Shadcn/ui, Tailwind CSS, and framer-motion for animations.
 - **Email Services**: Express handles `/api/email/*` routes directly for Resend email integration (for invitations).
 
@@ -50,4 +52,5 @@ Forbidden Changes:
 - **React Query**: Manages server state in the frontend.
 - **Shadcn/ui + Tailwind CSS**: Frontend UI component library and styling framework.
 - **framer-motion**: For animations in the frontend.
+- **fpdf2**: Server-side PDF generation for career development reports.
 - **http-proxy-middleware**: Used in Express for proxying requests to FastAPI.

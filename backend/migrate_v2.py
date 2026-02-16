@@ -59,6 +59,7 @@ def migrate():
     CREATE TABLE IF NOT EXISTS assessment_questions (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         job_posting_id UUID REFERENCES job_postings(id) ON DELETE SET NULL,
+        candidate_id UUID REFERENCES candidates(id) ON DELETE CASCADE,
         category VARCHAR(100) NOT NULL DEFAULT 'general',
         skill_tags JSONB DEFAULT '[]',
         question_text TEXT NOT NULL,

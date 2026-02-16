@@ -156,3 +156,23 @@ async def get_public_profile(candidate_id: str):
                 pass
 
     return {"status": status, "profile": profile_data}
+
+
+@router.patch("/profile/{candidate_id}/skills")
+async def update_profile_skills(candidate_id: str, data: dict):
+    profile = fetch_one(
+        "SELECT id FROM candidate_profiles WHERE candidate_id = %s",
+        (candidate_id,)
+    )
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+    skills = data.get("skills", [])
+    tools = data.get("tools", [])
+
+    execute(
+        "UPDATE candidate_profiles SET skills_json = %s, tools_json = %s WHERE candidate_id = %s",
+        (json.dumps(skills), json.dumps(tools), candidate_id)
+    )
+
+    return {"success": True}

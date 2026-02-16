@@ -54,6 +54,7 @@ export default function AssessmentPage() {
   const [behavioralQuestions, setBehavioralQuestions] = useState<any[]>([]);
   const [behavioralAnswers, setBehavioralAnswers] = useState<Record<string, number>>({});
   const [currentBehavioralIndex, setCurrentBehavioralIndex] = useState(0);
+  const [skillContext, setSkillContext] = useState<any>(null);
 
   useEffect(() => {
     if (jobPostingId && !jobContext) {
@@ -87,6 +88,7 @@ export default function AssessmentPage() {
       setQuestionsAnswered(data.questions_answered || 0);
       setTotalQuestions(data.total_questions || 20);
       if (data.job_context) setJobContext(data.job_context);
+      if (data.skill_context) setSkillContext(data.skill_context);
       if (data.status === "completed") {
         setFinalScore(data.score || 0);
         setPhase("irt_done");
@@ -231,7 +233,9 @@ export default function AssessmentPage() {
               >
                 <Brain className="w-10 h-10 text-white" />
               </motion.div>
-              <h1 className="text-3xl font-bold text-slate-900 mb-3 tracking-tight">Talent Assessment</h1>
+              <h1 className="text-3xl font-bold text-slate-900 mb-3 tracking-tight">
+                {!jobPostingId ? "Skill Verification" : "Talent Assessment"}
+              </h1>
               {jobContext && (
                 <div className="mb-4">
                   <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-sm px-3 py-1">
@@ -239,9 +243,18 @@ export default function AssessmentPage() {
                   </Badge>
                 </div>
               )}
+              {!jobPostingId && (
+                <div className="mb-4">
+                  <Badge className="bg-violet-100 text-violet-700 border-violet-200 text-sm px-3 py-1">
+                    <Target className="w-3.5 h-3.5 mr-1 inline" />
+                    Self-Directed Skill Benchmark
+                  </Badge>
+                </div>
+              )}
               <p className="text-slate-500 mb-6 leading-relaxed">
-                This assessment evaluates your professional competencies through two carefully designed parts:
-                an adaptive technical evaluation tailored to your specialization, followed by a behavioral profile.
+                {!jobPostingId
+                  ? "This assessment verifies your proficiency across the skills detected from your CV. Each skill is tested at multiple difficulty levels to accurately benchmark your expertise."
+                  : "This assessment evaluates your professional competencies through two carefully designed parts: an adaptive technical evaluation tailored to your specialization, followed by a behavioral profile."}
               </p>
               <div className="bg-purple-50 rounded-xl p-4 mb-6 text-center">
                 <Clock className="w-6 h-6 text-purple-500 mx-auto mb-2" />
@@ -251,8 +264,8 @@ export default function AssessmentPage() {
               <div className="grid grid-cols-2 gap-4 mb-8">
                 <div className="bg-slate-50 rounded-xl p-4 text-center">
                   <Brain className="w-5 h-5 text-purple-500 mx-auto mb-2" />
-                  <p className="text-xs font-bold text-slate-700">Part 1: Technical</p>
-                  <p className="text-xs text-slate-400">Scenario-based questions that adapt to your ability level</p>
+                  <p className="text-xs font-bold text-slate-700">{!jobPostingId ? "Part 1: Skill Verification" : "Part 1: Technical"}</p>
+                  <p className="text-xs text-slate-400">{!jobPostingId ? "Adaptive questions tailored to your detected skills" : "Scenario-based questions that adapt to your ability level"}</p>
                 </div>
                 <div className="bg-slate-50 rounded-xl p-4 text-center">
                   <Heart className="w-5 h-5 text-rose-500 mx-auto mb-2" />

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Loader2, CheckCircle2, FileText, ArrowRight, Briefcase,
-  GraduationCap, Wrench, Edit3, Brain
+  GraduationCap, Wrench, Edit3, Brain, Sparkles, Target, Shield
 } from "lucide-react";
 
 const fadeUp = {
@@ -84,6 +84,33 @@ export default function ProfileReview() {
   const removeTool = (tool: string) => {
     setEditedTools(editedTools.filter(t => t !== tool));
   };
+
+  const isSelfDirected = !jobPostingId;
+  const [skillsGenerated, setSkillsGenerated] = useState(false);
+  const [skillCoverage, setSkillCoverage] = useState<Record<string, number>>({});
+
+  const generateSkillQuestionsMutation = useMutation({
+    mutationFn: async () => {
+      await fetch(`/api/public/profile/${params.candidateId}/skills`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ skills: editedSkills, tools: editedTools }),
+      });
+      const res = await fetch(`/api/assessment/generate-skill-questions/${params.candidateId}`, {
+        method: "POST",
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setSkillsGenerated(true);
+      setSkillCoverage(data.skill_coverage || {});
+      toast({ title: "Skill verification ready!", description: `${data.count} questions generated across your skills.` });
+    },
+    onError: (e: Error) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
 
   const handleContinue = () => {
     const assessmentUrl = `/assessment/${params.candidateId}${jobPostingId ? `?job=${jobPostingId}` : ""}`;
@@ -274,12 +301,84 @@ export default function ProfileReview() {
             </CardContent>
           </Card>
 
+          {isSelfDirected && !skillsGenerated && (
+            <Card className="border-0 shadow-xl bg-gradient-to-br from-violet-50 to-indigo-50 mb-6">
+              <CardContent className="p-6">
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-violet-500 to-indigo-600 rounded-2xl flex items-center justify-center shrink-0">
+                    <Target className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="font-bold text-slate-900 mb-1">Skill Verification Assessment</h3>
+                    <p className="text-sm text-slate-500 mb-3">
+                      We'll create a personalized assessment based on the skills detected from your CV. This benchmarks your proficiency across each skill area.
+                    </p>
+                    <div className="flex flex-wrap gap-1.5 mb-4">
+                      {editedSkills.slice(0, 8).map((skill, i) => (
+                        <Badge key={i} className="bg-violet-100 text-violet-700 border-0 text-xs">
+                          <Shield className="w-3 h-3 mr-1" />
+                          {skill}
+                        </Badge>
+                      ))}
+                      {editedSkills.length > 8 && (
+                        <Badge className="bg-slate-100 text-slate-500 border-0 text-xs">+{editedSkills.length - 8} more</Badge>
+                      )}
+                    </div>
+                    <Button
+                      className="w-full bg-gradient-to-r from-violet-600 to-indigo-600 shadow-lg shadow-violet-500/20"
+                      onClick={() => generateSkillQuestionsMutation.mutate()}
+                      disabled={generateSkillQuestionsMutation.isPending}
+                    >
+                      {generateSkillQuestionsMutation.isPending ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Generating Your Assessment...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-4 h-4 mr-2" />
+                          Generate Skill Verification
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {isSelfDirected && skillsGenerated && (
+            <Card className="border-0 shadow-xl bg-gradient-to-br from-emerald-50 to-teal-50 mb-6">
+              <CardContent className="p-6">
+                <div className="flex items-center gap-3 mb-3">
+                  <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+                  <h3 className="font-bold text-slate-900">Assessment Ready!</h3>
+                </div>
+                <p className="text-sm text-slate-500 mb-4">
+                  Your personalized skill verification covers {Object.keys(skillCoverage).length} skill areas.
+                </p>
+                <div className="flex flex-wrap gap-1.5 mb-4">
+                  {Object.entries(skillCoverage).map(([skill, count]) => (
+                    <Badge key={skill} className="bg-emerald-100 text-emerald-700 border-0 text-xs">
+                      {skill} ({count}q)
+                    </Badge>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           <Button
-            className="w-full bg-gradient-to-r from-purple-600 to-violet-600 py-6 text-lg rounded-xl shadow-lg shadow-purple-500/25 hover:-translate-y-0.5 transition-all"
+            className={`w-full py-6 text-lg rounded-xl shadow-lg hover:-translate-y-0.5 transition-all ${
+              isSelfDirected
+                ? "bg-gradient-to-r from-violet-600 to-indigo-600 shadow-violet-500/25"
+                : "bg-gradient-to-r from-purple-600 to-violet-600 shadow-purple-500/25"
+            }`}
             onClick={handleContinue}
+            disabled={isSelfDirected && !skillsGenerated}
           >
             <Brain className="w-5 h-5 mr-2" />
-            Continue to Assessment
+            {isSelfDirected ? "Start Skill Verification" : "Continue to Assessment"}
             <ArrowRight className="w-5 h-5 ml-2" />
           </Button>
         </motion.div>

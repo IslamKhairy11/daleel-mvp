@@ -63,12 +63,22 @@ def estimate_theta_mle(responses: list[dict], prior_theta: float = 0.0) -> tuple
     return round(theta, 3), round(se, 3)
 
 
-def select_next_item(theta: float, answered_ids: list[str], session_job_id: str | None = None) -> dict | None:
-    if session_job_id:
+def select_next_item(theta: float, answered_ids: list[str], session_job_id: str | None = None, candidate_id: str | None = None) -> dict | None:
+    if candidate_id:
+        available = fetch_all(
+            """SELECT * FROM assessment_questions
+               WHERE is_active = true
+               AND candidate_id = %s
+               AND id NOT IN (SELECT unnest(%s::uuid[]))
+               ORDER BY created_at""",
+            (candidate_id, answered_ids if answered_ids else [])
+        )
+    elif session_job_id:
         available = fetch_all(
             """SELECT * FROM assessment_questions
                WHERE is_active = true
                AND (job_posting_id = %s OR job_posting_id IS NULL)
+               AND candidate_id IS NULL
                AND id NOT IN (SELECT unnest(%s::uuid[]))
                ORDER BY created_at""",
             (session_job_id, answered_ids if answered_ids else [])
@@ -79,6 +89,7 @@ def select_next_item(theta: float, answered_ids: list[str], session_job_id: str 
             available = fetch_all(
                 f"""SELECT * FROM assessment_questions
                    WHERE is_active = true
+                   AND candidate_id IS NULL
                    AND id NOT IN ({placeholders})
                    ORDER BY created_at""",
                 tuple(answered_ids)
@@ -87,6 +98,7 @@ def select_next_item(theta: float, answered_ids: list[str], session_job_id: str 
             available = fetch_all(
                 """SELECT * FROM assessment_questions
                    WHERE is_active = true
+                   AND candidate_id IS NULL
                    ORDER BY created_at"""
             )
 

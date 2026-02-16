@@ -46,6 +46,64 @@ Return ONLY valid JSON, no markdown."""
         return {"error": "Failed to parse AI response", "raw": content[:500]}
 
 
+async def ai_generate_skill_questions(skills: list, tools: list = None, last_position: str = "", count: int = 20) -> list:
+    all_competencies = list(set(skills + (tools or [])))
+    competencies_str = ", ".join(all_competencies[:20]) if all_competencies else "general professional skills"
+    position_context = f"\nThe candidate's most recent role was: {last_position}" if last_position else ""
+
+    prompt = f"""Generate {count} multiple-choice skill verification questions to benchmark a candidate's proficiency across their claimed skills and tools.
+
+CANDIDATE'S SKILLS & TOOLS TO VERIFY:
+{competencies_str}
+{position_context}
+
+PURPOSE: This is a self-directed skill verification assessment (similar to Workera). The candidate is NOT applying for a specific job — they want to benchmark and certify their skill levels. Questions should verify real competency depth, not surface knowledge.
+
+QUESTION DISTRIBUTION:
+- Distribute questions proportionally across the candidate's skills
+- Each skill should get at least 1 question if possible
+- Include questions at varying difficulty levels per skill (easy, medium, hard) to accurately measure proficiency
+- Mix question categories:
+  * Applied knowledge (40%) - Can they apply the skill in real scenarios?
+  * Problem-solving (25%) - Can they solve problems using this skill?
+  * Best practices (20%) - Do they know industry standards and best practices?
+  * Advanced concepts (15%) - Do they understand deeper concepts?
+
+QUESTION FORMAT REQUIREMENTS:
+1. Each question MUST be detailed and scenario-based (2-4 sentences providing context)
+2. Each answer option MUST be substantive (a full phrase or sentence)
+3. The explanation MUST be thorough (3-5 sentences explaining why the correct answer is right)
+
+For each question provide:
+- question_text: detailed scenario-based question (2-4 sentences with context)
+- options: array of exactly 4 substantive answer choices
+- correct_index: index (0-3) of the correct answer
+- difficulty: IRT difficulty parameter (-3 to 3, where 0 is medium)
+- discrimination: IRT discrimination parameter (0.5 to 2.5)
+- category: one of "technical", "reasoning", "situational", "domain"
+- skill_tags: array of the specific skills this question tests
+- explanation: thorough explanation (3-5 sentences)
+
+Return a JSON object with a "questions" array containing all questions."""
+
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=[
+            {"role": "system", "content": f"You are an expert psychometrician and skill assessment designer. Create high-quality skill verification questions that accurately benchmark a candidate's proficiency level across their claimed competencies: {competencies_str}. Ensure questions are varied in difficulty and cover each skill proportionally. Return only valid JSON."},
+            {"role": "user", "content": prompt}
+        ],
+        response_format={"type": "json_object"},
+        max_completion_tokens=16384,
+    )
+
+    content = response.choices[0].message.content or '{"questions": []}'
+    try:
+        data = json.loads(content)
+        return data.get("questions", [])
+    except json.JSONDecodeError:
+        return []
+
+
 async def ai_generate_questions(job_title: str, skills: list, count: int = 20, job_description: str = "") -> list:
     skills_str = ", ".join(skills[:15]) if skills else "general professional skills"
 
