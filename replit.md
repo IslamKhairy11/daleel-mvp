@@ -40,14 +40,17 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - 3 new tables: candidate_skill_embeddings, job_skill_embeddings, behavioral_questions
 - Skill gap analysis showing matched/missing skills and match percentage on candidate detail
 
-### Latest Features (Feb 15, 2026)
+### Latest Features (Feb 15-16, 2026)
 - AI-assisted job post creation: describe needs in freeform prompt → AI generates title, description, skills, experience requirements
 - Personalized career development report for candidates with AI-generated career paths, learning roadmap, goals, and personality insights
 - Team access management: admins invite section heads by email with role-based job access
 - Team invitation flow: invite → join via link with password creation → auto-assigned to organization and jobs
+- Built-in SMTP email sender for invitations (Gmail/any SMTP, no third-party service needed)
+- Share invitation links via WhatsApp, Gmail, Outlook, default email app, or copy link
 - 2 new tables: team_invitations, user_job_access
 - Auth page updated with logo image and tagline
 - OAuth uses HMAC-signed state tokens (stateless, works across autoscale)
+- `/api/auth/me` endpoint for current user info
 
 ## Frontend Routes
 - `/` - Landing page (public, framer-motion animations)

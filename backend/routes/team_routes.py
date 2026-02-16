@@ -1,11 +1,15 @@
 import secrets
+import logging
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Request
 from pydantic import BaseModel
 from typing import Optional
 from backend.database import fetch_one, fetch_all, execute_returning, execute
 from backend.deps import get_current_user_dep
 from backend.services.auth_service import hash_password
+from backend.services.email_service import send_invitation_email, is_smtp_configured
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/team", tags=["team"])
 
@@ -58,7 +62,7 @@ except Exception as e:
 
 
 @router.post("/invite")
-async def invite_team_member(data: TeamInvite, user=Depends(get_current_user_dep)):
+async def invite_team_member(data: TeamInvite, request: Request, user=Depends(get_current_user_dep)):
     if user.role not in ("admin", "hiring_manager"):
         raise HTTPException(status_code=403, detail="Only admins and hiring managers can invite team members")
 
@@ -93,6 +97,28 @@ async def invite_team_member(data: TeamInvite, user=Depends(get_current_user_dep
          str(user.id), token, data.job_posting_ids, expires)
     )
 
+    email_sent = False
+    if is_smtp_configured():
+        try:
+            forwarded_host = request.headers.get("x-forwarded-host", "")
+            proto = request.headers.get("x-forwarded-proto", "https")
+            host = forwarded_host or request.headers.get("host", "localhost:5000")
+            import os
+            base_url = os.environ.get("APP_BASE_URL", f"{proto}://{host}")
+            invite_link = f"{base_url}/join/{token}"
+
+            send_invitation_email(
+                to_email=data.email,
+                invitee_name=data.name,
+                inviter_name=user.name or "A team admin",
+                organization_name=org_name,
+                role=data.role,
+                invite_link=invite_link,
+            )
+            email_sent = True
+        except Exception as e:
+            logger.error(f"Failed to send invitation email: {e}")
+
     return {
         "id": str(invitation["id"]),
         "email": invitation["email"],
@@ -103,8 +129,49 @@ async def invite_team_member(data: TeamInvite, user=Depends(get_current_user_dep
         "expires_at": invitation["expires_at"].isoformat() if invitation["expires_at"] else None,
         "job_posting_ids": invitation.get("job_posting_ids", []),
         "inviter_name": user.name or "A team admin",
-        "organization_name": org_name
+        "organization_name": org_name,
+        "email_sent": email_sent,
+        "smtp_configured": is_smtp_configured()
     }
+
+
+@router.post("/invitations/{invitation_id}/resend-email")
+async def resend_invitation_email(invitation_id: str, request: Request, user=Depends(get_current_user_dep)):
+    if user.role not in ("admin", "hiring_manager"):
+        raise HTTPException(status_code=403, detail="Only admins and hiring managers can send invitation emails")
+
+    if not is_smtp_configured():
+        raise HTTPException(status_code=400, detail="Email is not configured. Set SMTP_EMAIL and SMTP_PASSWORD.")
+
+    invitation = fetch_one(
+        "SELECT * FROM team_invitations WHERE id = %s AND organization_id = %s AND status = 'pending'",
+        (invitation_id, str(user.organization_id))
+    )
+    if not invitation:
+        raise HTTPException(status_code=404, detail="Invitation not found")
+
+    org = fetch_one("SELECT name FROM organizations WHERE id = %s", (str(user.organization_id),))
+    org_name = org["name"] if org else "your organization"
+
+    forwarded_host = request.headers.get("x-forwarded-host", "")
+    proto = request.headers.get("x-forwarded-proto", "https")
+    host = forwarded_host or request.headers.get("host", "localhost:5000")
+    import os
+    base_url = os.environ.get("APP_BASE_URL", f"{proto}://{host}")
+    invite_link = f"{base_url}/join/{invitation['token']}"
+
+    try:
+        send_invitation_email(
+            to_email=invitation["email"],
+            invitee_name=invitation["name"],
+            inviter_name=user.name or "A team admin",
+            organization_name=org_name,
+            role=invitation["role"],
+            invite_link=invite_link,
+        )
+        return {"success": True, "message": "Invitation email sent"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to send email: {str(e)}")
 
 
 @router.get("/members")
