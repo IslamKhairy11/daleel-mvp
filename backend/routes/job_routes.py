@@ -120,7 +120,7 @@ async def generate_questions_for_job(job_id: str, user=Depends(get_current_user_
     if isinstance(skills, str):
         skills = json.loads(skills)
 
-    questions = await ai_generate_questions(job["title"], skills, count=20)
+    questions = await ai_generate_questions(job["title"], skills, count=20, job_description=job.get("description", ""))
 
     saved = []
     for q in questions:

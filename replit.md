@@ -40,6 +40,16 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - 3 new tables: candidate_skill_embeddings, job_skill_embeddings, behavioral_questions
 - Skill gap analysis showing matched/missing skills and match percentage on candidate detail
 
+### Assessment Enhancement (Feb 16, 2026)
+- Assessment intro → guidelines flow: candidates see IRT philosophy, adaptive testing explanation, and quick tips before starting
+- Side panel "Learning Insights" shows explanation history for each answered question during assessment
+- Questions are now scenario-based (2-4 sentences) with substantive answer options and thorough explanations (3-5 sentences)
+- AI question generation now deeply specializes by talent discipline (mechanical, electrical, structural, GIS, etc.) based on job posting
+- Job context (title, skills) shown throughout the assessment experience
+- Manual "Next Question" button after answering so candidates can read explanations fully
+- IRT Done phase shows performance summary with correct/incorrect counts and question review
+- New endpoint: GET /api/assessment/job-info/:jobId for pre-loading job context
+
 ### Latest Features (Feb 15-16, 2026)
 - AI-assisted job post creation: describe needs in freeform prompt → AI generates title, description, skills, experience requirements
 - Personalized career development report for candidates with AI-generated career paths, learning roadmap, goals, and personality insights

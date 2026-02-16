@@ -46,38 +46,66 @@ Return ONLY valid JSON, no markdown."""
         return {"error": "Failed to parse AI response", "raw": content[:500]}
 
 
-async def ai_generate_questions(job_title: str, skills: list, count: int = 20) -> list:
+async def ai_generate_questions(job_title: str, skills: list, count: int = 20, job_description: str = "") -> list:
     skills_str = ", ".join(skills[:15]) if skills else "general professional skills"
 
-    prompt = f"""Generate {count} multiple-choice assessment questions for a {job_title} position.
-The questions should test these skills: {skills_str}
+    specialization_context = ""
+    if job_description:
+        specialization_context = f"""
+Job Description (use this to identify the exact specialization and tailor questions accordingly):
+{job_description[:3000]}
+"""
+
+    prompt = f"""Generate {count} multiple-choice assessment questions for a **{job_title}** position.
+
+CRITICAL — SPECIALIZATION REQUIREMENT:
+Identify the candidate's exact discipline and specialization from the job title and description. Questions MUST be deeply specialized to the specific field, NOT generic.
+
+Examples of how to specialize:
+- "Civil Engineer" → ask about structural analysis, soil mechanics, concrete design codes, load calculations
+- "Mechanical Engineer" → ask about thermodynamics, machine design, materials science, HVAC systems
+- "Electrical Engineer" → ask about circuit design, power systems, control theory, PLC programming
+- "Architectural Engineer" → ask about building codes, envelope design, MEP coordination, sustainable design
+- "Infrastructure Engineer" → ask about highway design, drainage systems, traffic engineering, earthwork
+- "GIS Engineer" → ask about spatial analysis, coordinate systems, remote sensing, geodatabases
+- "Structural Engineer" → ask about steel/concrete design, seismic analysis, foundation engineering, FEA
+- "Software Engineer" → ask about data structures, system design, algorithms, specific frameworks
+- For non-engineering roles, similarly identify the exact specialization and tailor deeply
+
+The questions should test these specific skills: {skills_str}
+{specialization_context}
 
 Mix question categories:
-- Technical knowledge (40%)
-- Problem solving / logical reasoning (25%)
-- Situational judgment (20%)
-- Domain expertise (15%)
+- Technical knowledge specific to the specialization (40%)
+- Problem solving / applied reasoning in the domain (25%)
+- Situational judgment / real-world scenarios from the field (20%)
+- Deep domain expertise and industry standards (15%)
+
+QUESTION FORMAT REQUIREMENTS:
+1. Each question MUST be detailed and scenario-based (2-4 sentences providing context, not just a single-line question)
+2. Each answer option MUST be substantive (a full phrase or sentence, not just a single word or number)
+3. The explanation MUST be thorough (3-5 sentences explaining WHY the correct answer is right, WHY alternatives are wrong, and the underlying principle)
 
 For each question provide:
-- question_text: the question
-- options: array of exactly 4 answer choices
+- question_text: a detailed, scenario-based question (2-4 sentences with context)
+- options: array of exactly 4 substantive answer choices (each a complete phrase or sentence)
 - correct_index: index (0-3) of the correct answer
 - difficulty: IRT difficulty parameter (-3 to 3, where 0 is medium)
 - discrimination: IRT discrimination parameter (0.5 to 2.5, how well it differentiates)
 - category: one of "technical", "reasoning", "situational", "domain"
 - skill_tags: array of relevant skill tags
-- explanation: brief explanation of the correct answer
+- explanation: thorough explanation (3-5 sentences) of why the correct answer is right, what principles apply, and why other options fall short
 
 Return a JSON object with a "questions" array containing all questions."""
 
     response = client.chat.completions.create(
         model=MODEL,
         messages=[
-            {"role": "system", "content": "You are an expert psychometrician and assessment designer. Create high-quality assessment questions with accurate IRT parameters. Ensure questions are varied in difficulty and discriminating. Return only valid JSON."},
+            {"role": "system", "content": f"You are an expert psychometrician and assessment designer specializing in {job_title} evaluation. Create high-quality, deeply specialized assessment questions with accurate IRT parameters. Each question must be scenario-based with rich context and each explanation must teach the candidate something valuable. Ensure questions are varied in difficulty and discriminating. Return only valid JSON."},
             {"role": "user", "content": prompt}
         ],
         response_format={"type": "json_object"},
-        max_completion_tokens=8192,
+        max_completion_tokens=16384,
     )
 
     content = response.choices[0].message.content or '{"questions": []}'

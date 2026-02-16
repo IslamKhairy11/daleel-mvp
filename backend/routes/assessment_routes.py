@@ -40,6 +40,18 @@ async def start_assessment(data: StartAssessmentRequest):
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate not found")
 
+    job_context = None
+    if data.job_posting_id:
+        job = fetch_one("SELECT id, title, description, skills_required FROM job_postings WHERE id = %s", (data.job_posting_id,))
+        if job:
+            skills = job.get("skills_required", [])
+            if isinstance(skills, str):
+                try:
+                    skills = json.loads(skills)
+                except (json.JSONDecodeError, TypeError):
+                    skills = []
+            job_context = {"title": job["title"], "description": job.get("description", ""), "skills": skills}
+
     existing = fetch_one(
         """SELECT * FROM assessment_sessions
            WHERE candidate_id = %s AND status = 'in_progress'""",
@@ -73,6 +85,7 @@ async def start_assessment(data: StartAssessmentRequest):
             "se": existing["se"],
             "questions_answered": existing["questions_answered"],
             "next_question": question_data,
+            "job_context": job_context,
         }
 
     question_count = fetch_one(
@@ -116,6 +129,7 @@ async def start_assessment(data: StartAssessmentRequest):
         "questions_answered": 0,
         "next_question": question_data,
         "total_questions": max_q,
+        "job_context": job_context,
     }
 
 
@@ -293,6 +307,20 @@ async def get_candidate_assessment_results(candidate_id: str):
         })
 
     return results
+
+
+@router.get("/job-info/{job_id}")
+async def get_job_info_for_assessment(job_id: str):
+    job = fetch_one("SELECT id, title, description, skills_required FROM job_postings WHERE id = %s", (job_id,))
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    skills = job.get("skills_required", [])
+    if isinstance(skills, str):
+        try:
+            skills = json.loads(skills)
+        except (json.JSONDecodeError, TypeError):
+            skills = []
+    return {"title": job["title"], "description": job.get("description", ""), "skills": skills}
 
 
 @router.get("/behavioral/questions")
