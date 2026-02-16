@@ -1,0 +1,315 @@
+You are the lead product architect and senior full-stack engineer for Daleel.
+
+Daleel is NOT a talent marketplace.
+Daleel is NOT a social career profile builder.
+Daleel is a B2B Hiring Justification Engine for enterprise AEC firms.
+
+We already have a working MVP with:
+- CV parsing
+- AI scoring logic
+- Candidate assessment layer
+- Basic reporting
+
+Your task is to CONSTRUCTIVELY EXTEND the MVP into a structured Hiring Campaign Workflow Platform WITHOUT breaking existing logic.
+
+This is an additive evolution — not a destructive rebuild.
+
+The system must support enterprise-scale hiring campaigns with automation, assessment, reporting, governance, and internal approval flows.
+
+----------------------------------------------------
+CORE PRODUCT PHILOSOPHY
+----------------------------------------------------
+
+1. Daleel generates structured hiring JUSTIFICATION, not predictions.
+2. AI assists decision-making — it never makes final hiring decisions.
+3. The system must support HIGH-VOLUME hiring (100–1000 candidates per campaign).
+4. Candidates must complete intake in under 10 minutes.
+5. Employers must reduce screening time by at least 70%.
+6. Every AI output must be explainable and auditable.
+
+----------------------------------------------------
+PRIMARY USER ROLES
+----------------------------------------------------
+
+1. Employer Admin (creates campaigns, configures workflows)
+2. Section Head / Technical Reviewer (reviews shortlisted candidates)
+3. HR / Document Controller (bulk upload & outreach)
+4. Candidate (intake + assessment)
+5. System AI Engine (extraction, scoring, reporting)
+
+----------------------------------------------------
+ARCHITECTURE PRINCIPLE
+----------------------------------------------------
+
+Do NOT rewrite the current AI scoring engine.
+
+Instead:
+- Wrap it inside a structured Campaign Orchestration Layer.
+- Introduce modular services.
+- Add workflow configuration capability.
+- Add multi-tenant enterprise support.
+
+----------------------------------------------------
+FEATURE SET: HIRING CAMPAIGN WORKFLOW ENGINE
+----------------------------------------------------
+
+### 1. Campaign Creation Module
+
+Employer Admin must be able to:
+
+- Create a new Hiring Campaign
+- Define:
+    - Campaign Name
+    - Project Name (optional)
+    - Location
+    - Deadline
+    - Business Unit
+    - Roles required (multiple roles per campaign)
+
+For EACH role:
+    - Role Title
+    - Discipline
+    - Experience range
+    - Required core skills (structured JSON)
+    - Optional preferred skills
+    - Assessment depth (Basic / Standard / Advanced)
+    - Number of hires needed
+    - Screening thresholds (years, tools, certifications)
+
+The system must support 5+ roles in one campaign.
+
+----------------------------------------------------
+
+### 2. Workflow Builder (CONFIGURABLE ORCHESTRATION LAYER)
+
+Employer must configure workflow steps per campaign.
+
+Workflow is modular and JSON-driven.
+Each role may inherit campaign workflow or override it.
+
+Example workflow steps:
+
+STEP 1: Candidate Source Input
+    - Upload CSV (Name, Phone, Email)
+    - Manual entry
+    - API import (future-ready)
+
+STEP 2: Outreach Automation
+    - Bulk WhatsApp message
+    - Bulk Email message
+    - Template editor with variables
+    - Unique secure intake link per candidate
+    - Delivery + open tracking
+
+STEP 3: CV Upload & Structured Extraction
+    - Candidate uploads CV
+    - AI extracts structured data:
+        - Name
+        - Graduation Year
+        - University
+        - Discipline
+        - General Grade
+        - Last Employer
+        - Last Position
+        - Tools exposure
+        - Project types
+    - Candidate confirms or edits
+    - Extraction confidence score stored
+
+STEP 4: Initial Screening Layer
+    Rule-based + AI-assisted filtering:
+        - Experience alignment
+        - Required skill confirmation
+        - Tool exposure check
+        - Location availability
+        - Certification validation
+
+    Output:
+        - Pass
+        - Conditional Pass
+        - Auto-Reject (with reason logged)
+
+STEP 5: Structured Skill Assessment (Conditional)
+    Triggered only if screening passes.
+
+    Assessment must be:
+        - Scenario-based
+        - Role-specific
+        - Time-bound
+        - Rubric-scored
+
+    AI must evaluate using competency framework inspired by Workera science model:
+
+        Classification:
+            - Confirmed Exposure
+            - Demonstrated Reasoning
+            - Applied Capability
+            - Partial Understanding
+            - Unverified / Risk
+
+STEP 6: Justification Engine
+
+For each candidate-role match generate:
+
+A. Evidence Layer
+    - CV-derived signals
+    - Confirmed candidate responses
+    - Scenario evaluation results
+    - Consistency checks
+
+B. Skill Classification Matrix
+    - Verified Capability
+    - Potential Capability
+    - Verified Gap
+    - Risk Indicator
+
+C. Quantified Fit Score (Explainable)
+    - Technical Alignment %
+    - Practical Application %
+    - Risk Index %
+    - Overall Fit %
+
+D. Hiring Justification Statement
+    - Clear structured reasoning
+    - Evidence cited
+    - Confidence Level (Low / Medium / High)
+    - Recommended Next Step:
+        - Reject
+        - Hold
+        - Interview
+        - Final Interview
+
+NO personality scoring.
+NO behavioral fluff.
+NO predictive hiring claims.
+
+----------------------------------------------------
+
+### 3. Internal Routing & Governance
+
+After justification is generated:
+
+- Auto-send structured report to:
+    - Section Head
+    - Technical Manager
+- Enable:
+    - Approve
+    - Reject
+    - Escalate
+    - Request deeper assessment
+- Comment system with audit trail
+- Decision override tracking
+- Timestamp + decision owner logging
+
+----------------------------------------------------
+
+### 4. Campaign Dashboard
+
+Employer dashboard must display:
+
+- Total invited
+- Intake completed
+- Screening pass rate
+- Assessment completion rate
+- Shortlisted
+- Approved for interview
+- Rejected
+- Risk distribution
+
+Include:
+- Role-level breakdown
+- Skill heatmap
+- Candidate comparison view
+- Downloadable:
+    - Interview shortlist (Excel)
+    - Executive summary (PDF)
+    - Full audit log (CSV)
+
+Must answer internal executive email requests directly.
+
+----------------------------------------------------
+
+### 5. Multi-Tenant B2B Architecture
+
+Add:
+
+Company Model:
+    - id
+    - company_name
+    - subscription_plan
+    - assessment_quota
+    - campaign_limit
+
+Feature gating:
+    - Starter
+    - Growth
+    - Enterprise
+
+Track usage:
+    - Assessments run
+    - Messages sent
+    - Reports generated
+
+----------------------------------------------------
+
+### 6. Scalability Requirements
+
+- 1000+ candidates per campaign
+- Asynchronous job queues for:
+    - CV parsing
+    - AI scoring
+    - Report generation
+- Secure token-based candidate links
+- Role-based employer access control
+- Background processing with status tracking
+
+----------------------------------------------------
+
+### 7. Compliance & Auditability
+
+System must:
+
+- Log every decision
+- Store evidence that triggered classification
+- Store scoring rubric version
+- Enable export for internal audit
+- Allow AI confidence transparency
+
+----------------------------------------------------
+
+### 8. Remove / Deprioritize
+
+Without deleting legacy code, deprecate:
+
+- Career digital twin live tracking
+- Continuous monitoring
+- Long conversational interviews
+- Public candidate profiles
+- Marketplace features
+
+----------------------------------------------------
+
+SUCCESS DEFINITION
+
+The system is successful if:
+
+- Enterprise manages 5 roles in 1 campaign
+- Uploads 300+ candidates
+- Automatically invites them
+- Extracts structured CV data
+- Screens automatically
+- Assesses top 40%
+- Generates ranked shortlist
+- Exports executive-ready Excel within 24–48 hours
+- Section Head makes decision without reviewing full CVs
+
+----------------------------------------------------
+
+Begin Implementation by:
+
+1. Redefining data models
+2. Designing workflow engine schema
+3. Adding campaign orchestration layer
+4. Connecting existing AI scoring engine into justification module
+5. Building dashboard with enterprise metrics
+6. Implementing async processing pipeline

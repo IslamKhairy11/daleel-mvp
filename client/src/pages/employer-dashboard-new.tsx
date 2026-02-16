@@ -17,7 +17,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Users, FileCheck, BarChart3, Plus, Zap, LogOut, Loader2,
   Briefcase, Link2, Copy, Check, ExternalLink, Sparkles, Target, Brain,
-  ArrowUpDown, ArrowUp, ArrowDown, UserPlus, Shield, Mail, Trash2, Settings
+  ArrowUpDown, ArrowUp, ArrowDown, UserPlus, Shield, Mail, Trash2, Settings,
+  Layers, ChevronRight, MapPin, Building2, Calendar, Filter, CheckCircle2
 } from "lucide-react";
 
 const fadeIn = {
@@ -55,6 +56,12 @@ export default function EmployerDashboard() {
   const [inviteJobIds, setInviteJobIds] = useState<string[]>([]);
   const [sortField, setSortField] = useState<SortField | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [campaignDialogOpen, setCampaignDialogOpen] = useState(false);
+  const [campaignName, setCampaignName] = useState("");
+  const [campaignProject, setCampaignProject] = useState("");
+  const [campaignLocation, setCampaignLocation] = useState("");
+  const [campaignBU, setCampaignBU] = useState("");
+  const [campaignDeadline, setCampaignDeadline] = useState("");
 
   const { data: candidates, isLoading } = useQuery<any[]>({
     queryKey: ["/api/candidates"],
@@ -70,6 +77,10 @@ export default function EmployerDashboard() {
 
   const { data: invitations } = useQuery<any[]>({
     queryKey: ["/api/team/invitations"],
+  });
+
+  const { data: campaigns, isLoading: campaignsLoading } = useQuery<any[]>({
+    queryKey: ["/api/campaigns"],
   });
 
   const addMutation = useMutation({
@@ -284,6 +295,29 @@ export default function EmployerDashboard() {
     },
   });
 
+  const createCampaignMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/campaigns", {
+        name: campaignName,
+        project_name: campaignProject || undefined,
+        location: campaignLocation || undefined,
+        business_unit: campaignBU || undefined,
+        deadline: campaignDeadline || undefined,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns"] });
+      toast({ title: "Campaign created" });
+      setCampaignDialogOpen(false);
+      setCampaignName(""); setCampaignProject(""); setCampaignLocation(""); setCampaignBU(""); setCampaignDeadline("");
+      setLocation(`/employer/campaigns/${data.id}`);
+    },
+    onError: (e: Error) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
   const generateQuestionsMutation = useMutation({
     mutationFn: async (jobId: string) => {
       const res = await apiRequest("POST", `/api/jobs/${jobId}/generate-questions`);
@@ -406,12 +440,77 @@ export default function EmployerDashboard() {
           </motion.div>
         </motion.div>
 
-        <Tabs defaultValue="candidates" className="space-y-6">
+        <Tabs defaultValue="campaigns" className="space-y-6">
           <TabsList className="bg-slate-100/50 p-1">
+            <TabsTrigger value="campaigns" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Campaigns</TabsTrigger>
             <TabsTrigger value="candidates" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Candidates</TabsTrigger>
             <TabsTrigger value="jobs" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Job Postings</TabsTrigger>
             <TabsTrigger value="team" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Team</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="campaigns">
+            <Card className="border-0 shadow-md">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg">Hiring Campaigns</CardTitle>
+                  <Button size="sm" className="bg-gradient-to-r from-teal-600 to-emerald-600" onClick={() => setCampaignDialogOpen(true)}>
+                    <Plus className="w-4 h-4 mr-1" /> New Campaign
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {campaignsLoading ? (
+                  <div className="space-y-3">
+                    {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full rounded-lg" />)}
+                  </div>
+                ) : !campaigns?.length ? (
+                  <div className="text-center py-12">
+                    <div className="w-16 h-16 bg-gradient-to-br from-teal-50 to-emerald-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                      <Briefcase className="w-8 h-8 text-teal-400" />
+                    </div>
+                    <p className="text-slate-500 mb-1">No campaigns yet</p>
+                    <p className="text-sm text-slate-400 mb-4">Create your first hiring campaign to manage enterprise-scale recruitment</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {campaigns.map((c: any) => (
+                      <div
+                        key={c.id}
+                        className="p-4 rounded-xl bg-slate-50 hover:bg-slate-100 cursor-pointer transition-all group"
+                        onClick={() => setLocation(`/employer/campaigns/${c.id}`)}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <h3 className="font-semibold text-slate-900 group-hover:text-teal-700 transition-colors truncate">{c.name}</h3>
+                              <Badge className={`text-[10px] shrink-0 ${c.status === "active" ? "bg-emerald-100 text-emerald-700" : c.status === "draft" ? "bg-slate-200 text-slate-600" : "bg-amber-100 text-amber-700"}`}>
+                                {c.status}
+                              </Badge>
+                            </div>
+                            <div className="flex items-center gap-3 text-xs text-slate-500">
+                              {c.project_name && <span className="flex items-center gap-1"><Building2 className="w-3 h-3" />{c.project_name}</span>}
+                              {c.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{c.location}</span>}
+                              <span className="flex items-center gap-1"><Layers className="w-3 h-3" />{c.role_count || 0} roles</span>
+                              <span className="flex items-center gap-1"><Users className="w-3 h-3" />{c.total_candidates || 0} candidates</span>
+                              {c.shortlisted > 0 && <span className="flex items-center gap-1"><CheckCircle2 className="w-3 h-3 text-emerald-500" />{c.shortlisted} shortlisted</span>}
+                            </div>
+                          </div>
+                          <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-teal-500 transition-colors shrink-0 mt-1" />
+                        </div>
+                        {(c.total_candidates || 0) > 0 && (
+                          <div className="mt-2 flex h-1.5 rounded-full overflow-hidden bg-slate-200">
+                            {c.screened > 0 && <div className="bg-amber-400" style={{width: `${(c.screened / c.total_candidates) * 100}%`}} />}
+                            {c.shortlisted > 0 && <div className="bg-emerald-500" style={{width: `${(c.shortlisted / c.total_candidates) * 100}%`}} />}
+                            {c.approved > 0 && <div className="bg-green-600" style={{width: `${(c.approved / c.total_candidates) * 100}%`}} />}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           <TabsContent value="candidates">
             <Card className="border-0 shadow-md">
@@ -936,6 +1035,48 @@ export default function EmployerDashboard() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={campaignDialogOpen} onOpenChange={setCampaignDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Create Hiring Campaign</DialogTitle>
+            <DialogDescription>Set up a new enterprise hiring campaign</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 mt-2">
+            <div>
+              <Label>Campaign Name *</Label>
+              <Input value={campaignName} onChange={(e) => setCampaignName(e.target.value)} placeholder="e.g., Q1 2026 Infrastructure Expansion" />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Project Name</Label>
+                <Input value={campaignProject} onChange={(e) => setCampaignProject(e.target.value)} placeholder="e.g., NEOM Bay Phase 2" />
+              </div>
+              <div>
+                <Label>Business Unit</Label>
+                <Input value={campaignBU} onChange={(e) => setCampaignBU(e.target.value)} placeholder="e.g., Structural Engineering" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Location</Label>
+                <Input value={campaignLocation} onChange={(e) => setCampaignLocation(e.target.value)} placeholder="e.g., Riyadh, KSA" />
+              </div>
+              <div>
+                <Label>Deadline</Label>
+                <Input type="date" value={campaignDeadline} onChange={(e) => setCampaignDeadline(e.target.value)} />
+              </div>
+            </div>
+            <Button
+              className="w-full bg-gradient-to-r from-teal-600 to-emerald-600"
+              onClick={() => createCampaignMutation.mutate()}
+              disabled={!campaignName.trim() || createCampaignMutation.isPending}
+            >
+              {createCampaignMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />}
+              Create Campaign
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

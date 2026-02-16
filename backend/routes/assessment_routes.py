@@ -207,6 +207,15 @@ async def submit_answer(session_id: str, data: SubmitAnswerRequest):
             (str(session["candidate_id"]), score, score)
         )
 
+        try:
+            execute(
+                """UPDATE campaign_candidates SET stage = 'assessed', updated_at = NOW()
+                   WHERE candidate_id = %s AND stage IN ('sourced', 'cv_parsed', 'screened')""",
+                (str(session["candidate_id"]),)
+            )
+        except Exception:
+            pass
+
         return {
             "session_id": session_id,
             "status": "completed",
