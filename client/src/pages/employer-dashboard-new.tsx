@@ -147,12 +147,32 @@ export default function EmployerDashboard() {
       });
       return res.json();
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/team/invitations"] });
       queryClient.invalidateQueries({ queryKey: ["/api/team/members"] });
       const link = `${window.location.origin}${data.invite_link}`;
       navigator.clipboard.writeText(link);
-      toast({ title: "Invitation sent! Link copied to clipboard." });
+
+      try {
+        const token = localStorage.getItem("daleel_token");
+        const emailRes = await fetch("/api/email/send-invite", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ invitationId: data.id }),
+        });
+        const emailData = await emailRes.json();
+        if (emailRes.ok && emailData.success) {
+          toast({ title: "Invitation email sent!", description: "Link also copied to clipboard." });
+        } else {
+          toast({ title: "Invitation created! Link copied to clipboard.", description: "Email delivery may be pending — you can also share the link directly." });
+        }
+      } catch {
+        toast({ title: "Invitation created! Link copied to clipboard.", description: "Email could not be sent — share the link manually." });
+      }
+
       setInviteDialogOpen(false);
       setInviteName(""); setInviteEmail(""); setInviteRole("section_head"); setInviteJobIds([]);
     },

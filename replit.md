@@ -18,7 +18,8 @@ Core flow: Employer registers → creates job posting → generates referral lin
 
 ### Key Technical Details
 - Express spawns FastAPI as child process on startup
-- `express.json()` is NOT used (would consume body before proxy)
+- Express handles `/api/email/*` routes directly (before proxy) for Resend email integration
+- `express.json()` is NOT used globally (would consume body before proxy), only on specific Express routes
 - Supabase connection uses pooler URL with URL-encoded password
 - Frontend uses `@tanstack/react-query` with JWT auth headers
 - IRT engine uses 2PL model with MLE ability estimation
@@ -107,6 +108,9 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - `GET /api/assessment/behavioral/questions` - Get behavioral assessment questions (public)
 - `POST /api/assessment/behavioral/submit/:candidateId` - Submit behavioral answers (public)
 
+### Email (Express-handled, not proxied)
+- `POST /api/email/send-invite` - Send team invitation email via Resend
+
 ### Public
 - `POST /api/public/apply` - Public candidate application (FormData)
 - `GET /api/health` - Health check
@@ -145,9 +149,10 @@ Core flow: Employer registers → creates job posting → generates referral lin
 - `client/src/pages/assessment.tsx` - Adaptive IRT assessment UI with time estimate and answer feedback
 - `client/src/pages/candidate-results.tsx` - Candidate results with radar chart, strengths, areas for growth
 
-### Server (Express proxy)
+### Server (Express proxy + email)
 - `server/index.ts` - Express server + FastAPI child process spawn
-- `server/routes.ts` - HTTP proxy middleware to FastAPI
+- `server/routes.ts` - HTTP proxy middleware to FastAPI + email API route
+- `server/email.ts` - Resend email service (team invitation emails via Replit connector)
 - `server/vite.ts` - Vite dev server setup (DO NOT MODIFY)
 
 ## Database Schema (Supabase)

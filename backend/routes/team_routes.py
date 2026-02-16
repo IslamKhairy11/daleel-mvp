@@ -82,6 +82,9 @@ async def invite_team_member(data: TeamInvite, user=Depends(get_current_user_dep
     token = secrets.token_urlsafe(32)
     expires = datetime.now(timezone.utc) + timedelta(days=7)
 
+    org = fetch_one("SELECT name FROM organizations WHERE id = %s", (str(user.organization_id),))
+    org_name = org["name"] if org else "your organization"
+
     invitation = execute_returning(
         """INSERT INTO team_invitations (organization_id, email, name, role, invited_by, token, status, job_posting_ids, expires_at)
            VALUES (%s, %s, %s, %s, %s, %s, 'pending', %s, %s)
@@ -98,7 +101,9 @@ async def invite_team_member(data: TeamInvite, user=Depends(get_current_user_dep
         "status": invitation["status"],
         "invite_link": f"/join/{token}",
         "expires_at": invitation["expires_at"].isoformat() if invitation["expires_at"] else None,
-        "job_posting_ids": invitation.get("job_posting_ids", [])
+        "job_posting_ids": invitation.get("job_posting_ids", []),
+        "inviter_name": user.name or "A team admin",
+        "organization_name": org_name
     }
 
 
@@ -141,9 +146,11 @@ async def list_invitations(user=Depends(get_current_user_dep)):
 
     invitations = fetch_all(
         """SELECT ti.id, ti.email, ti.name, ti.role, ti.status, ti.token, ti.created_at, ti.expires_at, ti.job_posting_ids,
-                  inv.name as invited_by_name
+                  inv.name as invited_by_name,
+                  o.name as organization_name
            FROM team_invitations ti
            LEFT JOIN users inv ON ti.invited_by = inv.id
+           LEFT JOIN organizations o ON ti.organization_id = o.id
            WHERE ti.organization_id = %s
            ORDER BY ti.created_at DESC""",
         (str(user.organization_id),)
@@ -158,6 +165,7 @@ async def list_invitations(user=Depends(get_current_user_dep)):
             "status": inv["status"],
             "token": inv["token"],
             "invited_by_name": inv["invited_by_name"],
+            "organization_name": inv["organization_name"],
             "created_at": inv["created_at"].isoformat() if inv["created_at"] else None,
             "expires_at": inv["expires_at"].isoformat() if inv["expires_at"] else None,
             "job_posting_ids": [str(j) for j in inv["job_posting_ids"]] if inv["job_posting_ids"] else []
