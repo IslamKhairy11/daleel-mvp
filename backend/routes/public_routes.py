@@ -88,13 +88,18 @@ async def public_apply(
     ref_link_id = None
     if referral_token:
         link = fetch_one(
-            "SELECT * FROM referral_links WHERE token = %s AND is_active = true",
+            """SELECT rl.*, jp.organization_id as job_org_id
+               FROM referral_links rl
+               JOIN job_postings jp ON jp.id = rl.job_posting_id
+               WHERE rl.token = %s AND rl.is_active = true""",
             (referral_token,)
         )
         if link:
             ref_link_id = str(link["id"])
             if not job_posting_id:
                 job_posting_id = str(link["job_posting_id"])
+            if not organization_id and link.get("job_org_id"):
+                organization_id = str(link["job_org_id"])
 
     candidate = execute_returning(
         """INSERT INTO candidates (name, email, organization_id, job_posting_id, referral_link_id, parsed_status)

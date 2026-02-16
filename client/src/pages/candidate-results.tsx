@@ -11,7 +11,7 @@ import {
   Trophy, Target, Brain, TrendingUp, Star,
   CheckCircle2, ArrowRight, Sparkles, Home,
   GraduationCap, Compass, BookOpen, Rocket, Lightbulb, MapPin,
-  Download, FileText, Loader2
+  Download, FileText, Loader2, Linkedin
 } from "lucide-react";
 
 function RadarChart({ values }: { values: { label: string; value: number }[] }) {
@@ -142,19 +142,24 @@ export default function CandidateResults() {
   const handleDownloadPdf = async () => {
     setDownloadingPdf(true);
     try {
-      const res = await fetch(`/api/assessment/candidate/${params.candidateId}/career-report/pdf`);
-      if (!res.ok) throw new Error("Failed to generate PDF");
-      const blob = await res.blob();
+      let pdfRes = await fetch(`/api/assessment/candidate/${params.candidateId}/career-report/pdf`);
+      if (pdfRes.status === 404) {
+        const genRes = await fetch(`/api/assessment/candidate/${params.candidateId}/career-report`);
+        if (!genRes.ok) throw new Error("Failed to generate career report");
+        pdfRes = await fetch(`/api/assessment/candidate/${params.candidateId}/career-report/pdf`);
+      }
+      if (!pdfRes.ok) throw new Error("Failed to generate PDF");
+      const blob = await pdfRes.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `Career_Report.pdf`;
+      a.download = `Skill_Justification_Report.pdf`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch {
-      toast({ title: "Error", description: "Failed to download PDF", variant: "destructive" });
+      toast({ title: "Error", description: "Failed to download PDF. Please generate your career report first.", variant: "destructive" });
     } finally {
       setDownloadingPdf(false);
     }
@@ -206,6 +211,47 @@ export default function CandidateResults() {
               </CardContent>
             </Card>
           </motion.div>
+
+          {(latestSession || hasScores) && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.35 }}
+              className="mb-6"
+            >
+              <Card className="border-0 shadow-xl">
+                <CardContent className="p-6">
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <Button
+                      onClick={handleDownloadPdf}
+                      disabled={downloadingPdf}
+                      className="w-full sm:w-auto bg-gradient-to-r from-emerald-600 to-teal-600 shadow-lg shadow-emerald-500/20"
+                    >
+                      {downloadingPdf ? (
+                        <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Preparing PDF...</>
+                      ) : (
+                        <><Download className="w-4 h-4 mr-2" /> Download Skill Report</>
+                      )}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="w-full sm:w-auto border-blue-200 text-blue-700 hover:bg-blue-50"
+                      onClick={() => {
+                        const scoreText = overallScore > 0 ? ` and scored ${overallScore.toFixed(0)}/100` : "";
+                        const text = `I just completed my Skill Justification Assessment on Daleel.ai${scoreText}! 🎯\n\nGet your skills verified with AI-powered assessments.`;
+                        const url = window.location.origin;
+                        const linkedInUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
+                        window.open(linkedInUrl, "_blank", "width=600,height=500");
+                      }}
+                    >
+                      <Linkedin className="w-4 h-4 mr-2" />
+                      Share on LinkedIn
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
 
           {hasScores && (
             <motion.div
