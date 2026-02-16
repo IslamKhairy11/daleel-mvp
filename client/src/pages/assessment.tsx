@@ -56,6 +56,56 @@ export default function AssessmentPage() {
   const [currentBehavioralIndex, setCurrentBehavioralIndex] = useState(0);
   const [skillContext, setSkillContext] = useState<any>(null);
 
+  const [questionTabSwitches, setQuestionTabSwitches] = useState(0);
+  const [focusLostAt, setFocusLostAt] = useState<number | null>(null);
+  const [questionFocusLostMs, setQuestionFocusLostMs] = useState(0);
+  const [totalTabSwitches, setTotalTabSwitches] = useState(0);
+  const [tabWarningVisible, setTabWarningVisible] = useState(false);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (phase !== "question" && phase !== "behavioral") return;
+      if (document.hidden) {
+        setFocusLostAt(Date.now());
+        setQuestionTabSwitches(prev => prev + 1);
+        setTotalTabSwitches(prev => prev + 1);
+        setTabWarningVisible(true);
+        if (sessionId) {
+          fetch(`/api/assessment/${sessionId}/integrity-event`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              event_type: "tab_hidden",
+              timestamp_ms: Date.now(),
+              details: { question_number: questionsAnswered + 1, phase },
+            }),
+          }).catch(() => {});
+        }
+      } else {
+        if (focusLostAt) {
+          const lostDuration = Date.now() - focusLostAt;
+          setQuestionFocusLostMs(prev => prev + lostDuration);
+          setFocusLostAt(null);
+          if (sessionId) {
+            fetch(`/api/assessment/${sessionId}/integrity-event`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                event_type: "tab_visible",
+                timestamp_ms: Date.now(),
+                details: { away_duration_ms: lostDuration, question_number: questionsAnswered + 1 },
+              }),
+            }).catch(() => {});
+          }
+        }
+        setTimeout(() => setTabWarningVisible(false), 4000);
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [phase, sessionId, focusLostAt, questionsAnswered]);
+
   useEffect(() => {
     if (jobPostingId && !jobContext) {
       fetch(`/api/assessment/job-info/${jobPostingId}`)
@@ -116,6 +166,8 @@ export default function AssessmentPage() {
           question_id: questionId,
           selected_index: selectedIndex,
           response_time_ms: responseTime,
+          tab_switches: questionTabSwitches,
+          focus_lost_duration_ms: questionFocusLostMs,
         }),
       });
       if (!res.ok) throw new Error(await res.text());
@@ -192,6 +244,8 @@ export default function AssessmentPage() {
   const handleNextQuestion = () => {
     setShowFeedback(false);
     setSelectedAnswer(null);
+    setQuestionTabSwitches(0);
+    setQuestionFocusLostMs(0);
     if (lastAnswer?.status === "completed" || !lastAnswer?.next_question) {
       setFinalScore(lastAnswer?.score || 0);
       setPhase("irt_done");
@@ -705,6 +759,22 @@ export default function AssessmentPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+      <AnimatePresence>
+        {tabWarningVisible && (
+          <motion.div
+            initial={{ opacity: 0, y: -40 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -40 }}
+            className="fixed top-0 left-0 right-0 z-50 bg-red-600 text-white px-4 py-3 flex items-center justify-center gap-2 shadow-lg"
+          >
+            <AlertCircle className="w-5 h-5 flex-shrink-0" />
+            <span className="text-sm font-medium">
+              Tab switch detected! Leaving the assessment tab is being monitored and recorded.
+              {totalTabSwitches > 1 && ` (${totalTabSwitches} switches detected)`}
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <div className="max-w-7xl mx-auto px-4 py-8">
         <div className="mb-6">
           <div className="flex items-center justify-between mb-3">

@@ -12,8 +12,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ArrowLeft, Sparkles, Loader2, AlertCircle, CheckCircle2,
   TrendingUp, ShieldAlert, Brain, Target, FileText, Star,
-  Map, Download
+  Map, Download, Clock, Eye, Shield, BarChart3, Timer
 } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 
 const fadeIn = {
   hidden: { opacity: 0, y: 10 },
@@ -104,6 +105,16 @@ export default function CandidateDetail() {
 
   const { data: skillMatch } = useQuery<any>({
     queryKey: ["/api/candidates", id, "skill-match"],
+    enabled: !!id,
+  });
+
+  const { data: analytics } = useQuery<any>({
+    queryKey: ["/api/assessment/analytics", id],
+    queryFn: async () => {
+      const res = await fetch(`/api/assessment/analytics/${id}`);
+      if (!res.ok) return { has_data: false };
+      return res.json();
+    },
     enabled: !!id,
   });
 
@@ -254,6 +265,9 @@ export default function CandidateDetail() {
             </TabsTrigger>
             <TabsTrigger value="justification" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">
               <Star className="w-4 h-4 mr-2" /> AI Report
+            </TabsTrigger>
+            <TabsTrigger value="analytics" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              <BarChart3 className="w-4 h-4 mr-2" /> Analytics
             </TabsTrigger>
           </TabsList>
 
@@ -651,6 +665,194 @@ export default function CandidateDetail() {
                   )}
                 </CardContent>
               </Card>
+            </motion.div>
+          </TabsContent>
+
+          <TabsContent value="analytics">
+            <motion.div initial="hidden" animate="visible" variants={fadeIn}>
+              {!analytics || !analytics.has_data ? (
+                <Card className="border-0 shadow-md">
+                  <CardContent className="p-6">
+                    <div className="text-center py-12">
+                      <BarChart3 className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+                      <p className="text-slate-400">No analytics data available yet. The candidate needs to complete an assessment first.</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <Card className="border-0 shadow-md">
+                      <CardContent className="p-5">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center">
+                            <Timer className="w-5 h-5 text-blue-600" />
+                          </div>
+                          <div>
+                            <p className="text-xs text-slate-400 font-medium">Total Time</p>
+                            <p className="text-xl font-bold text-slate-900">{analytics.summary?.total_time_ms ? `${Math.round(analytics.summary.total_time_ms / 1000)}s` : "N/A"}</p>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 mt-3">
+                          <div className="bg-slate-50 rounded-lg p-2 text-center">
+                            <p className="text-[10px] text-slate-400">Avg/Question</p>
+                            <p className="text-sm font-semibold text-slate-700">{analytics.summary?.avg_time_per_question_ms ? `${(analytics.summary.avg_time_per_question_ms / 1000).toFixed(1)}s` : "N/A"}</p>
+                          </div>
+                          <div className="bg-slate-50 rounded-lg p-2 text-center">
+                            <p className="text-[10px] text-slate-400">Questions</p>
+                            <p className="text-sm font-semibold text-slate-700">{analytics.summary?.total_questions || 0}</p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="border-0 shadow-md">
+                      <CardContent className="p-5">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center">
+                            <Target className="w-5 h-5 text-emerald-600" />
+                          </div>
+                          <div>
+                            <p className="text-xs text-slate-400 font-medium">Accuracy</p>
+                            <p className="text-xl font-bold text-slate-900">{analytics.summary?.accuracy_percent != null ? `${Math.round(analytics.summary.accuracy_percent)}%` : "N/A"}</p>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 mt-3">
+                          <div className="bg-slate-50 rounded-lg p-2 text-center">
+                            <p className="text-[10px] text-slate-400">Fastest</p>
+                            <p className="text-sm font-semibold text-slate-700">{analytics.summary?.fastest_question_ms ? `${(analytics.summary.fastest_question_ms / 1000).toFixed(1)}s` : "N/A"}</p>
+                          </div>
+                          <div className="bg-slate-50 rounded-lg p-2 text-center">
+                            <p className="text-[10px] text-slate-400">Slowest</p>
+                            <p className="text-sm font-semibold text-slate-700">{analytics.summary?.slowest_question_ms ? `${(analytics.summary.slowest_question_ms / 1000).toFixed(1)}s` : "N/A"}</p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card className={`border-0 shadow-md ${
+                      analytics.integrity?.risk_level === "high" ? "ring-2 ring-red-200" :
+                      analytics.integrity?.risk_level === "medium" ? "ring-2 ring-amber-200" : ""
+                    }`}>
+                      <CardContent className="p-5">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                            analytics.integrity?.risk_level === "high" ? "bg-red-100" :
+                            analytics.integrity?.risk_level === "medium" ? "bg-amber-100" : "bg-emerald-100"
+                          }`}>
+                            <Shield className={`w-5 h-5 ${
+                              analytics.integrity?.risk_level === "high" ? "text-red-600" :
+                              analytics.integrity?.risk_level === "medium" ? "text-amber-600" : "text-emerald-600"
+                            }`} />
+                          </div>
+                          <div>
+                            <p className="text-xs text-slate-400 font-medium">Integrity Score</p>
+                            <p className="text-xl font-bold text-slate-900">{analytics.integrity?.integrity_score ?? "N/A"}/100</p>
+                          </div>
+                        </div>
+                        <div className="mt-2">
+                          <Progress
+                            value={analytics.integrity?.integrity_score ?? 0}
+                            className="h-2"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between mt-3">
+                          <Badge className={`text-xs ${
+                            analytics.integrity?.risk_level === "high" ? "bg-red-100 text-red-700 border-0" :
+                            analytics.integrity?.risk_level === "medium" ? "bg-amber-100 text-amber-700 border-0" :
+                            "bg-emerald-100 text-emerald-700 border-0"
+                          }`}>
+                            {analytics.integrity?.risk_level === "high" ? "High Risk" :
+                             analytics.integrity?.risk_level === "medium" ? "Medium Risk" : "Low Risk"}
+                          </Badge>
+                          <span className="text-xs text-slate-400">
+                            {analytics.integrity?.tab_switch_count ?? 0} tab switches
+                          </span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  {analytics.per_question?.length > 0 && (
+                    <Card className="border-0 shadow-md">
+                      <CardHeader className="pb-3">
+                        <CardTitle className="text-base font-semibold flex items-center gap-2">
+                          <Clock className="w-4 h-4 text-slate-400" />
+                          Per-Question Breakdown
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="p-0">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-sm">
+                            <thead>
+                              <tr className="border-b border-slate-100 bg-slate-50/50">
+                                <th className="text-left py-3 px-4 font-medium text-slate-500">#</th>
+                                <th className="text-left py-3 px-4 font-medium text-slate-500">Question</th>
+                                <th className="text-center py-3 px-4 font-medium text-slate-500">Time</th>
+                                <th className="text-center py-3 px-4 font-medium text-slate-500">Result</th>
+                                <th className="text-center py-3 px-4 font-medium text-slate-500">Tab Switches</th>
+                                <th className="text-center py-3 px-4 font-medium text-slate-500">Focus Lost</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {analytics.per_question.map((q: any, i: number) => (
+                                <tr key={i} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
+                                  <td className="py-3 px-4 text-slate-400 font-mono text-xs">{i + 1}</td>
+                                  <td className="py-3 px-4 text-slate-700 max-w-[300px] truncate">{q.question_text || `Question ${i + 1}`}</td>
+                                  <td className="py-3 px-4 text-center">
+                                    <span className={`font-mono text-xs px-2 py-1 rounded ${
+                                      q.response_time_ms > 60000 ? "bg-amber-50 text-amber-700" :
+                                      q.response_time_ms < 5000 ? "bg-blue-50 text-blue-700" :
+                                      "bg-slate-100 text-slate-600"
+                                    }`}>
+                                      {q.response_time_ms ? `${(q.response_time_ms / 1000).toFixed(1)}s` : "N/A"}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-4 text-center">
+                                    {q.is_correct ? (
+                                      <CheckCircle2 className="w-4 h-4 text-emerald-500 mx-auto" />
+                                    ) : (
+                                      <AlertCircle className="w-4 h-4 text-red-400 mx-auto" />
+                                    )}
+                                  </td>
+                                  <td className="py-3 px-4 text-center">
+                                    {q.tab_switches > 0 ? (
+                                      <Badge className="bg-amber-100 text-amber-700 border-0 text-xs">{q.tab_switches}</Badge>
+                                    ) : (
+                                      <span className="text-slate-300 text-xs">0</span>
+                                    )}
+                                  </td>
+                                  <td className="py-3 px-4 text-center text-xs text-slate-500">
+                                    {q.focus_lost_duration_ms ? `${(q.focus_lost_duration_ms / 1000).toFixed(1)}s` : "—"}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {analytics.integrity?.tab_switch_count > 0 && (
+                    <Card className="border-0 shadow-md border-l-4 border-l-amber-400">
+                      <CardContent className="p-5">
+                        <div className="flex items-start gap-3">
+                          <Eye className="w-5 h-5 text-amber-500 mt-0.5 flex-shrink-0" />
+                          <div>
+                            <h4 className="font-semibold text-slate-900 text-sm mb-1">Integrity Notice</h4>
+                            <p className="text-sm text-slate-600">
+                              This candidate switched tabs {analytics.integrity.tab_switch_count} time{analytics.integrity.tab_switch_count !== 1 ? "s" : ""} during the assessment.
+                              {analytics.integrity.risk_level === "high" && " This is a significant number of tab switches and may indicate the candidate was looking up answers."}
+                              {analytics.integrity.risk_level === "medium" && " Some tab switching was detected. Consider this alongside other assessment metrics."}
+                            </p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              )}
             </motion.div>
           </TabsContent>
         </Tabs>

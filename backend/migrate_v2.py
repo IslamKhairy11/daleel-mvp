@@ -131,6 +131,15 @@ def migrate():
     cur.execute("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS job_posting_id UUID REFERENCES job_postings(id);")
     print("Updated candidates table")
 
+    cur.execute("ALTER TABLE assessment_sessions ADD COLUMN IF NOT EXISTS tab_switch_count INT DEFAULT 0;")
+    cur.execute("ALTER TABLE assessment_sessions ADD COLUMN IF NOT EXISTS total_time_ms BIGINT DEFAULT 0;")
+    cur.execute("ALTER TABLE assessment_sessions ADD COLUMN IF NOT EXISTS integrity_events JSONB DEFAULT '[]'::jsonb;")
+    print("Added assessment analytics columns to sessions")
+
+    cur.execute("ALTER TABLE assessment_responses ADD COLUMN IF NOT EXISTS tab_switches INT DEFAULT 0;")
+    cur.execute("ALTER TABLE assessment_responses ADD COLUMN IF NOT EXISTS focus_lost_duration_ms INT DEFAULT 0;")
+    print("Added assessment analytics columns to responses")
+
     cur.close()
     conn.close()
     print("All tables created successfully!")

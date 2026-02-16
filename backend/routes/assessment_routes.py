@@ -29,6 +29,14 @@ class SubmitAnswerRequest(BaseModel):
     question_id: str
     selected_index: int
     response_time_ms: int = 0
+    tab_switches: int = 0
+    focus_lost_duration_ms: int = 0
+
+
+class IntegrityEventRequest(BaseModel):
+    event_type: str
+    timestamp_ms: int = 0
+    details: Optional[dict] = None
 
 
 class BehavioralAnswerRequest(BaseModel):
@@ -284,11 +292,18 @@ async def submit_answer(session_id: str, data: SubmitAnswerRequest):
 
     execute_returning(
         """INSERT INTO assessment_responses
-           (session_id, question_id, selected_index, is_correct, response_time_ms, theta_after, se_after)
-           VALUES (%s, %s, %s, %s, %s, %s, %s)
+           (session_id, question_id, selected_index, is_correct, response_time_ms, theta_after, se_after, tab_switches, focus_lost_duration_ms)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
            RETURNING id""",
         (session_id, data.question_id, data.selected_index, is_correct,
-         data.response_time_ms, new_theta, new_se)
+         data.response_time_ms, new_theta, new_se, data.tab_switches, data.focus_lost_duration_ms)
+    )
+
+    execute(
+        """UPDATE assessment_sessions
+           SET tab_switch_count = COALESCE(tab_switch_count, 0) + %s
+           WHERE id = %s""",
+        (data.tab_switches, session_id)
     )
 
     execute(
@@ -301,11 +316,15 @@ async def submit_answer(session_id: str, data: SubmitAnswerRequest):
     stop = should_stop(questions_answered, new_se, session["max_questions"])
 
     if stop:
+        total_time = fetch_one(
+            "SELECT COALESCE(SUM(response_time_ms), 0) as total FROM assessment_responses WHERE session_id = %s",
+            (session_id,)
+        )
         execute(
             """UPDATE assessment_sessions
-               SET status = 'completed', completed_at = NOW()
+               SET status = 'completed', completed_at = NOW(), total_time_ms = %s
                WHERE id = %s""",
-            (session_id,)
+            (total_time["total"] if total_time else 0, session_id)
         )
 
         score = theta_to_score(new_theta)
@@ -679,3 +698,142 @@ async def get_career_report_pdf(candidate_id: str):
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="Career_Report_{safe_name}.pdf"'},
     )
+
+
+@router.post("/{session_id}/integrity-event")
+async def log_integrity_event(session_id: str, data: IntegrityEventRequest):
+    session = fetch_one("SELECT id, integrity_events FROM assessment_sessions WHERE id = %s", (session_id,))
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    events = session.get("integrity_events") or []
+    if isinstance(events, str):
+        try:
+            events = json.loads(events)
+        except (json.JSONDecodeError, TypeError):
+            events = []
+
+    events.append({
+        "event_type": data.event_type,
+        "timestamp_ms": data.timestamp_ms,
+        "details": data.details or {},
+    })
+
+    execute(
+        "UPDATE assessment_sessions SET integrity_events = %s WHERE id = %s",
+        (json.dumps(events), session_id)
+    )
+
+    if data.event_type == "tab_hidden":
+        execute(
+            "UPDATE assessment_sessions SET tab_switch_count = COALESCE(tab_switch_count, 0) + 1 WHERE id = %s",
+            (session_id,)
+        )
+
+    return {"success": True}
+
+
+@router.get("/analytics/{candidate_id}")
+async def get_assessment_analytics(candidate_id: str):
+    session = fetch_one(
+        """SELECT id, status, theta, se, questions_answered, max_questions,
+                  tab_switch_count, total_time_ms, integrity_events,
+                  started_at, completed_at
+           FROM assessment_sessions WHERE candidate_id = %s
+           ORDER BY started_at DESC LIMIT 1""",
+        (candidate_id,)
+    )
+    if not session:
+        return {"has_data": False}
+
+    responses = fetch_all(
+        """SELECT ar.*, aq.question_text, aq.category, aq.difficulty, aq.skill_tags
+           FROM assessment_responses ar
+           JOIN assessment_questions aq ON aq.id = ar.question_id
+           WHERE ar.session_id = %s
+           ORDER BY ar.created_at ASC""",
+        (session["id"],)
+    )
+
+    per_question = []
+    total_response_time = 0
+    total_tab_switches = 0
+    total_focus_lost = 0
+    fastest_time = None
+    slowest_time = None
+    correct_count = 0
+
+    for r in responses:
+        rt = r.get("response_time_ms", 0) or 0
+        ts = r.get("tab_switches", 0) or 0
+        fl = r.get("focus_lost_duration_ms", 0) or 0
+        total_response_time += rt
+        total_tab_switches += ts
+        total_focus_lost += fl
+        if r.get("is_correct"):
+            correct_count += 1
+        if fastest_time is None or rt < fastest_time:
+            fastest_time = rt
+        if slowest_time is None or rt > slowest_time:
+            slowest_time = rt
+
+        skill_tags = r.get("skill_tags")
+        if isinstance(skill_tags, str):
+            try:
+                skill_tags = json.loads(skill_tags)
+            except (json.JSONDecodeError, TypeError):
+                skill_tags = []
+
+        per_question.append({
+            "question_number": len(per_question) + 1,
+            "question_text": r.get("question_text", ""),
+            "category": r.get("category", ""),
+            "difficulty": r.get("difficulty", 0),
+            "skill_tags": skill_tags or [],
+            "response_time_ms": rt,
+            "is_correct": r.get("is_correct", False),
+            "tab_switches": ts,
+            "focus_lost_duration_ms": fl,
+            "theta_after": r.get("theta_after", 0),
+        })
+
+    n = len(responses)
+    avg_time = total_response_time / n if n > 0 else 0
+    accuracy = (correct_count / n * 100) if n > 0 else 0
+
+    integrity_events = session.get("integrity_events") or []
+    if isinstance(integrity_events, str):
+        try:
+            integrity_events = json.loads(integrity_events)
+        except (json.JSONDecodeError, TypeError):
+            integrity_events = []
+
+    tab_switch_count = session.get("tab_switch_count", 0) or 0
+    integrity_score = max(0, 100 - (tab_switch_count * 10))
+
+    return {
+        "has_data": True,
+        "session_id": str(session["id"]),
+        "status": session.get("status"),
+        "questions_answered": session.get("questions_answered", 0),
+        "max_questions": session.get("max_questions", 20),
+        "started_at": str(session.get("started_at", "")),
+        "completed_at": str(session.get("completed_at", "")) if session.get("completed_at") else None,
+        "summary": {
+            "total_time_ms": session.get("total_time_ms") or total_response_time,
+            "avg_time_per_question_ms": round(avg_time),
+            "fastest_question_ms": fastest_time or 0,
+            "slowest_question_ms": slowest_time or 0,
+            "accuracy_percent": round(accuracy, 1),
+            "correct_count": correct_count,
+            "total_questions": n,
+        },
+        "integrity": {
+            "tab_switch_count": tab_switch_count,
+            "total_focus_lost_ms": total_focus_lost,
+            "integrity_score": integrity_score,
+            "events": integrity_events,
+            "risk_level": "high" if tab_switch_count >= 5 else "medium" if tab_switch_count >= 2 else "low",
+        },
+        "per_question": per_question,
+    }
