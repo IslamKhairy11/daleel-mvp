@@ -278,16 +278,28 @@ export default function CampaignDetail() {
     },
   });
 
+  const [generatingRoleId, setGeneratingRoleId] = useState<string | null>(null);
+
   const generateQuestionsMutation = useMutation({
-    mutationFn: async (jobPostingId: string) => {
-      const res = await apiRequest("POST", `/api/jobs/${jobPostingId}/generate-questions`);
+    mutationFn: async ({ jobPostingId, regenerate }: { jobPostingId: string; regenerate?: boolean }) => {
+      const url = regenerate
+        ? `/api/jobs/${jobPostingId}/generate-questions?regenerate=true`
+        : `/api/jobs/${jobPostingId}/generate-questions`;
+      const res = await apiRequest("POST", url);
       return res.json();
     },
     onSuccess: (data) => {
-      toast({ title: `Generated ${data.generated} assessment questions` });
+      if (data.already_exists) {
+        toast({ title: `${data.generated} questions already exist for this role` });
+      } else {
+        toast({ title: `Generated ${data.generated} assessment questions` });
+      }
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId] });
+      setGeneratingRoleId(null);
     },
     onError: (e: Error) => {
       toast({ title: "Error generating questions", description: e.message, variant: "destructive" });
+      setGeneratingRoleId(null);
     },
   });
 
@@ -516,20 +528,56 @@ export default function CampaignDetail() {
                               <span className="capitalize">{role.assessment_depth}</span>
                             </div>
                             {role.job_posting_id && (
-                              <div className="mt-2 flex gap-1">
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-6 text-[10px] px-2"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    generateQuestionsMutation.mutate(role.job_posting_id);
-                                  }}
-                                  disabled={generateQuestionsMutation.isPending}
-                                >
-                                  <Zap className="w-3 h-3 mr-1" />
-                                  {generateQuestionsMutation.isPending ? "..." : "Gen Questions"}
-                                </Button>
+                              <div className="mt-2 flex gap-1 items-center">
+                                {role.questions_count > 0 ? (
+                                  <>
+                                    <Badge variant="secondary" className="text-[10px] h-5 bg-emerald-50 text-emerald-700 border-emerald-200">
+                                      <CheckCircle2 className="w-3 h-3 mr-1" />
+                                      {role.questions_count} Questions
+                                    </Badge>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-6 text-[10px] px-2 text-amber-600 hover:text-amber-700"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (confirm(`Regenerate questions for "${role.title}"? This will replace the existing ${role.questions_count} questions.`)) {
+                                          setGeneratingRoleId(role.id);
+                                          generateQuestionsMutation.mutate({ jobPostingId: role.job_posting_id, regenerate: true });
+                                        }
+                                      }}
+                                      disabled={generatingRoleId === role.id && generateQuestionsMutation.isPending}
+                                    >
+                                      {generatingRoleId === role.id && generateQuestionsMutation.isPending ? (
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                      ) : (
+                                        <>
+                                          <Zap className="w-3 h-3 mr-1" />
+                                          Regenerate
+                                        </>
+                                      )}
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-6 text-[10px] px-2"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setGeneratingRoleId(role.id);
+                                      generateQuestionsMutation.mutate({ jobPostingId: role.job_posting_id });
+                                    }}
+                                    disabled={generatingRoleId === role.id && generateQuestionsMutation.isPending}
+                                  >
+                                    {generatingRoleId === role.id && generateQuestionsMutation.isPending ? (
+                                      <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                    ) : (
+                                      <Zap className="w-3 h-3 mr-1" />
+                                    )}
+                                    {generatingRoleId === role.id && generateQuestionsMutation.isPending ? "Generating..." : "Gen Questions"}
+                                  </Button>
+                                )}
                               </div>
                             )}
                           </div>

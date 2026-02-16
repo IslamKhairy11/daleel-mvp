@@ -107,7 +107,7 @@ async def list_referral_links(job_id: str, user=Depends(get_current_user_dep)):
 
 
 @router.post("/{job_id}/generate-questions")
-async def generate_questions_for_job(job_id: str, user=Depends(get_current_user_dep)):
+async def generate_questions_for_job(job_id: str, regenerate: bool = False, user=Depends(get_current_user_dep)):
     import json
     import logging
     logger = logging.getLogger(__name__)
@@ -118,6 +118,17 @@ async def generate_questions_for_job(job_id: str, user=Depends(get_current_user_
     )
     if not job:
         raise HTTPException(status_code=404, detail="Job posting not found")
+
+    existing_count = fetch_one(
+        "SELECT COUNT(*) as cnt FROM assessment_questions WHERE job_posting_id = %s",
+        (job_id,)
+    )
+    if existing_count and existing_count["cnt"] > 0 and not regenerate:
+        return {"generated": existing_count["cnt"], "already_exists": True, "message": "Questions already generated for this role"}
+
+    if regenerate and existing_count and existing_count["cnt"] > 0:
+        execute("DELETE FROM assessment_questions WHERE job_posting_id = %s", (job_id,))
+        logger.info(f"Deleted {existing_count['cnt']} existing questions for job {job_id} before regeneration")
 
     skills = job.get("skills_required", [])
     if isinstance(skills, str):
