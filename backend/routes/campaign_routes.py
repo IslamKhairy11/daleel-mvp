@@ -151,7 +151,9 @@ async def get_campaign(campaign_id: str, user=Depends(require_permission("view_c
         """SELECT cr.*,
            (SELECT COUNT(*) FROM campaign_candidates cc WHERE cc.campaign_role_id = cr.id) as candidate_count,
            (SELECT COUNT(*) FROM campaign_candidates cc WHERE cc.campaign_role_id = cr.id AND cc.stage = 'shortlisted') as shortlisted_count,
-           (SELECT COUNT(*) FROM campaign_candidates cc WHERE cc.campaign_role_id = cr.id AND cc.screening_decision = 'pass') as screening_pass_count
+           (SELECT COUNT(*) FROM campaign_candidates cc WHERE cc.campaign_role_id = cr.id AND cc.screening_decision = 'pass') as screening_pass_count,
+           (SELECT COUNT(*) FROM campaign_candidates cc WHERE cc.campaign_role_id = cr.id AND cc.screening_decision = 'reject') as screening_rejected,
+           (SELECT COUNT(*) FROM assessment_questions aq WHERE aq.job_posting_id = cr.job_posting_id) as questions_count
            FROM campaign_roles cr
            WHERE cr.campaign_id = %s
            ORDER BY cr.created_at ASC""",
@@ -542,7 +544,7 @@ async def update_candidate_stage(campaign_id: str, cc_id: str, data: UpdateStage
     )
 
     _log_audit(str(user.organization_id), str(user.id), "campaign_candidate", cc_id,
-               "stage_changed", {"from": old_stage, "to": data.stage})
+               "stage_changed", {"from": old_stage, "to": data.stage, "campaign_id": campaign_id})
 
     return result
 
@@ -587,7 +589,7 @@ async def approve_candidate(campaign_id: str, cc_id: str, data: ApprovalRequest,
     )
 
     _log_audit(str(user.organization_id), str(user.id), "campaign_candidate", cc_id,
-               "decision_made", {"decision": data.decision, "previous": previous_decision, "comments": data.comments})
+               "decision_made", {"decision": data.decision, "previous": previous_decision, "comments": data.comments, "campaign_id": campaign_id})
 
     return decision
 
@@ -630,8 +632,8 @@ async def get_audit_log(campaign_id: str, user=Depends(get_current_user_dep)):
            FROM audit_log al
            LEFT JOIN users u ON u.id = al.actor_id
            WHERE al.organization_id = %s
-           AND (al.entity_type IN ('campaign', 'campaign_role', 'campaign_candidate', 'workflow', 'screening')
-                AND (al.metadata->>'campaign_id' = %s OR al.entity_id = %s::uuid))
+           AND al.entity_type IN ('campaign', 'campaign_role', 'campaign_candidate', 'workflow', 'screening')
+           AND (al.metadata->>'campaign_id' = %s OR al.entity_id::text = %s)
            ORDER BY al.created_at DESC
            LIMIT 200""",
         (str(campaign["organization_id"]), campaign_id, campaign_id)

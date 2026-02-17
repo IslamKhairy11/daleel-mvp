@@ -16,13 +16,18 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
+  DropdownMenuTrigger, DropdownMenuLabel,
+} from "@/components/ui/dropdown-menu";
+import {
   Plus, Loader2, Briefcase, Target, Brain, Users, FileCheck,
   ChevronLeft, Calendar, MapPin, Building2, Layers, CheckCircle2,
   XCircle, Clock, Filter, Zap, Shield, ClipboardList,
   TrendingUp, AlertTriangle, Eye, Download, Play, UserPlus,
   Upload, MessageSquare, ArrowRight, BarChart3, ThumbsUp, ThumbsDown,
   Pause, MoreHorizontal, Settings, FileText, Pencil, Trash2,
-  Link2, Copy, Check
+  Link2, Copy, Check, ChevronDown, ChevronUp, UserCheck, Hand,
+  History, Activity, Search
 } from "lucide-react";
 
 const fadeIn = {
@@ -75,6 +80,8 @@ export default function CampaignDetail() {
   const [editSkills, setEditSkills] = useState("");
   const [editStatus, setEditStatus] = useState("active");
   const [stageFilter, setStageFilter] = useState<string>("all");
+  const [expandedRoleId, setExpandedRoleId] = useState<string | null>(null);
+  const [governanceFilter, setGovernanceFilter] = useState<string>("all");
 
   const { data: campaign, isLoading } = useQuery<any>({
     queryKey: ["/api/campaigns", campaignId],
@@ -115,6 +122,64 @@ export default function CampaignDetail() {
     },
     enabled: !!campaign,
   });
+
+  const { data: auditLog } = useQuery<any[]>({
+    queryKey: ["/api/campaigns", campaignId, "audit"],
+    queryFn: async () => {
+      const res = await fetch(`/api/campaigns/${campaignId}/audit`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("daleel_token")}` },
+      });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!campaign,
+  });
+
+  const stageMutation = useMutation({
+    mutationFn: async ({ ccId, stage, notes }: { ccId: string; stage: string; notes?: string }) => {
+      const res = await apiRequest("PUT", `/api/campaigns/${campaignId}/candidates/${ccId}/stage`, {
+        stage,
+        notes: notes || undefined,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId, "roles"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId, "audit"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId, "approvals"] });
+      toast({ title: "Candidate stage updated" });
+    },
+    onError: (e: Error) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const quickDecisionMutation = useMutation({
+    mutationFn: async ({ ccId, decision, comments }: { ccId: string; decision: string; comments?: string }) => {
+      const res = await apiRequest("POST", `/api/campaigns/${campaignId}/candidates/${ccId}/approve`, {
+        decision,
+        comments: comments || `Quick action: ${decision}`,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId, "roles"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId, "approvals"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId, "audit"] });
+      toast({ title: "Decision recorded" });
+    },
+    onError: (e: Error) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const getNextStage = (currentStage: string) => {
+    const order = ["sourced", "cv_parsed", "screened", "assessed", "scored", "shortlisted", "approved"];
+    const idx = order.indexOf(currentStage);
+    return idx >= 0 && idx < order.length - 1 ? order[idx + 1] : null;
+  };
 
   const addRoleMutation = useMutation({
     mutationFn: async () => {
@@ -502,139 +567,217 @@ export default function CampaignDetail() {
                           </Button>
                         </div>
                       ) : (
-                        roles.map((role: any) => (
-                          <div
-                            key={role.id}
-                            className={`p-3 rounded-lg cursor-pointer transition-all ${
-                              activeRoleId === role.id
-                                ? "bg-teal-50 border border-teal-200"
-                                : "bg-slate-50 border border-transparent hover:border-slate-200"
-                            }`}
-                            onClick={() => {
-                              setSelectedRoleId(role.id);
-                              queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId, "roles", role.id, "candidates"] });
-                            }}
-                          >
-                            <div className="flex items-center justify-between mb-1">
-                              <p className="text-sm font-medium text-slate-900 truncate flex-1">{role.title}</p>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  className="p-1 rounded hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition-colors"
-                                  onClick={(e) => { e.stopPropagation(); openEditRole(role); }}
-                                  title="Edit role"
-                                >
-                                  <Pencil className="w-3 h-3" />
-                                </button>
-                                <button
-                                  className="p-1 rounded hover:bg-red-100 text-slate-400 hover:text-red-600 transition-colors"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (confirm(`Delete role "${role.title}"? This cannot be undone.`)) {
-                                      deleteRoleMutation.mutate(role.id);
-                                    }
-                                  }}
-                                  title="Delete role"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </button>
-                                <Badge variant="outline" className="text-[10px] ml-1">{role.candidate_count || 0}</Badge>
+                        roles.map((role: any) => {
+                          const isExpanded = expandedRoleId === role.id;
+                          const skillsArr = (() => {
+                            const s = role.skills_required;
+                            if (Array.isArray(s)) return s;
+                            if (typeof s === "string") { try { return JSON.parse(s); } catch { return []; } }
+                            return [];
+                          })();
+                          return (
+                          <div key={role.id}>
+                            <div
+                              className={`p-3 rounded-lg cursor-pointer transition-all ${
+                                activeRoleId === role.id
+                                  ? "bg-teal-50 border border-teal-200"
+                                  : "bg-slate-50 border border-transparent hover:border-slate-200"
+                              }`}
+                              onClick={() => {
+                                setSelectedRoleId(role.id);
+                                queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId, "roles", role.id, "candidates"] });
+                              }}
+                            >
+                              <div className="flex items-center justify-between mb-1">
+                                <p className="text-sm font-medium text-slate-900 truncate flex-1">{role.title}</p>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    className="p-1 rounded hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition-colors"
+                                    onClick={(e) => { e.stopPropagation(); openEditRole(role); }}
+                                    title="Edit role"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    className="p-1 rounded hover:bg-red-100 text-slate-400 hover:text-red-600 transition-colors"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (confirm(`Delete role "${role.title}"? This cannot be undone.`)) {
+                                        deleteRoleMutation.mutate(role.id);
+                                      }
+                                    }}
+                                    title="Delete role"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    className="p-1 rounded hover:bg-slate-200 text-slate-400 hover:text-indigo-600 transition-colors"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setExpandedRoleId(isExpanded ? null : role.id);
+                                    }}
+                                    title={isExpanded ? "Collapse details" : "Expand details"}
+                                  >
+                                    {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                                  </button>
+                                  <Badge variant="outline" className="text-[10px] ml-1">{role.candidate_count || 0}</Badge>
+                                </div>
                               </div>
-                            </div>
-                            {role.discipline && (
-                              <p className="text-[11px] text-slate-500">{role.discipline}</p>
-                            )}
-                            <div className="flex items-center gap-2 mt-1 text-[10px] text-slate-400">
-                              <span>{role.experience_min}-{role.experience_max} yrs</span>
-                              <span>·</span>
-                              <span>{role.hires_needed} hire{role.hires_needed > 1 ? "s" : ""}</span>
-                              <span>·</span>
-                              <span className="capitalize">{role.assessment_depth}</span>
-                            </div>
-                            {role.job_posting_id && (
-                              <div className="mt-2 flex gap-1 items-center">
-                                {role.questions_count > 0 ? (
-                                  <>
-                                    <Badge variant="secondary" className="text-[10px] h-5 bg-emerald-50 text-emerald-700 border-emerald-200">
-                                      <CheckCircle2 className="w-3 h-3 mr-1" />
-                                      {role.questions_count} Questions
-                                    </Badge>
+                              {role.discipline && (
+                                <p className="text-[11px] text-slate-500">{role.discipline}</p>
+                              )}
+                              <div className="flex items-center gap-2 mt-1 text-[10px] text-slate-400">
+                                <span>{role.experience_min}-{role.experience_max} yrs</span>
+                                <span>·</span>
+                                <span>{role.hires_needed} hire{role.hires_needed > 1 ? "s" : ""}</span>
+                                <span>·</span>
+                                <span className="capitalize">{role.assessment_depth}</span>
+                              </div>
+                              {role.job_posting_id && (
+                                <div className="mt-2 flex gap-1 items-center">
+                                  {role.questions_count > 0 ? (
+                                    <>
+                                      <Badge variant="secondary" className="text-[10px] h-5 bg-emerald-50 text-emerald-700 border-emerald-200">
+                                        <CheckCircle2 className="w-3 h-3 mr-1" />
+                                        {role.questions_count} Questions
+                                      </Badge>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="h-6 text-[10px] px-2 text-amber-600 hover:text-amber-700"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          if (confirm(`Regenerate questions for "${role.title}"? This will replace the existing ${role.questions_count} questions.`)) {
+                                            setGeneratingRoleId(role.id);
+                                            generateQuestionsMutation.mutate({ jobPostingId: role.job_posting_id, regenerate: true });
+                                          }
+                                        }}
+                                        disabled={generatingRoleId === role.id && generateQuestionsMutation.isPending}
+                                      >
+                                        {generatingRoleId === role.id && generateQuestionsMutation.isPending ? (
+                                          <Loader2 className="w-3 h-3 animate-spin" />
+                                        ) : (
+                                          <>
+                                            <Zap className="w-3 h-3 mr-1" />
+                                            Regenerate
+                                          </>
+                                        )}
+                                      </Button>
+                                    </>
+                                  ) : (
                                     <Button
                                       size="sm"
                                       variant="ghost"
-                                      className="h-6 text-[10px] px-2 text-amber-600 hover:text-amber-700"
+                                      className="h-6 text-[10px] px-2"
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        if (confirm(`Regenerate questions for "${role.title}"? This will replace the existing ${role.questions_count} questions.`)) {
-                                          setGeneratingRoleId(role.id);
-                                          generateQuestionsMutation.mutate({ jobPostingId: role.job_posting_id, regenerate: true });
-                                        }
+                                        setGeneratingRoleId(role.id);
+                                        generateQuestionsMutation.mutate({ jobPostingId: role.job_posting_id });
                                       }}
                                       disabled={generatingRoleId === role.id && generateQuestionsMutation.isPending}
                                     >
                                       {generatingRoleId === role.id && generateQuestionsMutation.isPending ? (
-                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                        <Loader2 className="w-3 h-3 mr-1 animate-spin" />
                                       ) : (
-                                        <>
-                                          <Zap className="w-3 h-3 mr-1" />
-                                          Regenerate
-                                        </>
+                                        <Zap className="w-3 h-3 mr-1" />
                                       )}
+                                      {generatingRoleId === role.id && generateQuestionsMutation.isPending ? "Generating..." : "Gen Questions"}
                                     </Button>
-                                  </>
-                                ) : (
+                                  )}
+                                </div>
+                              )}
+                              {role.job_posting_id && (
+                                <div className="mt-1.5">
                                   <Button
                                     size="sm"
                                     variant="ghost"
-                                    className="h-6 text-[10px] px-2"
+                                    className={`h-6 text-[10px] px-2 w-full justify-start ${
+                                      copiedRoleLink === role.id ? "text-emerald-600" : "text-blue-600 hover:text-blue-700"
+                                    }`}
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      setGeneratingRoleId(role.id);
-                                      generateQuestionsMutation.mutate({ jobPostingId: role.job_posting_id });
+                                      createAssessmentLinkMutation.mutate(role.job_posting_id);
                                     }}
-                                    disabled={generatingRoleId === role.id && generateQuestionsMutation.isPending}
+                                    disabled={createAssessmentLinkMutation.isPending}
                                   >
-                                    {generatingRoleId === role.id && generateQuestionsMutation.isPending ? (
+                                    {copiedRoleLink === role.id ? (
+                                      <>
+                                        <Check className="w-3 h-3 mr-1" />
+                                        Link Copied!
+                                      </>
+                                    ) : createAssessmentLinkMutation.isPending ? (
                                       <Loader2 className="w-3 h-3 mr-1 animate-spin" />
                                     ) : (
-                                      <Zap className="w-3 h-3 mr-1" />
+                                      <>
+                                        <Link2 className="w-3 h-3 mr-1" />
+                                        Copy Assessment Link
+                                      </>
                                     )}
-                                    {generatingRoleId === role.id && generateQuestionsMutation.isPending ? "Generating..." : "Gen Questions"}
                                   </Button>
+                                </div>
+                              )}
+                            </div>
+                            {isExpanded && (
+                              <div className="mx-1 mb-2 p-3 bg-white border border-slate-200 rounded-lg text-xs space-y-3">
+                                <div>
+                                  <p className="font-semibold text-slate-700 mb-1.5">Role Details</p>
+                                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                                    <div className="bg-slate-50 rounded p-2">
+                                      <p className="text-slate-400">Experience</p>
+                                      <p className="font-medium text-slate-700">{role.experience_min}-{role.experience_max} years</p>
+                                    </div>
+                                    <div className="bg-slate-50 rounded p-2">
+                                      <p className="text-slate-400">Hires Needed</p>
+                                      <p className="font-medium text-slate-700">{role.hires_needed}</p>
+                                    </div>
+                                    <div className="bg-slate-50 rounded p-2">
+                                      <p className="text-slate-400">Assessment</p>
+                                      <p className="font-medium text-slate-700 capitalize">{role.assessment_depth}</p>
+                                    </div>
+                                    <div className="bg-slate-50 rounded p-2">
+                                      <p className="text-slate-400">Status</p>
+                                      <p className="font-medium text-slate-700 capitalize">{role.status || "active"}</p>
+                                    </div>
+                                  </div>
+                                </div>
+                                {skillsArr.length > 0 && (
+                                  <div>
+                                    <p className="font-semibold text-slate-700 mb-1.5">Required Skills</p>
+                                    <div className="flex flex-wrap gap-1">
+                                      {skillsArr.map((skill: string, i: number) => (
+                                        <Badge key={i} variant="outline" className="text-[10px] border-indigo-200 text-indigo-600">{skill}</Badge>
+                                      ))}
+                                    </div>
+                                  </div>
                                 )}
-                              </div>
-                            )}
-                            {role.job_posting_id && (
-                              <div className="mt-1.5">
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className={`h-6 text-[10px] px-2 w-full justify-start ${
-                                    copiedRoleLink === role.id ? "text-emerald-600" : "text-blue-600 hover:text-blue-700"
-                                  }`}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    createAssessmentLinkMutation.mutate(role.job_posting_id);
-                                  }}
-                                  disabled={createAssessmentLinkMutation.isPending}
-                                >
-                                  {copiedRoleLink === role.id ? (
-                                    <>
-                                      <Check className="w-3 h-3 mr-1" />
-                                      Link Copied!
-                                    </>
-                                  ) : createAssessmentLinkMutation.isPending ? (
-                                    <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                                  ) : (
-                                    <>
-                                      <Link2 className="w-3 h-3 mr-1" />
-                                      Copy Assessment Link
-                                    </>
-                                  )}
-                                </Button>
+                                <div>
+                                  <p className="font-semibold text-slate-700 mb-1.5">Pipeline Summary</p>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    <Badge className="text-[10px] bg-slate-100 text-slate-600 border-0">
+                                      {role.candidate_count || 0} total
+                                    </Badge>
+                                    {role.screening_passed > 0 && (
+                                      <Badge className="text-[10px] bg-green-100 text-green-700 border-0">
+                                        {role.screening_passed} passed
+                                      </Badge>
+                                    )}
+                                    {role.shortlisted_count > 0 && (
+                                      <Badge className="text-[10px] bg-emerald-100 text-emerald-700 border-0">
+                                        {role.shortlisted_count} shortlisted
+                                      </Badge>
+                                    )}
+                                    {role.screening_rejected > 0 && (
+                                      <Badge className="text-[10px] bg-red-100 text-red-700 border-0">
+                                        {role.screening_rejected} rejected
+                                      </Badge>
+                                    )}
+                                  </div>
+                                </div>
                               </div>
                             )}
                           </div>
-                        ))
+                          );
+                        })
                       )}
                     </CardContent>
                   </Card>
@@ -771,13 +914,75 @@ export default function CampaignDetail() {
                                           onClick={() => setLocation(`/employer/candidates/${cc.candidate_id}`)}>
                                           <Eye className="w-3.5 h-3.5" />
                                         </Button>
-                                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0"
-                                          onClick={() => {
-                                            setApprovalCcId(cc.id);
-                                            setApprovalOpen(true);
-                                          }}>
-                                          <ClipboardList className="w-3.5 h-3.5" />
-                                        </Button>
+                                        <DropdownMenu>
+                                          <DropdownMenuTrigger asChild>
+                                            <Button size="sm" variant="ghost" className="h-7 w-7 p-0">
+                                              <MoreHorizontal className="w-3.5 h-3.5" />
+                                            </Button>
+                                          </DropdownMenuTrigger>
+                                          <DropdownMenuContent align="end" className="w-52">
+                                            <DropdownMenuLabel className="text-xs text-slate-400">Hiring Actions</DropdownMenuLabel>
+                                            {(() => {
+                                              const nextStage = getNextStage(cc.stage);
+                                              const nextStageInfo = nextStage ? STAGES.find(s => s.key === nextStage) : null;
+                                              return nextStage ? (
+                                                <DropdownMenuItem
+                                                  onClick={() => stageMutation.mutate({ ccId: cc.id, stage: nextStage })}
+                                                  className="text-xs"
+                                                >
+                                                  <ArrowRight className="w-3.5 h-3.5 mr-2 text-blue-500" />
+                                                  Advance to {nextStageInfo?.label || nextStage}
+                                                </DropdownMenuItem>
+                                              ) : null;
+                                            })()}
+                                            {cc.stage !== "shortlisted" && cc.stage !== "approved" && cc.stage !== "rejected" && (
+                                              <DropdownMenuItem
+                                                onClick={() => quickDecisionMutation.mutate({ ccId: cc.id, decision: "interview" })}
+                                                className="text-xs"
+                                              >
+                                                <UserCheck className="w-3.5 h-3.5 mr-2 text-emerald-500" />
+                                                Shortlist for Interview
+                                              </DropdownMenuItem>
+                                            )}
+                                            {cc.stage !== "approved" && (
+                                              <DropdownMenuItem
+                                                onClick={() => quickDecisionMutation.mutate({ ccId: cc.id, decision: "approve" })}
+                                                className="text-xs"
+                                              >
+                                                <CheckCircle2 className="w-3.5 h-3.5 mr-2 text-green-500" />
+                                                Approve for Hire
+                                              </DropdownMenuItem>
+                                            )}
+                                            <DropdownMenuItem
+                                              onClick={() => quickDecisionMutation.mutate({ ccId: cc.id, decision: "hold" })}
+                                              className="text-xs"
+                                            >
+                                              <Hand className="w-3.5 h-3.5 mr-2 text-amber-500" />
+                                              Put on Hold
+                                            </DropdownMenuItem>
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuItem
+                                              onClick={() => {
+                                                setApprovalCcId(cc.id);
+                                                setApprovalOpen(true);
+                                              }}
+                                              className="text-xs"
+                                            >
+                                              <ClipboardList className="w-3.5 h-3.5 mr-2 text-indigo-500" />
+                                              Detailed Decision...
+                                            </DropdownMenuItem>
+                                            <DropdownMenuSeparator />
+                                            {cc.stage !== "rejected" && (
+                                              <DropdownMenuItem
+                                                onClick={() => quickDecisionMutation.mutate({ ccId: cc.id, decision: "reject" })}
+                                                className="text-xs text-red-600 focus:text-red-600"
+                                              >
+                                                <XCircle className="w-3.5 h-3.5 mr-2" />
+                                                Reject Candidate
+                                              </DropdownMenuItem>
+                                            )}
+                                          </DropdownMenuContent>
+                                        </DropdownMenu>
                                       </div>
                                     </TableCell>
                                   </TableRow>
@@ -794,55 +999,226 @@ export default function CampaignDetail() {
             </TabsContent>
 
             <TabsContent value="governance">
-              <Card className="border-0 shadow-md">
-                <CardHeader>
-                  <CardTitle className="text-base">Decision History & Audit Trail</CardTitle>
-                  <CardDescription className="text-xs">All approval decisions with timestamp and evidence</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {!approvals?.length ? (
-                    <div className="text-center py-12">
-                      <Shield className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                      <p className="text-sm text-slate-500">No decisions recorded yet</p>
-                      <p className="text-xs text-slate-400">Decisions will appear here once reviewers evaluate candidates</p>
+              <div className="space-y-4">
+                {(() => {
+                  const decisionCounts = {
+                    interview: approvals?.filter(a => a.decision === "interview" || a.decision === "final_interview").length || 0,
+                    approve: approvals?.filter(a => a.decision === "approve").length || 0,
+                    hold: approvals?.filter(a => a.decision === "hold").length || 0,
+                    reject: approvals?.filter(a => a.decision === "reject").length || 0,
+                  };
+                  const totalDecisions = (approvals?.length || 0);
+                  return (
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                      <Card className="border-0 shadow-sm">
+                        <CardContent className="p-3 text-center">
+                          <p className="text-2xl font-bold text-slate-900">{totalDecisions}</p>
+                          <p className="text-[10px] font-medium text-slate-400 uppercase">Total Decisions</p>
+                        </CardContent>
+                      </Card>
+                      <Card className="border-0 shadow-sm bg-green-50">
+                        <CardContent className="p-3 text-center">
+                          <p className="text-2xl font-bold text-green-700">{decisionCounts.interview}</p>
+                          <p className="text-[10px] font-medium text-green-600 uppercase">Interviews</p>
+                        </CardContent>
+                      </Card>
+                      <Card className="border-0 shadow-sm bg-emerald-50">
+                        <CardContent className="p-3 text-center">
+                          <p className="text-2xl font-bold text-emerald-700">{decisionCounts.approve}</p>
+                          <p className="text-[10px] font-medium text-emerald-600 uppercase">Approved</p>
+                        </CardContent>
+                      </Card>
+                      <Card className="border-0 shadow-sm bg-amber-50">
+                        <CardContent className="p-3 text-center">
+                          <p className="text-2xl font-bold text-amber-700">{decisionCounts.hold}</p>
+                          <p className="text-[10px] font-medium text-amber-600 uppercase">On Hold</p>
+                        </CardContent>
+                      </Card>
+                      <Card className="border-0 shadow-sm bg-red-50">
+                        <CardContent className="p-3 text-center">
+                          <p className="text-2xl font-bold text-red-700">{decisionCounts.reject}</p>
+                          <p className="text-[10px] font-medium text-red-600 uppercase">Rejected</p>
+                        </CardContent>
+                      </Card>
                     </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {approvals.map((a: any) => (
-                        <div key={a.id} className="flex items-start gap-3 p-3 rounded-lg bg-slate-50">
-                          <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                            a.decision === "interview" || a.decision === "approve" ? "bg-green-100" :
-                            a.decision === "reject" ? "bg-red-100" :
-                            a.decision === "hold" ? "bg-amber-100" : "bg-slate-100"
-                          }`}>
-                            {a.decision === "interview" || a.decision === "approve" ? <ThumbsUp className="w-4 h-4 text-green-600" /> :
-                             a.decision === "reject" ? <ThumbsDown className="w-4 h-4 text-red-600" /> :
-                             <Clock className="w-4 h-4 text-amber-600" />}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-medium text-slate-900">{a.decided_by_name}</span>
-                              <Badge className={`text-[10px] border-0 ${
-                                a.decision === "interview" || a.decision === "approve" ? "bg-green-100 text-green-700" :
-                                a.decision === "reject" ? "bg-red-100 text-red-700" :
-                                "bg-amber-100 text-amber-700"
-                              }`}>
-                                {a.decision}
-                              </Badge>
-                              <span className="text-xs text-slate-400">{a.candidate_name}</span>
+                  );
+                })()}
+
+                <Card className="border-0 shadow-md">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle className="text-base">Decision History</CardTitle>
+                        <CardDescription className="text-xs">All hiring decisions with timestamp and evidence</CardDescription>
+                      </div>
+                      <Select value={governanceFilter} onValueChange={setGovernanceFilter}>
+                        <SelectTrigger className="h-8 text-xs w-36">
+                          <SelectValue placeholder="All decisions" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Decisions</SelectItem>
+                          <SelectItem value="interview">Interview</SelectItem>
+                          <SelectItem value="approve">Approved</SelectItem>
+                          <SelectItem value="hold">On Hold</SelectItem>
+                          <SelectItem value="reject">Rejected</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {!approvals?.length ? (
+                      <div className="text-center py-12">
+                        <Shield className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+                        <p className="text-sm text-slate-500">No decisions recorded yet</p>
+                        <p className="text-xs text-slate-400 max-w-md mx-auto mt-1">
+                          When reviewers take hiring actions on candidates (shortlist, approve, reject, hold), 
+                          each decision is logged here with the reviewer's name, timestamp, reasoning, and 
+                          any stage changes. This creates a complete audit trail for compliance and accountability.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {approvals
+                          .filter((a: any) => governanceFilter === "all" || a.decision === governanceFilter || 
+                            (governanceFilter === "interview" && (a.decision === "interview" || a.decision === "final_interview")))
+                          .map((a: any) => {
+                            const roleInfo = roles.find((r: any) => r.id === a.campaign_role_id);
+                            return (
+                              <div key={a.id} className="flex items-start gap-3 p-4 rounded-xl bg-slate-50 border border-slate-100">
+                                <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                                  a.decision === "interview" || a.decision === "final_interview" || a.decision === "approve" ? "bg-green-100" :
+                                  a.decision === "reject" ? "bg-red-100" :
+                                  a.decision === "hold" ? "bg-amber-100" : "bg-slate-100"
+                                }`}>
+                                  {a.decision === "interview" || a.decision === "final_interview" ? <UserCheck className="w-4 h-4 text-green-600" /> :
+                                   a.decision === "approve" ? <ThumbsUp className="w-4 h-4 text-green-600" /> :
+                                   a.decision === "reject" ? <ThumbsDown className="w-4 h-4 text-red-600" /> :
+                                   <Hand className="w-4 h-4 text-amber-600" />}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-sm font-medium text-slate-900">{a.decided_by_name}</span>
+                                    <Badge className={`text-[10px] border-0 ${
+                                      a.decision === "interview" || a.decision === "final_interview" ? "bg-blue-100 text-blue-700" :
+                                      a.decision === "approve" ? "bg-green-100 text-green-700" :
+                                      a.decision === "reject" ? "bg-red-100 text-red-700" :
+                                      "bg-amber-100 text-amber-700"
+                                    }`}>
+                                      {a.decision === "interview" ? "Interview" :
+                                       a.decision === "final_interview" ? "Final Interview" :
+                                       a.decision === "approve" ? "Approved" :
+                                       a.decision === "reject" ? "Rejected" : "On Hold"}
+                                    </Badge>
+                                    <span className="text-xs text-slate-500">
+                                      <ArrowRight className="w-3 h-3 inline mr-0.5" />
+                                      {a.candidate_name}
+                                    </span>
+                                    {roleInfo && (
+                                      <Badge variant="outline" className="text-[10px] border-slate-200 text-slate-500">
+                                        {roleInfo.title}
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  {a.comments && (
+                                    <div className="mt-2 bg-white rounded-lg p-2.5 border border-slate-100">
+                                      <p className="text-xs text-slate-600 italic">"{a.comments}"</p>
+                                    </div>
+                                  )}
+                                  <div className="flex items-center gap-3 mt-2 text-[10px] text-slate-400">
+                                    <span className="flex items-center gap-1">
+                                      <Clock className="w-3 h-3" />
+                                      {new Date(a.created_at).toLocaleString()}
+                                    </span>
+                                    {a.previous_decision && (
+                                      <span className="flex items-center gap-1">
+                                        <History className="w-3 h-3" />
+                                        Changed from: <Badge className="text-[9px] border-0 bg-slate-200 text-slate-600 ml-0.5">{a.previous_decision}</Badge>
+                                      </span>
+                                    )}
+                                    <span className="text-slate-300">|</span>
+                                    <span>{a.decided_by_email}</span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="border-0 shadow-md">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center gap-2">
+                      <Activity className="w-4 h-4 text-indigo-500" />
+                      <CardTitle className="text-base">Activity Log</CardTitle>
+                    </div>
+                    <CardDescription className="text-xs">Complete audit trail of all campaign actions</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {!auditLog?.length ? (
+                      <div className="text-center py-8">
+                        <Activity className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                        <p className="text-sm text-slate-400">No activity recorded yet</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                        {auditLog.map((log: any) => {
+                          const meta = typeof log.metadata === "string" ? (() => { try { return JSON.parse(log.metadata); } catch { return {}; } })() : (log.metadata || {});
+                          const actionLabel: Record<string, string> = {
+                            created: "Created campaign",
+                            updated: "Updated campaign",
+                            role_added: "Added role",
+                            role_deleted: "Deleted role",
+                            candidates_added: "Added candidates",
+                            stage_changed: "Changed stage",
+                            decision_made: "Made decision",
+                            screening_run: "Ran screening",
+                            bulk_scoring: "Ran bulk scoring",
+                            auto_shortlist: "Auto-shortlisted",
+                            workflow_updated: "Updated workflow",
+                          };
+                          return (
+                            <div key={log.id} className="flex items-start gap-3 p-3 rounded-lg hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
+                              <div className="w-7 h-7 rounded-full bg-indigo-50 flex items-center justify-center shrink-0">
+                                <Activity className="w-3.5 h-3.5 text-indigo-400" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-xs font-medium text-slate-700">{log.actor_name || "System"}</span>
+                                  <span className="text-xs text-slate-500">{actionLabel[log.action] || log.action}</span>
+                                  {meta.title && <Badge variant="outline" className="text-[10px]">{meta.title}</Badge>}
+                                  {meta.decision && <Badge className={`text-[10px] border-0 ${
+                                    meta.decision === "approve" || meta.decision === "interview" ? "bg-green-100 text-green-700" :
+                                    meta.decision === "reject" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"
+                                  }`}>{meta.decision}</Badge>}
+                                  {meta.from && meta.to && (
+                                    <span className="text-[10px] text-slate-400">
+                                      {meta.from} → {meta.to}
+                                    </span>
+                                  )}
+                                  {meta.count != null && <span className="text-[10px] text-slate-400">({meta.count} candidates)</span>}
+                                  {meta.scored != null && <span className="text-[10px] text-slate-400">({meta.scored} scored)</span>}
+                                  {meta.shortlisted != null && <span className="text-[10px] text-slate-400">({meta.shortlisted} shortlisted)</span>}
+                                  {meta.passed != null && (
+                                    <span className="text-[10px] text-slate-400">
+                                      ({meta.passed} passed, {meta.rejected} rejected)
+                                    </span>
+                                  )}
+                                </div>
+                                {meta.comments && <p className="text-[11px] text-slate-500 mt-0.5 italic">"{meta.comments}"</p>}
+                                <p className="text-[10px] text-slate-400 mt-0.5">
+                                  {new Date(log.created_at).toLocaleString()}
+                                </p>
+                              </div>
                             </div>
-                            {a.comments && <p className="text-xs text-slate-600 mt-1">{a.comments}</p>}
-                            <p className="text-[10px] text-slate-400 mt-1">
-                              {new Date(a.created_at).toLocaleString()}
-                              {a.previous_decision && <span> · Changed from: {a.previous_decision}</span>}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
             </TabsContent>
           </Tabs>
         </motion.div>
