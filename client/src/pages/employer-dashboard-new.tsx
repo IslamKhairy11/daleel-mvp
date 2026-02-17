@@ -18,7 +18,8 @@ import {
   Users, FileCheck, BarChart3, Plus, Zap, LogOut, Loader2,
   Briefcase, Link2, Copy, Check, ExternalLink, Sparkles, Target, Brain,
   ArrowUpDown, ArrowUp, ArrowDown, UserPlus, Shield, Mail, Trash2, Settings,
-  Layers, ChevronRight, MapPin, Building2, Calendar, Filter, CheckCircle2
+  Layers, ChevronRight, ChevronDown, MapPin, Building2, Calendar, Filter, CheckCircle2,
+  ClipboardCopy, Eye
 } from "lucide-react";
 
 const fadeIn = {
@@ -31,6 +32,99 @@ const fadeIn = {
 
 type SortField = "name" | "technical_score" | "final_score" | "behavioral_alignment" | "years_experience";
 type SortDir = "asc" | "desc";
+
+function JobApplicantsPanel({ jobId, jobTitle }: { jobId: string; jobTitle: string }) {
+  const [, setLocation] = useLocation();
+  const { data: applicants, isLoading } = useQuery<any[]>({
+    queryKey: ["/api/jobs", jobId, "candidates"],
+  });
+
+  return (
+    <div className="border-t border-slate-100 px-6 pb-6">
+      <div className="flex items-center justify-between py-4">
+        <h4 className="text-sm font-semibold text-slate-700">
+          Applicants for {jobTitle}
+        </h4>
+        <Badge variant="secondary" className="text-xs">{applicants?.length || 0} total</Badge>
+      </div>
+      {isLoading ? (
+        <div className="space-y-2">
+          {[1, 2].map((i) => <Skeleton key={i} className="h-12 w-full rounded-lg" />)}
+        </div>
+      ) : !applicants?.length ? (
+        <div className="text-center py-8 bg-slate-50 rounded-xl">
+          <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+          <p className="text-sm text-slate-400">No applicants yet</p>
+          <p className="text-xs text-slate-400 mt-1">Share the assessment link to start receiving applications</p>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-slate-100 overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-slate-50">
+                <TableHead className="text-xs font-semibold">Name</TableHead>
+                <TableHead className="text-xs font-semibold">Email</TableHead>
+                <TableHead className="text-xs font-semibold text-center">Assessment</TableHead>
+                <TableHead className="text-xs font-semibold text-center">Score</TableHead>
+                <TableHead className="text-xs font-semibold text-center">CV Status</TableHead>
+                <TableHead className="text-xs font-semibold text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {applicants.map((c: any) => {
+                const score = c.final_potential_score ? Number(c.final_potential_score) : null;
+                const hasAssessment = (c.completed_assessments || 0) > 0;
+                return (
+                  <TableRow key={c.id} className="hover:bg-slate-50/50">
+                    <TableCell className="font-medium text-sm">{c.name}</TableCell>
+                    <TableCell className="text-sm text-slate-500">{c.email}</TableCell>
+                    <TableCell className="text-center">
+                      {hasAssessment ? (
+                        <Badge className="bg-emerald-50 text-emerald-700 border-0 text-xs">Completed</Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-xs">Pending</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      {score !== null ? (
+                        <span className={`font-bold text-sm ${score >= 70 ? "text-emerald-600" : score >= 40 ? "text-amber-600" : "text-red-500"}`}>
+                          {score.toFixed(0)}%
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      {c.parsed_status === "parsed" ? (
+                        <Badge className="bg-blue-50 text-blue-700 border-0 text-xs">Parsed</Badge>
+                      ) : c.parsed_status === "parsing" ? (
+                        <Badge className="bg-amber-50 text-amber-700 border-0 text-xs">Processing</Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-xs">Pending</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {hasAssessment && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-xs text-teal-600 hover:text-teal-700 hover:bg-teal-50"
+                          onClick={() => setLocation(`/results/${c.id}`)}
+                        >
+                          <Eye className="w-3 h-3 mr-1" /> View Results
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function EmployerDashboard() {
   const [, setLocation] = useLocation();
@@ -62,6 +156,9 @@ export default function EmployerDashboard() {
   const [campaignLocation, setCampaignLocation] = useState("");
   const [campaignBU, setCampaignBU] = useState("");
   const [campaignDeadline, setCampaignDeadline] = useState("");
+  const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
+  const [generatingJobId, setGeneratingJobId] = useState<string | null>(null);
 
   const { data: candidates, isLoading } = useQuery<any[]>({
     queryKey: ["/api/candidates"],
@@ -319,14 +416,25 @@ export default function EmployerDashboard() {
   });
 
   const generateQuestionsMutation = useMutation({
-    mutationFn: async (jobId: string) => {
-      const res = await apiRequest("POST", `/api/jobs/${jobId}/generate-questions`);
+    mutationFn: async ({ jobId, regenerate }: { jobId: string; regenerate?: boolean }) => {
+      setGeneratingJobId(jobId);
+      const url = regenerate
+        ? `/api/jobs/${jobId}/generate-questions?regenerate=true`
+        : `/api/jobs/${jobId}/generate-questions`;
+      const res = await apiRequest("POST", url);
       return res.json();
     },
     onSuccess: (data) => {
-      toast({ title: `Generated ${data.generated} assessment questions` });
+      setGeneratingJobId(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/jobs"] });
+      if (data.already_exists) {
+        toast({ title: `${data.generated} questions already exist for this role` });
+      } else {
+        toast({ title: `Generated ${data.generated} assessment questions` });
+      }
     },
     onError: (e: Error) => {
+      setGeneratingJobId(null);
       toast({ title: "Error generating questions", description: e.message, variant: "destructive" });
     },
   });
@@ -646,59 +754,130 @@ export default function EmployerDashboard() {
                   </CardContent>
                 </Card>
               ) : (
-                jobs.map((job: any) => (
-                  <motion.div key={job.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-                    <Card className="border-0 shadow-md hover:shadow-lg transition-shadow">
-                      <CardContent className="p-6">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-3 mb-2">
-                              <h3 className="text-lg font-bold text-slate-900">{job.title}</h3>
-                              <Badge className={job.status === "active" ? "bg-emerald-50 text-emerald-700 border-0" : "bg-slate-100 text-slate-500 border-0"}>
-                                {job.status}
-                              </Badge>
-                            </div>
-                            {job.description && <p className="text-sm text-slate-500 mb-3 line-clamp-2">{job.description}</p>}
-                            <div className="flex items-center gap-4 text-xs text-slate-400">
-                              <span className="flex items-center gap-1"><Users className="w-3 h-3" /> {job.candidate_count || 0} candidates</span>
-                              <span className="flex items-center gap-1"><Link2 className="w-3 h-3" /> {job.link_count || 0} links</span>
+                jobs.map((job: any) => {
+                  const isExpanded = expandedJobId === job.id;
+                  const links = job.referral_links || [];
+                  const hasQuestions = (job.question_count || 0) > 0;
+
+                  return (
+                    <motion.div key={job.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+                      <Card className="border-0 shadow-md hover:shadow-lg transition-shadow">
+                        <CardContent className="p-0">
+                          <div
+                            className="p-6 cursor-pointer"
+                            onClick={() => setExpandedJobId(isExpanded ? null : job.id)}
+                          >
+                            <div className="flex items-start justify-between">
+                              <div className="flex items-start gap-3 flex-1">
+                                <div className="mt-1">
+                                  {isExpanded ? (
+                                    <ChevronDown className="w-5 h-5 text-slate-400" />
+                                  ) : (
+                                    <ChevronRight className="w-5 h-5 text-slate-400" />
+                                  )}
+                                </div>
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-3 mb-2">
+                                    <h3 className="text-lg font-bold text-slate-900">{job.title}</h3>
+                                    <Badge className={job.status === "active" ? "bg-emerald-50 text-emerald-700 border-0" : "bg-slate-100 text-slate-500 border-0"}>
+                                      {job.status}
+                                    </Badge>
+                                    {hasQuestions && (
+                                      <Badge className="bg-blue-50 text-blue-700 border-0 text-xs">
+                                        {job.question_count} questions
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  {job.description && <p className="text-sm text-slate-500 mb-3 line-clamp-2">{job.description}</p>}
+                                  <div className="flex items-center gap-4 text-xs text-slate-400">
+                                    <span className="flex items-center gap-1"><Users className="w-3 h-3" /> {job.candidate_count || 0} candidates</span>
+                                    <span className="flex items-center gap-1"><Link2 className="w-3 h-3" /> {links.length} links</span>
+                                  </div>
+
+                                  {links.length > 0 && (
+                                    <div className="mt-3 space-y-2">
+                                      {links.slice(0, isExpanded ? undefined : 1).map((link: any) => {
+                                        const linkUrl = `${window.location.origin}/refer/${link.slug || link.token}`;
+                                        const isCopied = copiedLinkId === link.id;
+                                        return (
+                                          <div key={link.id} className="flex items-center gap-2 bg-slate-50 rounded-lg px-3 py-2">
+                                            <Link2 className="w-3 h-3 text-teal-500 shrink-0" />
+                                            <span className="text-xs text-slate-600 font-mono truncate flex-1">{linkUrl}</span>
+                                            <Button
+                                              size="sm"
+                                              variant="ghost"
+                                              className="h-7 px-2 text-xs"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                navigator.clipboard.writeText(linkUrl);
+                                                setCopiedLinkId(link.id);
+                                                toast({ title: "Link copied to clipboard!" });
+                                                setTimeout(() => setCopiedLinkId(null), 3000);
+                                              }}
+                                            >
+                                              {isCopied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                                            </Button>
+                                          </div>
+                                        );
+                                      })}
+                                      {!isExpanded && links.length > 1 && (
+                                        <p className="text-xs text-slate-400 pl-5">+{links.length - 1} more links</p>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex gap-2 ml-4" onClick={(e) => e.stopPropagation()}>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="text-xs"
+                                  onClick={() => generateQuestionsMutation.mutate({ jobId: job.id, regenerate: hasQuestions })}
+                                  disabled={generatingJobId === job.id}
+                                >
+                                  {generatingJobId === job.id ? (
+                                    <Loader2 className="w-3 h-3 animate-spin mr-1" />
+                                  ) : (
+                                    <Brain className="w-3 h-3 mr-1" />
+                                  )}
+                                  {hasQuestions ? "Regenerate" : "Generate Questions"}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  className="bg-gradient-to-r from-teal-600 to-emerald-600 text-xs"
+                                  onClick={() => createLinkMutation.mutate(job.id)}
+                                  disabled={createLinkMutation.isPending}
+                                >
+                                  {copiedLink ? (
+                                    <><Check className="w-3 h-3 mr-1" /> Copied!</>
+                                  ) : createLinkMutation.isPending ? (
+                                    <Loader2 className="w-3 h-3 animate-spin mr-1" />
+                                  ) : (
+                                    <><Link2 className="w-3 h-3 mr-1" /> New Link</>
+                                  )}
+                                </Button>
+                              </div>
                             </div>
                           </div>
-                          <div className="flex gap-2 ml-4">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="text-xs"
-                              onClick={() => generateQuestionsMutation.mutate(job.id)}
-                              disabled={generateQuestionsMutation.isPending}
-                            >
-                              {generateQuestionsMutation.isPending ? (
-                                <Loader2 className="w-3 h-3 animate-spin mr-1" />
-                              ) : (
-                                <Brain className="w-3 h-3 mr-1" />
-                              )}
-                              Generate Questions
-                            </Button>
-                            <Button
-                              size="sm"
-                              className="bg-gradient-to-r from-teal-600 to-emerald-600 text-xs"
-                              onClick={() => createLinkMutation.mutate(job.id)}
-                              disabled={createLinkMutation.isPending}
-                            >
-                              {copiedLink ? (
-                                <><Check className="w-3 h-3 mr-1" /> Copied!</>
-                              ) : createLinkMutation.isPending ? (
-                                <Loader2 className="w-3 h-3 animate-spin mr-1" />
-                              ) : (
-                                <><Link2 className="w-3 h-3 mr-1" /> Get Link</>
-                              )}
-                            </Button>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-                ))
+
+                          <AnimatePresence>
+                            {isExpanded && (
+                              <motion.div
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: "auto", opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={{ duration: 0.3 }}
+                                className="overflow-hidden"
+                              >
+                                <JobApplicantsPanel jobId={job.id} jobTitle={job.title} />
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  );
+                })
               )}
             </div>
           </TabsContent>

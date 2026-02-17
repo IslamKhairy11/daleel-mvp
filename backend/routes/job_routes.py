@@ -64,13 +64,48 @@ async def list_job_postings(user=Depends(get_current_user_dep)):
     jobs = fetch_all(
         """SELECT jp.*, 
            (SELECT COUNT(*) FROM referral_links rl WHERE rl.job_posting_id = jp.id) as link_count,
-           (SELECT COUNT(*) FROM candidates c WHERE c.job_posting_id = jp.id) as candidate_count
+           (SELECT COUNT(*) FROM candidates c WHERE c.job_posting_id = jp.id) as candidate_count,
+           (SELECT COUNT(*) FROM assessment_questions aq WHERE aq.job_posting_id = jp.id) as question_count
            FROM job_postings jp
            WHERE jp.organization_id = %s
            ORDER BY jp.created_at DESC""",
         (str(user.organization_id),)
     )
+
+    for job in jobs:
+        links = fetch_all(
+            """SELECT id, token, slug, is_active, uses_count, max_uses, created_at 
+               FROM referral_links WHERE job_posting_id = %s AND is_active = true
+               ORDER BY created_at DESC""",
+            (str(job["id"]),)
+        )
+        job["referral_links"] = links
+
     return jobs
+
+
+@router.get("/{job_id}/candidates")
+async def list_job_candidates(job_id: str, user=Depends(get_current_user_dep)):
+    job = fetch_one(
+        "SELECT id FROM job_postings WHERE id = %s AND organization_id = %s",
+        (job_id, str(user.organization_id))
+    )
+    if not job:
+        raise HTTPException(status_code=404, detail="Job posting not found")
+
+    candidates = fetch_all(
+        """SELECT c.*, cp.skills_json, cp.years_experience, cp.last_position,
+                  ps.final_potential_score, ps.technical_score, ps.behavioral_alignment,
+                  ps.experience_depth, ps.cognitive_score,
+                  (SELECT COUNT(*) FROM assessment_sessions s WHERE s.candidate_id = c.id AND s.status = 'completed') as completed_assessments
+           FROM candidates c
+           LEFT JOIN candidate_profiles cp ON cp.candidate_id = c.id
+           LEFT JOIN potential_scores ps ON ps.candidate_id = c.id
+           WHERE c.job_posting_id = %s
+           ORDER BY c.created_at DESC""",
+        (job_id,)
+    )
+    return candidates
 
 
 @router.get("/{job_id}")
