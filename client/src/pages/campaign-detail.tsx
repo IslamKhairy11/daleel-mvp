@@ -356,7 +356,7 @@ export default function CampaignDetail() {
       return res.json();
     },
     onSuccess: (data, jobPostingId) => {
-      const link = `${window.location.origin}/refer/${data.token}`;
+      const link = `${window.location.origin}/refer/${data.slug || data.token}`;
       navigator.clipboard.writeText(link);
       const role = roles.find((r: any) => r.job_posting_id === jobPostingId);
       setCopiedRoleLink(role?.id || null);

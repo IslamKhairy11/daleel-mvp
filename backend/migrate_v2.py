@@ -53,6 +53,8 @@ def migrate():
     );
     """)
     cur.execute("CREATE INDEX IF NOT EXISTS idx_referral_links_token ON referral_links(token);")
+    cur.execute("ALTER TABLE referral_links ADD COLUMN IF NOT EXISTS slug VARCHAR(200);")
+    cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_referral_links_slug ON referral_links(slug) WHERE slug IS NOT NULL;")
     print("Created referral_links")
 
     cur.execute("""

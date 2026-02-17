@@ -284,9 +284,9 @@ export default function EmployerDashboard() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/jobs"] });
-      const link = `${window.location.origin}/refer/${data.token}`;
+      const link = `${window.location.origin}/refer/${data.slug || data.token}`;
       navigator.clipboard.writeText(link);
-      setCopiedLink(data.token);
+      setCopiedLink(data.slug || data.token);
       toast({ title: "Referral link created and copied!" });
       setTimeout(() => setCopiedLink(null), 3000);
     },

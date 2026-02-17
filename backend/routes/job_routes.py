@@ -1,3 +1,4 @@
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Depends
@@ -9,6 +10,17 @@ from backend.services.ai_service import ai_generate_questions, ai_generate_job_r
 from backend.services.skill_matching import store_job_skill_embeddings
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+
+
+def _generate_slug(title: str) -> str:
+    slug = title.lower().strip()
+    slug = re.sub(r'[^a-z0-9\s-]', '', slug)
+    slug = re.sub(r'[\s-]+', '_', slug)
+    slug = slug.strip('_')
+    if len(slug) > 80:
+        slug = slug[:80].rstrip('_')
+    suffix = secrets.token_hex(3)
+    return f"{slug}_{suffix}"
 
 
 class JobPostingCreate(BaseModel):
@@ -82,13 +94,14 @@ async def create_referral_link(job_id: str, data: ReferralLinkCreate, user=Depen
         raise HTTPException(status_code=404, detail="Job posting not found")
 
     token = secrets.token_urlsafe(32)
+    slug = _generate_slug(job.get("title", "assessment"))
     expires_at = datetime.now(timezone.utc) + timedelta(days=data.expires_in_days) if data.expires_in_days > 0 else None
 
     link = execute_returning(
-        """INSERT INTO referral_links (job_posting_id, token, created_by, expires_at, max_uses)
-           VALUES (%s, %s, %s, %s, %s)
+        """INSERT INTO referral_links (job_posting_id, token, slug, created_by, expires_at, max_uses)
+           VALUES (%s, %s, %s, %s, %s, %s)
            RETURNING *""",
-        (job_id, token, str(user.id), expires_at, data.max_uses)
+        (job_id, token, slug, str(user.id), expires_at, data.max_uses)
     )
     return link
 
@@ -204,16 +217,16 @@ async def ai_recommend_job(data: AIJobPrompt, user=Depends(get_current_user_dep)
         raise HTTPException(status_code=500, detail=f"Failed to generate recommendations: {str(e)}")
 
 
-@router.get("/referral/validate/{token}")
-async def validate_referral_link(token: str):
+@router.get("/referral/validate/{identifier}")
+async def validate_referral_link(identifier: str):
     link = fetch_one(
         """SELECT rl.*, jp.title as job_title, jp.description as job_description,
                   jp.skills_required, o.name as organization_name
            FROM referral_links rl
            JOIN job_postings jp ON jp.id = rl.job_posting_id
            JOIN organizations o ON o.id = jp.organization_id
-           WHERE rl.token = %s""",
-        (token,)
+           WHERE rl.slug = %s OR rl.token = %s""",
+        (identifier, identifier)
     )
     if not link:
         raise HTTPException(status_code=404, detail="Invalid referral link")
