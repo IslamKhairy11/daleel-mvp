@@ -91,8 +91,8 @@ async def public_apply(
             """SELECT rl.*, jp.organization_id as job_org_id
                FROM referral_links rl
                JOIN job_postings jp ON jp.id = rl.job_posting_id
-               WHERE rl.token = %s AND rl.is_active = true""",
-            (referral_token,)
+               WHERE (rl.token = %s OR rl.slug = %s) AND rl.is_active = true""",
+            (referral_token, referral_token)
         )
         if link:
             ref_link_id = str(link["id"])
