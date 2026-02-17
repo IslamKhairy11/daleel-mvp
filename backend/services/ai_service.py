@@ -11,7 +11,7 @@ client = OpenAI(
     base_url=os.environ.get("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://api.openai.com/v1"),
 )
 
-MODEL = "gpt-5-mini"
+MODEL = "gpt-4o-mini"
 
 
 async def ai_parse_cv(raw_text: str) -> dict:
