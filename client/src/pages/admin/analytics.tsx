@@ -3,11 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiRequest } from "@/lib/queryClient";
+import { Lock, Eye, EyeOff } from "lucide-react";
 import {
   BarChart3, Users, Briefcase, FileCheck, Link2, Brain, Building2,
   TrendingUp, Activity, Target, ArrowUpRight, ArrowDownRight,
@@ -71,23 +73,70 @@ function StatCard({
 }
 
 export default function AdminAnalyticsPage() {
-  const [, setLocation] = useLocation();
-  const token = localStorage.getItem("daleel_token");
+  const [password, setPassword] = useState("");
+  const [authenticated, setAuthenticated] = useState(() => !!sessionStorage.getItem("daleel_admin_pw"));
+  const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [checking, setChecking] = useState(false);
 
-  if (!token) {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setChecking(true);
+    setError("");
+    try {
+      const res = await fetch("/api/admin/analytics/platform", {
+        headers: { "x-admin-password": password },
+      });
+      if (res.ok) {
+        sessionStorage.setItem("daleel_admin_pw", password);
+        setAuthenticated(true);
+      } else {
+        setError("Incorrect password");
+      }
+    } catch {
+      setError("Connection error");
+    }
+    setChecking(false);
+  };
+
+  if (!authenticated) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <Card className="w-full max-w-md border-0 shadow-lg">
-          <CardContent className="text-center py-12">
-            <BarChart3 className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-            <h2 className="text-lg font-bold text-slate-900 mb-2">Admin Access Required</h2>
-            <p className="text-sm text-slate-500 mb-6">Please log in to access the analytics dashboard</p>
-            <Button
-              className="bg-gradient-to-r from-teal-600 to-emerald-600"
-              onClick={() => setLocation("/login")}
-            >
-              Go to Login
-            </Button>
+        <Card className="w-full max-w-sm border-0 shadow-lg">
+          <CardContent className="pt-8 pb-8">
+            <div className="text-center mb-6">
+              <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center mx-auto mb-4">
+                <Lock className="h-7 w-7 text-white" />
+              </div>
+              <h2 className="text-lg font-bold text-slate-900">Analytics Dashboard</h2>
+              <p className="text-sm text-slate-500 mt-1">Enter password to continue</p>
+            </div>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="relative">
+                <Input
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {error && <p className="text-sm text-red-500 text-center">{error}</p>}
+              <Button
+                type="submit"
+                className="w-full bg-gradient-to-r from-teal-600 to-emerald-600"
+                disabled={checking || !password}
+              >
+                {checking ? "Checking..." : "Access Dashboard"}
+              </Button>
+            </form>
           </CardContent>
         </Card>
       </div>
@@ -100,36 +149,51 @@ export default function AdminAnalyticsPage() {
 function AnalyticsDashboard() {
   const [, setLocation] = useLocation();
 
+  const adminFetch = async (url: string) => {
+    const pw = sessionStorage.getItem("daleel_admin_pw") || "";
+    const res = await fetch(url, { headers: { "x-admin-password": pw } });
+    if (!res.ok) throw new Error("Failed to fetch");
+    return res.json();
+  };
+
   const { data: platform, isLoading: platformLoading, refetch: refetchPlatform } = useQuery<any>({
     queryKey: ["/api/admin/analytics/platform"],
+    queryFn: () => adminFetch("/api/admin/analytics/platform"),
   });
 
   const { data: funnel, isLoading: funnelLoading } = useQuery<any>({
     queryKey: ["/api/admin/analytics/funnel"],
+    queryFn: () => adminFetch("/api/admin/analytics/funnel"),
   });
 
   const { data: jobsPerf, isLoading: jobsLoading } = useQuery<any>({
     queryKey: ["/api/admin/analytics/jobs-performance"],
+    queryFn: () => adminFetch("/api/admin/analytics/jobs-performance"),
   });
 
   const { data: timeline, isLoading: timelineLoading } = useQuery<any>({
     queryKey: ["/api/admin/analytics/candidates-timeline"],
+    queryFn: () => adminFetch("/api/admin/analytics/candidates-timeline"),
   });
 
   const { data: assessmentStats, isLoading: assessmentLoading } = useQuery<any>({
     queryKey: ["/api/admin/analytics/assessment-stats"],
+    queryFn: () => adminFetch("/api/admin/analytics/assessment-stats"),
   });
 
   const { data: referralData, isLoading: referralLoading } = useQuery<any>({
     queryKey: ["/api/admin/analytics/referral-links"],
+    queryFn: () => adminFetch("/api/admin/analytics/referral-links"),
   });
 
   const { data: orgData, isLoading: orgLoading } = useQuery<any>({
     queryKey: ["/api/admin/analytics/organizations"],
+    queryFn: () => adminFetch("/api/admin/analytics/organizations"),
   });
 
   const { data: activityData, isLoading: activityLoading } = useQuery<any>({
     queryKey: ["/api/admin/analytics/recent-activity"],
+    queryFn: () => adminFetch("/api/admin/analytics/recent-activity"),
   });
 
   const overview = platform?.overview || {};

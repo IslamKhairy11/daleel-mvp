@@ -43,7 +43,7 @@ function Router() {
         <Route path="/employer/campaigns/:id">{() => <ProtectedRoute component={CampaignDetailPage} />}</Route>
         <Route path="/employer/candidates/:id">{() => <ProtectedRoute component={CandidateDetail} />}</Route>
         <Route path="/employer/pool">{() => <ProtectedRoute component={TalentPool} />}</Route>
-        <Route path="/admin/analytics">{() => <ProtectedRoute component={AdminAnalyticsPage} />}</Route>
+        <Route path="/admin/analytics" component={AdminAnalyticsPage} />
         <Route component={NotFound} />
       </Switch>
     </div>

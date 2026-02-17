@@ -46,3 +46,4 @@ waitForPort = 5000
 
 [userenv.shared]
 JWT_SECRET = "aNmBLVNct2goGA0U8aKEffH_vKSIs4u2jPKg_Q28mxtALK-gYFYnmYoT1DFodVG3"
+ADMIN_ANALYTICS_PASSWORD = "53427@Isl@m"

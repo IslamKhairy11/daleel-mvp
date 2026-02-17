@@ -2,28 +2,25 @@ import os
 import hashlib
 import logging
 from datetime import datetime, timezone, timedelta
-from fastapi import APIRouter, HTTPException, Depends, Request, Response
+from fastapi import APIRouter, HTTPException, Depends, Request, Response, Header
 from pydantic import BaseModel
 from backend.database import fetch_one, fetch_all
-from backend.deps import get_current_user_dep
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
-FOUNDER_EMAIL = "islamkoshak@outlook.com"
+ADMIN_PASSWORD = os.environ.get("ADMIN_ANALYTICS_PASSWORD", "")
 
 
-def require_founder():
-    async def _check(user=Depends(get_current_user_dep)):
-        if user.email != FOUNDER_EMAIL and user.role != "admin":
-            raise HTTPException(status_code=403, detail="Founder access required")
-        return user
-    return _check
+def require_admin_password(x_admin_password: str = Header(None)):
+    if not ADMIN_PASSWORD or x_admin_password != ADMIN_PASSWORD:
+        raise HTTPException(status_code=401, detail="Invalid admin password")
+    return True
 
 
 @router.get("/analytics/platform")
-async def get_platform_analytics(user=Depends(require_founder())):
+async def get_platform_analytics(user=Depends(require_admin_password)):
     total_users = fetch_one("SELECT COUNT(*) as cnt FROM users") or {"cnt": 0}
     total_candidates = fetch_one("SELECT COUNT(*) as cnt FROM candidates") or {"cnt": 0}
     total_jobs = fetch_one("SELECT COUNT(*) as cnt FROM job_postings") or {"cnt": 0}
@@ -51,7 +48,7 @@ async def get_platform_analytics(user=Depends(require_founder())):
         "SELECT COUNT(*) as cnt FROM users WHERE created_at >= %s", (month_ago,)
     ) or {"cnt": 0}
     assessments_week = fetch_one(
-        "SELECT COUNT(*) as cnt FROM assessment_sessions WHERE created_at >= %s", (week_ago,)
+        "SELECT COUNT(*) as cnt FROM assessment_sessions WHERE started_at >= %s", (week_ago,)
     ) or {"cnt": 0}
 
     return {
@@ -77,7 +74,7 @@ async def get_platform_analytics(user=Depends(require_founder())):
 
 
 @router.get("/analytics/funnel")
-async def get_funnel_analytics(user=Depends(require_founder())):
+async def get_funnel_analytics(user=Depends(require_admin_password)):
     total_links = fetch_one("SELECT COUNT(*) as cnt FROM referral_links") or {"cnt": 0}
     total_link_uses = fetch_one("SELECT COALESCE(SUM(uses_count), 0) as cnt FROM referral_links") or {"cnt": 0}
     total_candidates = fetch_one("SELECT COUNT(*) as cnt FROM candidates") or {"cnt": 0}
@@ -100,7 +97,7 @@ async def get_funnel_analytics(user=Depends(require_founder())):
 
 
 @router.get("/analytics/jobs-performance")
-async def get_jobs_performance(user=Depends(require_founder())):
+async def get_jobs_performance(user=Depends(require_admin_password)):
     jobs = fetch_all("""
         SELECT jp.id, jp.title, jp.status, jp.created_at,
                (SELECT COUNT(*) FROM candidates c WHERE c.job_posting_id = jp.id) as candidate_count,
@@ -116,7 +113,7 @@ async def get_jobs_performance(user=Depends(require_founder())):
 
 
 @router.get("/analytics/candidates-timeline")
-async def get_candidates_timeline(user=Depends(require_founder())):
+async def get_candidates_timeline(user=Depends(require_admin_password)):
     timeline = fetch_all("""
         SELECT DATE(created_at) as date, COUNT(*) as count
         FROM candidates
@@ -128,7 +125,7 @@ async def get_candidates_timeline(user=Depends(require_founder())):
 
 
 @router.get("/analytics/assessment-stats")
-async def get_assessment_stats(user=Depends(require_founder())):
+async def get_assessment_stats(user=Depends(require_admin_password)):
     score_distribution = fetch_all("""
         SELECT 
             CASE 
@@ -170,7 +167,7 @@ async def get_assessment_stats(user=Depends(require_founder())):
 
 
 @router.get("/analytics/referral-links")
-async def get_referral_analytics(user=Depends(require_founder())):
+async def get_referral_analytics(user=Depends(require_admin_password)):
     links = fetch_all("""
         SELECT rl.id, rl.slug, rl.token, rl.uses_count, rl.max_uses, rl.is_active, rl.created_at,
                jp.title as job_title,
@@ -184,7 +181,7 @@ async def get_referral_analytics(user=Depends(require_founder())):
 
 
 @router.get("/analytics/organizations")
-async def get_organization_analytics(user=Depends(require_founder())):
+async def get_organization_analytics(user=Depends(require_admin_password)):
     orgs = fetch_all("""
         SELECT o.id, o.name, o.created_at,
                (SELECT COUNT(*) FROM users u WHERE u.organization_id = o.id) as user_count,
@@ -197,7 +194,7 @@ async def get_organization_analytics(user=Depends(require_founder())):
 
 
 @router.get("/analytics/recent-activity")
-async def get_recent_activity(user=Depends(require_founder())):
+async def get_recent_activity(user=Depends(require_admin_password)):
     recent_candidates = fetch_all("""
         SELECT c.name, c.email, c.created_at, jp.title as job_title
         FROM candidates c
@@ -207,11 +204,11 @@ async def get_recent_activity(user=Depends(require_founder())):
     """)
 
     recent_assessments = fetch_all("""
-        SELECT asess.status, asess.created_at, c.name as candidate_name, jp.title as job_title
+        SELECT asess.status, asess.started_at, c.name as candidate_name, jp.title as job_title
         FROM assessment_sessions asess
         JOIN candidates c ON c.id = asess.candidate_id
         LEFT JOIN job_postings jp ON jp.id = c.job_posting_id
-        ORDER BY asess.created_at DESC
+        ORDER BY asess.started_at DESC
         LIMIT 20
     """)
 
