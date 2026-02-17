@@ -567,7 +567,7 @@ async def get_career_report(candidate_id: str):
         (candidate_id,)
     )
     if existing:
-        report_data = existing.get("justification_report")
+        report_data = existing.get("justification_json") or existing.get("justification_text")
         if isinstance(report_data, str):
             try:
                 report_data = json.loads(report_data)
@@ -636,7 +636,7 @@ async def get_career_report(candidate_id: str):
         raise HTTPException(status_code=500, detail="Failed to generate career report")
 
     execute_returning(
-        """INSERT INTO ai_reports (candidate_id, job_posting_id, report_type, justification_report, model_used)
+        """INSERT INTO ai_reports (candidate_id, job_posting_id, report_type, justification_json, model_used)
            VALUES (%s, %s, 'career_development', %s, 'gpt-4o-mini')
            RETURNING id""",
         (candidate_id, candidate.get("job_posting_id"), json.dumps(report))
@@ -655,7 +655,7 @@ async def get_career_report_pdf(candidate_id: str):
     if not existing:
         raise HTTPException(status_code=404, detail="Career report not found. Generate it first.")
 
-    report_data = existing.get("justification_report")
+    report_data = existing.get("justification_json") or existing.get("justification_text")
     if isinstance(report_data, str):
         try:
             report_data = json.loads(report_data)
