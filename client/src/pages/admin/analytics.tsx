@@ -1,377 +1,285 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { 
-  BarChart3, Users, MousePointer, Eye, 
-  LogIn, LogOut, Calendar, ArrowUpRight, ArrowDownRight,
-  Loader2, RefreshCw
+import {
+  BarChart3, Users, Briefcase, FileCheck, Link2, Brain, Building2,
+  TrendingUp, Activity, Target, ArrowUpRight, ArrowDownRight,
+  RefreshCw, ArrowLeft, Zap, CheckCircle2, Clock, AlertCircle,
+  Globe, Layers, BarChart2, PieChart as PieChartIcon
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, LineChart, Line
+  PieChart, Pie, Cell, LineChart, Line, AreaChart, Area, FunnelChart, Funnel,
+  LabelList
 } from "recharts";
 
-const COLORS = ["#0d9488", "#14b8a6", "#2dd4bf", "#5eead4", "#99f6e4", "#ccfbf1"];
+const COLORS = ["#0d9488", "#14b8a6", "#2dd4bf", "#5eead4", "#f59e0b", "#ef4444", "#8b5cf6"];
+const GRADIENT_COLORS = [
+  { start: "#0d9488", end: "#14b8a6" },
+  { start: "#f59e0b", end: "#fbbf24" },
+  { start: "#3b82f6", end: "#60a5fa" },
+  { start: "#8b5cf6", end: "#a78bfa" },
+];
 
-type AnalyticsSummary = {
-  totalSessions: number;
-  totalPageViews: number;
-  totalEvents: number;
-  uniqueVisitors: number;
-  topPages: { path: string; views: number }[];
-  topEvents: { eventType: string; elementId: string; count: number }[];
-};
-
-type PageView = {
-  id: number;
-  sessionId: string;
-  path: string;
-  title: string | null;
-  viewedAt: string;
-  duration: number | null;
-  scrollDepth: number | null;
-};
-
-type EventRecord = {
-  id: number;
-  sessionId: string;
-  eventType: string;
-  eventCategory: string | null;
-  elementId: string | null;
-  elementText: string | null;
-  elementPath: string | null;
-  path: string | null;
-  createdAt: string;
-};
-
-function AdminLogin({ onLogin }: { onLogin: () => void }) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const { toast } = useToast();
-
-  const loginMutation = useMutation({
-    mutationFn: async (data: { email: string; password: string }) => {
-      return apiRequest("POST", "/api/admin/login", data);
-    },
-    onSuccess: () => {
-      toast({ title: "Login successful" });
-      onLogin();
-    },
-    onError: () => {
-      toast({ title: "Login failed", description: "Invalid credentials", variant: "destructive" });
-    },
-  });
-
-  const setupMutation = useMutation({
-    mutationFn: async (data: { email: string; password: string; name: string }) => {
-      return apiRequest("POST", "/api/admin/setup", data);
-    },
-    onSuccess: () => {
-      toast({ title: "Admin account created", description: "You can now login" });
-    },
-    onError: (error: any) => {
-      toast({ title: "Setup failed", description: error.message, variant: "destructive" });
-    },
-  });
-
-  return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BarChart3 className="h-5 w-5 text-teal-600" />
-            Analytics Admin Portal
-          </CardTitle>
-          <CardDescription>Sign in to view site analytics</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@daleel.ai"
-              data-testid="input-admin-email"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password"
-              data-testid="input-admin-password"
-            />
-          </div>
-          <div className="flex gap-2">
-            <Button 
-              className="flex-1 bg-teal-600 hover:bg-teal-700"
-              onClick={() => loginMutation.mutate({ email, password })}
-              disabled={loginMutation.isPending}
-              data-testid="button-admin-login"
-            >
-              {loginMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4 mr-2" />}
-              Sign In
-            </Button>
-            <Button 
-              variant="outline"
-              onClick={() => setupMutation.mutate({ email, password, name: "Admin" })}
-              disabled={setupMutation.isPending}
-              data-testid="button-admin-setup"
-            >
-              {setupMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Setup"}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-function StatCard({ 
-  title, value, icon: Icon, change, loading 
-}: { 
-  title: string; 
+function StatCard({
+  title, value, icon: Icon, subtitle, color = "teal", loading
+}: {
+  title: string;
   value: number | string;
   icon: any;
-  change?: number;
+  subtitle?: string;
+  color?: string;
   loading?: boolean;
 }) {
+  const colorClasses: Record<string, { bg: string; icon: string }> = {
+    teal: { bg: "bg-teal-50", icon: "text-teal-600" },
+    blue: { bg: "bg-blue-50", icon: "text-blue-600" },
+    amber: { bg: "bg-amber-50", icon: "text-amber-600" },
+    purple: { bg: "bg-purple-50", icon: "text-purple-600" },
+    emerald: { bg: "bg-emerald-50", icon: "text-emerald-600" },
+    red: { bg: "bg-red-50", icon: "text-red-600" },
+  };
+  const c = colorClasses[color] || colorClasses.teal;
+
   return (
-    <Card>
+    <Card className="border-0 shadow-sm hover:shadow-md transition-shadow">
       <CardContent className="pt-6">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-gray-500">{title}</p>
+            <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">{title}</p>
             {loading ? (
-              <Skeleton className="h-8 w-24 mt-1" />
+              <Skeleton className="h-8 w-20 mt-1" />
             ) : (
-              <p className="text-2xl font-bold text-gray-900">{value}</p>
+              <p className="text-2xl font-bold text-slate-900 mt-1">{typeof value === 'number' ? value.toLocaleString() : value}</p>
             )}
+            {subtitle && <p className="text-xs text-slate-400 mt-1">{subtitle}</p>}
           </div>
-          <div className="h-12 w-12 rounded-full bg-teal-100 flex items-center justify-center">
-            <Icon className="h-6 w-6 text-teal-600" />
+          <div className={`h-11 w-11 rounded-xl ${c.bg} flex items-center justify-center`}>
+            <Icon className={`h-5 w-5 ${c.icon}`} />
           </div>
         </div>
-        {change !== undefined && (
-          <div className="flex items-center mt-2 text-sm">
-            {change >= 0 ? (
-              <ArrowUpRight className="h-4 w-4 text-green-500" />
-            ) : (
-              <ArrowDownRight className="h-4 w-4 text-red-500" />
-            )}
-            <span className={change >= 0 ? "text-green-600" : "text-red-600"}>
-              {Math.abs(change)}% from last period
-            </span>
-          </div>
-        )}
       </CardContent>
     </Card>
   );
 }
 
+export default function AdminAnalyticsPage() {
+  const [, setLocation] = useLocation();
+  const token = localStorage.getItem("daleel_token");
+
+  if (!token) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <Card className="w-full max-w-md border-0 shadow-lg">
+          <CardContent className="text-center py-12">
+            <BarChart3 className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+            <h2 className="text-lg font-bold text-slate-900 mb-2">Admin Access Required</h2>
+            <p className="text-sm text-slate-500 mb-6">Please log in to access the analytics dashboard</p>
+            <Button
+              className="bg-gradient-to-r from-teal-600 to-emerald-600"
+              onClick={() => setLocation("/login")}
+            >
+              Go to Login
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return <AnalyticsDashboard />;
+}
+
 function AnalyticsDashboard() {
-  const [dateRange, setDateRange] = useState<"7d" | "30d" | "90d">("30d");
-  const { toast } = useToast();
+  const [, setLocation] = useLocation();
 
-  const getDateRange = () => {
-    const end = new Date();
-    const start = new Date();
-    if (dateRange === "7d") start.setDate(end.getDate() - 7);
-    else if (dateRange === "30d") start.setDate(end.getDate() - 30);
-    else start.setDate(end.getDate() - 90);
-    return { startDate: start.toISOString(), endDate: end.toISOString() };
-  };
-
-  const { startDate, endDate } = getDateRange();
-
-  const { data: summary, isLoading: summaryLoading, refetch: refetchSummary } = useQuery<AnalyticsSummary>({
-    queryKey: ["/api/admin/analytics/summary", startDate, endDate],
-    queryFn: async () => {
-      const res = await fetch(`/api/admin/analytics/summary?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`, {
-        credentials: "include"
-      });
-      if (!res.ok) throw new Error("Failed to fetch summary");
-      return res.json();
-    }
+  const { data: platform, isLoading: platformLoading, refetch: refetchPlatform } = useQuery<any>({
+    queryKey: ["/api/admin/analytics/platform"],
   });
 
-  const { data: pageViews, isLoading: pageViewsLoading } = useQuery<PageView[]>({
-    queryKey: ["/api/admin/analytics/pageviews", startDate, endDate],
-    queryFn: async () => {
-      const res = await fetch(`/api/admin/analytics/pageviews?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`, {
-        credentials: "include"
-      });
-      if (!res.ok) throw new Error("Failed to fetch page views");
-      return res.json();
-    }
+  const { data: funnel, isLoading: funnelLoading } = useQuery<any>({
+    queryKey: ["/api/admin/analytics/funnel"],
   });
 
-  const { data: events, isLoading: eventsLoading } = useQuery<EventRecord[]>({
-    queryKey: ["/api/admin/analytics/events", startDate, endDate],
-    queryFn: async () => {
-      const res = await fetch(`/api/admin/analytics/events?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`, {
-        credentials: "include"
-      });
-      if (!res.ok) throw new Error("Failed to fetch events");
-      return res.json();
-    }
+  const { data: jobsPerf, isLoading: jobsLoading } = useQuery<any>({
+    queryKey: ["/api/admin/analytics/jobs-performance"],
   });
 
-  const logoutMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/admin/logout"),
-    onSuccess: () => {
-      window.location.reload();
-    },
+  const { data: timeline, isLoading: timelineLoading } = useQuery<any>({
+    queryKey: ["/api/admin/analytics/candidates-timeline"],
   });
 
-  const topPagesData = summary?.topPages?.map(p => ({
-    name: p.path.length > 20 ? p.path.substring(0, 20) + "..." : p.path,
-    views: p.views,
-    fullPath: p.path,
-  })) || [];
+  const { data: assessmentStats, isLoading: assessmentLoading } = useQuery<any>({
+    queryKey: ["/api/admin/analytics/assessment-stats"],
+  });
 
-  const eventsByType = events?.reduce((acc, e) => {
-    acc[e.eventType] = (acc[e.eventType] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>) || {};
+  const { data: referralData, isLoading: referralLoading } = useQuery<any>({
+    queryKey: ["/api/admin/analytics/referral-links"],
+  });
 
-  const eventTypeData = Object.entries(eventsByType).map(([name, value]) => ({ name, value }));
+  const { data: orgData, isLoading: orgLoading } = useQuery<any>({
+    queryKey: ["/api/admin/analytics/organizations"],
+  });
+
+  const { data: activityData, isLoading: activityLoading } = useQuery<any>({
+    queryKey: ["/api/admin/analytics/recent-activity"],
+  });
+
+  const overview = platform?.overview || {};
+  const growth = platform?.growth || {};
+  const funnelData = funnel?.funnel || [];
+  const jobs = jobsPerf?.jobs || [];
+  const timelineData = (timeline?.timeline || []).map((t: any) => ({
+    date: new Date(t.date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+    count: t.count,
+  }));
+  const scoreDistribution = assessmentStats?.score_distribution || [];
+  const dimAverages = assessmentStats?.dimension_averages || {};
+  const completionRate = assessmentStats?.completion_rate || {};
+  const referralLinks = referralData?.links || [];
+  const orgs = orgData?.organizations || [];
+  const recentCandidates = activityData?.recent_candidates || [];
+  const recentAssessments = activityData?.recent_assessments || [];
+
+  const completionPct = completionRate.total > 0
+    ? Math.round((completionRate.completed / completionRate.total) * 100)
+    : 0;
+
+  const dimensionData = [
+    { name: "Technical", value: Number(dimAverages.avg_technical) || 0 },
+    { name: "Cognitive", value: Number(dimAverages.avg_cognitive) || 0 },
+    { name: "Behavioral", value: Number(dimAverages.avg_behavioral) || 0 },
+    { name: "Experience", value: Number(dimAverages.avg_experience) || 0 },
+  ];
+
+  const assessmentStatusData = [
+    { name: "Completed", value: completionRate.completed || 0 },
+    { name: "In Progress", value: completionRate.in_progress || 0 },
+    { name: "Abandoned", value: completionRate.abandoned || 0 },
+  ].filter(d => d.value > 0);
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
+    <div className="min-h-screen bg-slate-50">
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <BarChart3 className="h-6 w-6 text-teal-600" />
-            <h1 className="text-xl font-bold text-gray-900">Daleel.ai Analytics</h1>
-          </div>
           <div className="flex items-center gap-4">
-            <div className="flex gap-1 bg-gray-100 p-1 rounded-lg">
-              {(["7d", "30d", "90d"] as const).map((range) => (
-                <button
-                  key={range}
-                  onClick={() => setDateRange(range)}
-                  className={`px-3 py-1 text-sm rounded-md transition-colors ${
-                    dateRange === range
-                      ? "bg-white text-teal-600 shadow-sm"
-                      : "text-gray-600 hover:text-gray-900"
-                  }`}
-                  data-testid={`button-range-${range}`}
-                >
-                  {range === "7d" ? "7 Days" : range === "30d" ? "30 Days" : "90 Days"}
-                </button>
-              ))}
-            </div>
-            <Button variant="outline" size="sm" onClick={() => refetchSummary()} data-testid="button-refresh">
-              <RefreshCw className="h-4 w-4" />
+            <Button variant="ghost" size="sm" onClick={() => setLocation("/employer/dashboard")}>
+              <ArrowLeft className="w-4 h-4 mr-1" /> Dashboard
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => logoutMutation.mutate()} data-testid="button-admin-logout">
-              <LogOut className="h-4 w-4" />
+            <div className="h-6 w-px bg-slate-200" />
+            <div className="flex items-center gap-2">
+              <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-teal-600 to-emerald-600 flex items-center justify-center">
+                <BarChart3 className="h-4 w-4 text-white" />
+              </div>
+              <div>
+                <h1 className="text-lg font-bold text-slate-900">Daleel.ai Analytics</h1>
+                <p className="text-xs text-slate-400">Founder Dashboard</p>
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="text-xs text-teal-600 border-teal-200 bg-teal-50">
+              <Globe className="w-3 h-3 mr-1" /> Live Data
+            </Badge>
+            <Button variant="outline" size="sm" onClick={() => refetchPlatform()}>
+              <RefreshCw className="w-4 h-4" />
             </Button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <StatCard
-            title="Total Sessions"
-            value={summary?.totalSessions.toLocaleString() || 0}
-            icon={Users}
-            loading={summaryLoading}
-          />
-          <StatCard
-            title="Page Views"
-            value={summary?.totalPageViews.toLocaleString() || 0}
-            icon={Eye}
-            loading={summaryLoading}
-          />
-          <StatCard
-            title="Total Events"
-            value={summary?.totalEvents.toLocaleString() || 0}
-            icon={MousePointer}
-            loading={summaryLoading}
-          />
-          <StatCard
-            title="Unique Visitors"
-            value={summary?.uniqueVisitors.toLocaleString() || 0}
-            icon={Calendar}
-            loading={summaryLoading}
-          />
+      <main className="max-w-7xl mx-auto px-4 py-8 space-y-8">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+          <StatCard title="Organizations" value={overview.total_organizations || 0} icon={Building2} color="purple" loading={platformLoading} />
+          <StatCard title="Team Members" value={overview.total_users || 0} icon={Users} subtitle={`+${growth.new_users_week || 0} this week`} color="blue" loading={platformLoading} />
+          <StatCard title="Candidates" value={overview.total_candidates || 0} icon={Target} subtitle={`+${growth.new_candidates_week || 0} this week`} color="teal" loading={platformLoading} />
+          <StatCard title="Job Postings" value={overview.total_jobs || 0} icon={Briefcase} color="amber" loading={platformLoading} />
+          <StatCard title="Campaigns" value={overview.total_campaigns || 0} icon={Layers} color="emerald" loading={platformLoading} />
         </div>
 
-        <Tabs defaultValue="overview" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
-            <TabsTrigger value="pageviews" data-testid="tab-pageviews">Page Views</TabsTrigger>
-            <TabsTrigger value="events" data-testid="tab-events">Events</TabsTrigger>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <StatCard title="Assessments" value={overview.total_assessments || 0} icon={FileCheck} subtitle={`${completionPct}% completion rate`} color="blue" loading={platformLoading} />
+          <StatCard title="Completed" value={overview.completed_assessments || 0} icon={CheckCircle2} color="emerald" loading={platformLoading} />
+          <StatCard title="Referral Links" value={overview.total_referral_links || 0} icon={Link2} color="purple" loading={platformLoading} />
+          <StatCard title="AI Reports" value={overview.total_reports || 0} icon={Brain} color="amber" loading={platformLoading} />
+        </div>
+
+        <Tabs defaultValue="overview" className="space-y-6">
+          <TabsList className="bg-white border border-slate-200 p-1 shadow-sm">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="funnel">Conversion Funnel</TabsTrigger>
+            <TabsTrigger value="jobs">Job Performance</TabsTrigger>
+            <TabsTrigger value="assessments">Assessments</TabsTrigger>
+            <TabsTrigger value="referrals">Referral Links</TabsTrigger>
+            <TabsTrigger value="activity">Activity Feed</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="overview" className="space-y-4">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <Card>
+          <TabsContent value="overview" className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="border-0 shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-lg">Top Pages</CardTitle>
-                  <CardDescription>Most visited pages in selected period</CardDescription>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-teal-600" />
+                    Candidate Growth (90 days)
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {summaryLoading ? (
+                  {timelineLoading ? (
                     <Skeleton className="h-64 w-full" />
-                  ) : topPagesData.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={topPagesData} layout="vertical">
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis type="number" />
-                        <YAxis dataKey="name" type="category" width={100} tick={{ fontSize: 12 }} />
-                        <Tooltip 
-                          formatter={(value: number) => [value, "Views"]}
-                          labelFormatter={(label, payload) => payload[0]?.payload?.fullPath || label}
-                        />
-                        <Bar dataKey="views" fill="#0d9488" radius={[0, 4, 4, 0]} />
-                      </BarChart>
+                  ) : timelineData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={280}>
+                      <AreaChart data={timelineData}>
+                        <defs>
+                          <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#0d9488" stopOpacity={0.3} />
+                            <stop offset="95%" stopColor="#0d9488" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                        <XAxis dataKey="date" tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                        <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                        <Tooltip />
+                        <Area type="monotone" dataKey="count" stroke="#0d9488" fill="url(#colorCount)" strokeWidth={2} />
+                      </AreaChart>
                     </ResponsiveContainer>
                   ) : (
-                    <p className="text-gray-500 text-center py-12">No page views recorded yet</p>
+                    <div className="flex items-center justify-center h-64 text-slate-400 text-sm">No data yet</div>
                   )}
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="border-0 shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-lg">Events by Type</CardTitle>
-                  <CardDescription>Distribution of tracked events</CardDescription>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <PieChartIcon className="w-4 h-4 text-blue-600" />
+                    Assessment Status
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {eventsLoading ? (
+                  {assessmentLoading ? (
                     <Skeleton className="h-64 w-full" />
-                  ) : eventTypeData.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={300}>
+                  ) : assessmentStatusData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={280}>
                       <PieChart>
                         <Pie
-                          data={eventTypeData}
+                          data={assessmentStatusData}
                           cx="50%"
                           cy="50%"
-                          labelLine={false}
-                          label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                          innerRadius={60}
                           outerRadius={100}
                           fill="#8884d8"
+                          paddingAngle={3}
                           dataKey="value"
+                          label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
                         >
-                          {eventTypeData.map((_, index) => (
+                          {assessmentStatusData.map((_, index) => (
                             <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                           ))}
                         </Pie>
@@ -379,145 +287,256 @@ function AnalyticsDashboard() {
                       </PieChart>
                     </ResponsiveContainer>
                   ) : (
-                    <p className="text-gray-500 text-center py-12">No events recorded yet</p>
+                    <div className="flex items-center justify-center h-64 text-slate-400 text-sm">No assessments yet</div>
                   )}
                 </CardContent>
               </Card>
             </div>
 
-            <Card>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="border-0 shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <BarChart2 className="w-4 h-4 text-purple-600" />
+                    Average Dimension Scores
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {assessmentLoading ? (
+                    <Skeleton className="h-64 w-full" />
+                  ) : dimensionData.some(d => d.value > 0) ? (
+                    <ResponsiveContainer width="100%" height={280}>
+                      <BarChart data={dimensionData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                        <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#94a3b8" />
+                        <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                        <Tooltip formatter={(value: number) => [`${value}%`, "Average"]} />
+                        <Bar dataKey="value" radius={[8, 8, 0, 0]}>
+                          {dimensionData.map((_, index) => (
+                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="flex items-center justify-center h-64 text-slate-400 text-sm">No scored candidates yet</div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="border-0 shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Target className="w-4 h-4 text-amber-600" />
+                    Score Distribution
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {assessmentLoading ? (
+                    <Skeleton className="h-64 w-full" />
+                  ) : scoreDistribution.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={280}>
+                      <BarChart data={scoreDistribution} layout="vertical">
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                        <XAxis type="number" tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                        <YAxis dataKey="range" type="category" width={130} tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                        <Tooltip formatter={(value: number) => [value, "Candidates"]} />
+                        <Bar dataKey="count" fill="#14b8a6" radius={[0, 8, 8, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="flex items-center justify-center h-64 text-slate-400 text-sm">No scored candidates yet</div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card className="border-0 shadow-sm">
               <CardHeader>
-                <CardTitle className="text-lg">Top Button Clicks</CardTitle>
-                <CardDescription>Most clicked elements on the site</CardDescription>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-purple-600" />
+                  Organizations
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                {summaryLoading ? (
-                  <Skeleton className="h-48 w-full" />
-                ) : summary?.topEvents && summary.topEvents.length > 0 ? (
+                {orgLoading ? (
+                  <Skeleton className="h-32 w-full" />
+                ) : orgs.length > 0 ? (
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Element</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead className="text-right">Clicks</TableHead>
+                        <TableHead>Organization</TableHead>
+                        <TableHead className="text-center">Team Members</TableHead>
+                        <TableHead className="text-center">Job Posts</TableHead>
+                        <TableHead className="text-center">Campaigns</TableHead>
+                        <TableHead>Created</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {summary.topEvents.slice(0, 10).map((event, i) => (
-                        <TableRow key={i}>
-                          <TableCell className="font-medium">
-                            <code className="text-xs bg-gray-100 px-2 py-1 rounded">
-                              {event.elementId || "unknown"}
-                            </code>
+                      {orgs.map((org: any) => (
+                        <TableRow key={org.id}>
+                          <TableCell className="font-medium">{org.name}</TableCell>
+                          <TableCell className="text-center">{org.user_count}</TableCell>
+                          <TableCell className="text-center">{org.job_count}</TableCell>
+                          <TableCell className="text-center">{org.campaign_count}</TableCell>
+                          <TableCell className="text-slate-500 text-sm">
+                            {new Date(org.created_at).toLocaleDateString()}
                           </TableCell>
-                          <TableCell>
-                            <Badge variant="secondary">{event.eventType}</Badge>
-                          </TableCell>
-                          <TableCell className="text-right">{event.count}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
                   </Table>
                 ) : (
-                  <p className="text-gray-500 text-center py-8">No click events recorded yet</p>
+                  <p className="text-slate-400 text-center py-8">No organizations yet</p>
                 )}
               </CardContent>
             </Card>
           </TabsContent>
 
-          <TabsContent value="pageviews">
-            <Card>
+          <TabsContent value="funnel" className="space-y-6">
+            <Card className="border-0 shadow-sm">
               <CardHeader>
-                <CardTitle className="text-lg">Page View Log</CardTitle>
-                <CardDescription>Recent page views with details</CardDescription>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-teal-600" />
+                  Marketing & Conversion Funnel
+                </CardTitle>
+                <CardDescription>End-to-end candidate journey from link creation to AI report</CardDescription>
               </CardHeader>
               <CardContent>
-                {pageViewsLoading ? (
+                {funnelLoading ? (
                   <Skeleton className="h-96 w-full" />
-                ) : pageViews && pageViews.length > 0 ? (
-                  <div className="overflow-x-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Path</TableHead>
-                          <TableHead>Title</TableHead>
-                          <TableHead>Session</TableHead>
-                          <TableHead>Duration</TableHead>
-                          <TableHead>Scroll</TableHead>
-                          <TableHead>Time</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {pageViews.slice(0, 50).map((pv) => (
-                          <TableRow key={pv.id}>
-                            <TableCell className="font-medium">{pv.path}</TableCell>
-                            <TableCell className="max-w-xs truncate">{pv.title || "-"}</TableCell>
-                            <TableCell>
-                              <code className="text-xs bg-gray-100 px-2 py-1 rounded">
-                                {pv.sessionId.substring(0, 8)}...
-                              </code>
-                            </TableCell>
-                            <TableCell>{pv.duration ? `${pv.duration}s` : "-"}</TableCell>
-                            <TableCell>{pv.scrollDepth ? `${pv.scrollDepth}%` : "-"}</TableCell>
-                            <TableCell className="text-gray-500 text-sm">
-                              {new Date(pv.viewedAt).toLocaleString()}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                ) : funnelData.length > 0 ? (
+                  <div className="space-y-3">
+                    {funnelData.map((step: any, i: number) => {
+                      const maxCount = Math.max(...funnelData.map((s: any) => s.count), 1);
+                      const width = Math.max((step.count / maxCount) * 100, 8);
+                      const prevCount = i > 0 ? funnelData[i - 1].count : step.count;
+                      const conversionRate = prevCount > 0 ? ((step.count / prevCount) * 100).toFixed(1) : "100";
+                      return (
+                        <div key={step.stage} className="flex items-center gap-4">
+                          <div className="w-44 text-right">
+                            <p className="text-sm font-medium text-slate-700">{step.stage}</p>
+                            {i > 0 && (
+                              <p className="text-xs text-slate-400">{conversionRate}% from prev</p>
+                            )}
+                          </div>
+                          <div className="flex-1">
+                            <div className="relative h-10 bg-slate-100 rounded-lg overflow-hidden">
+                              <div
+                                className="h-full rounded-lg flex items-center px-3 transition-all duration-500"
+                                style={{
+                                  width: `${width}%`,
+                                  background: `linear-gradient(135deg, ${COLORS[i % COLORS.length]}, ${COLORS[(i + 1) % COLORS.length]})`,
+                                }}
+                              >
+                                <span className="text-white text-sm font-bold">{step.count.toLocaleString()}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
-                  <p className="text-gray-500 text-center py-12">No page views recorded yet</p>
+                  <div className="text-center py-12 text-slate-400">No funnel data available yet</div>
                 )}
               </CardContent>
             </Card>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {funnelData.length >= 3 && (
+                <>
+                  <Card className="border-0 shadow-sm">
+                    <CardContent className="pt-6 text-center">
+                      <p className="text-xs text-slate-500 uppercase tracking-wide mb-1">Link → Registration</p>
+                      <p className="text-3xl font-bold text-teal-600">
+                        {funnelData[1]?.count > 0
+                          ? ((funnelData[2]?.count / funnelData[1]?.count) * 100).toFixed(1)
+                          : "0"}%
+                      </p>
+                      <p className="text-xs text-slate-400 mt-1">Conversion Rate</p>
+                    </CardContent>
+                  </Card>
+                  <Card className="border-0 shadow-sm">
+                    <CardContent className="pt-6 text-center">
+                      <p className="text-xs text-slate-500 uppercase tracking-wide mb-1">Registration → Assessment</p>
+                      <p className="text-3xl font-bold text-blue-600">
+                        {funnelData[2]?.count > 0
+                          ? ((funnelData[4]?.count / funnelData[2]?.count) * 100).toFixed(1)
+                          : "0"}%
+                      </p>
+                      <p className="text-xs text-slate-400 mt-1">Completion Rate</p>
+                    </CardContent>
+                  </Card>
+                  <Card className="border-0 shadow-sm">
+                    <CardContent className="pt-6 text-center">
+                      <p className="text-xs text-slate-500 uppercase tracking-wide mb-1">Assessment → Report</p>
+                      <p className="text-3xl font-bold text-purple-600">
+                        {funnelData[4]?.count > 0
+                          ? ((funnelData[6]?.count / funnelData[4]?.count) * 100).toFixed(1)
+                          : "0"}%
+                      </p>
+                      <p className="text-xs text-slate-400 mt-1">Report Generation Rate</p>
+                    </CardContent>
+                  </Card>
+                </>
+              )}
+            </div>
           </TabsContent>
 
-          <TabsContent value="events">
-            <Card>
+          <TabsContent value="jobs" className="space-y-6">
+            <Card className="border-0 shadow-sm">
               <CardHeader>
-                <CardTitle className="text-lg">Event Log</CardTitle>
-                <CardDescription>Tracked user interactions</CardDescription>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-amber-600" />
+                  Job Posting Performance
+                </CardTitle>
+                <CardDescription>Detailed metrics for each job posting</CardDescription>
               </CardHeader>
               <CardContent>
-                {eventsLoading ? (
-                  <Skeleton className="h-96 w-full" />
-                ) : events && events.length > 0 ? (
+                {jobsLoading ? (
+                  <Skeleton className="h-64 w-full" />
+                ) : jobs.length > 0 ? (
                   <div className="overflow-x-auto">
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Event Type</TableHead>
-                          <TableHead>Category</TableHead>
-                          <TableHead>Element</TableHead>
-                          <TableHead>Text</TableHead>
-                          <TableHead>Page</TableHead>
-                          <TableHead>Time</TableHead>
+                          <TableHead>Job Title</TableHead>
+                          <TableHead className="text-center">Status</TableHead>
+                          <TableHead className="text-center">Links</TableHead>
+                          <TableHead className="text-center">Clicks</TableHead>
+                          <TableHead className="text-center">Candidates</TableHead>
+                          <TableHead className="text-center">Assessed</TableHead>
+                          <TableHead className="text-center">Questions</TableHead>
+                          <TableHead className="text-center">Avg Score</TableHead>
+                          <TableHead>Created</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {events.slice(0, 50).map((event) => (
-                          <TableRow key={event.id}>
-                            <TableCell>
-                              <Badge variant="outline">{event.eventType}</Badge>
+                        {jobs.map((job: any) => (
+                          <TableRow key={job.id}>
+                            <TableCell className="font-medium max-w-xs truncate">{job.title}</TableCell>
+                            <TableCell className="text-center">
+                              <Badge className={job.status === "active" ? "bg-emerald-50 text-emerald-700 border-0" : "bg-slate-100 text-slate-500 border-0"}>
+                                {job.status}
+                              </Badge>
                             </TableCell>
-                            <TableCell>{event.eventCategory || "-"}</TableCell>
-                            <TableCell>
-                              {event.elementId ? (
-                                <code className="text-xs bg-gray-100 px-2 py-1 rounded">
-                                  {event.elementId}
-                                </code>
+                            <TableCell className="text-center">{job.link_count}</TableCell>
+                            <TableCell className="text-center">{job.link_clicks}</TableCell>
+                            <TableCell className="text-center font-medium">{job.candidate_count}</TableCell>
+                            <TableCell className="text-center">{job.completed_assessments}</TableCell>
+                            <TableCell className="text-center">{job.question_count}</TableCell>
+                            <TableCell className="text-center">
+                              {job.avg_score ? (
+                                <span className={`font-bold ${Number(job.avg_score) >= 70 ? "text-emerald-600" : Number(job.avg_score) >= 40 ? "text-amber-600" : "text-red-500"}`}>
+                                  {Number(job.avg_score).toFixed(1)}%
+                                </span>
                               ) : (
-                                "-"
+                                <span className="text-slate-400">—</span>
                               )}
                             </TableCell>
-                            <TableCell className="max-w-xs truncate">
-                              {event.elementText || "-"}
-                            </TableCell>
-                            <TableCell>{event.path || "-"}</TableCell>
-                            <TableCell className="text-gray-500 text-sm">
-                              {new Date(event.createdAt).toLocaleString()}
+                            <TableCell className="text-slate-500 text-sm">
+                              {new Date(job.created_at).toLocaleDateString()}
                             </TableCell>
                           </TableRow>
                         ))}
@@ -525,36 +544,263 @@ function AnalyticsDashboard() {
                     </Table>
                   </div>
                 ) : (
-                  <p className="text-gray-500 text-center py-12">No events recorded yet</p>
+                  <div className="text-center py-12 text-slate-400">No job postings yet</div>
                 )}
               </CardContent>
             </Card>
+
+            {jobs.length > 0 && (
+              <Card className="border-0 shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base">Candidates per Job</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={jobs.slice(0, 10).map((j: any) => ({
+                      name: j.title.length > 25 ? j.title.substring(0, 25) + "..." : j.title,
+                      candidates: j.candidate_count,
+                      assessed: j.completed_assessments,
+                    }))}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                      <XAxis dataKey="name" tick={{ fontSize: 10 }} stroke="#94a3b8" angle={-20} textAnchor="end" height={70} />
+                      <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                      <Tooltip />
+                      <Bar dataKey="candidates" fill="#14b8a6" name="Candidates" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="assessed" fill="#3b82f6" name="Assessed" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="assessments" className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <StatCard title="Total Sessions" value={completionRate.total || 0} icon={FileCheck} color="blue" loading={assessmentLoading} />
+              <StatCard title="Completed" value={completionRate.completed || 0} icon={CheckCircle2} color="emerald" loading={assessmentLoading} />
+              <StatCard title="In Progress" value={completionRate.in_progress || 0} icon={Clock} color="amber" loading={assessmentLoading} />
+              <StatCard title="Abandoned" value={completionRate.abandoned || 0} icon={AlertCircle} color="red" loading={assessmentLoading} />
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="border-0 shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base">Average Scores by Dimension</CardTitle>
+                  <CardDescription>Platform-wide average across all scored candidates</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {dimensionData.map((dim, i) => (
+                      <div key={dim.name}>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-sm font-medium text-slate-700">{dim.name}</span>
+                          <span className="text-sm font-bold" style={{ color: COLORS[i] }}>{dim.value}%</span>
+                        </div>
+                        <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-700"
+                            style={{ width: `${dim.value}%`, backgroundColor: COLORS[i] }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                    {dimAverages.avg_overall && (
+                      <div className="pt-3 border-t border-slate-100">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-semibold text-slate-900">Overall Average</span>
+                          <span className="text-lg font-bold text-teal-600">{dimAverages.avg_overall}%</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-0 shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base">Score Distribution</CardTitle>
+                  <CardDescription>How candidates are distributed across score ranges</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {scoreDistribution.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={280}>
+                      <PieChart>
+                        <Pie
+                          data={scoreDistribution}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={50}
+                          outerRadius={90}
+                          paddingAngle={3}
+                          dataKey="count"
+                          nameKey="range"
+                          label={({ range, percent }) => `${range} (${(percent * 100).toFixed(0)}%)`}
+                        >
+                          {scoreDistribution.map((_: any, index: number) => (
+                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="flex items-center justify-center h-64 text-slate-400 text-sm">No scored candidates yet</div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="referrals" className="space-y-6">
+            <Card className="border-0 shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Link2 className="w-4 h-4 text-purple-600" />
+                  Referral Link Performance
+                </CardTitle>
+                <CardDescription>Track which links are driving the most candidates</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {referralLoading ? (
+                  <Skeleton className="h-64 w-full" />
+                ) : referralLinks.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Job</TableHead>
+                          <TableHead>Link Slug</TableHead>
+                          <TableHead className="text-center">Uses</TableHead>
+                          <TableHead className="text-center">Conversions</TableHead>
+                          <TableHead className="text-center">Conv. Rate</TableHead>
+                          <TableHead className="text-center">Status</TableHead>
+                          <TableHead>Created</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {referralLinks.map((link: any) => {
+                          const convRate = link.uses_count > 0
+                            ? ((link.conversions / link.uses_count) * 100).toFixed(1)
+                            : "0";
+                          return (
+                            <TableRow key={link.id}>
+                              <TableCell className="font-medium max-w-xs truncate">{link.job_title}</TableCell>
+                              <TableCell>
+                                <code className="text-xs bg-slate-100 px-2 py-1 rounded font-mono">
+                                  {link.slug || link.token?.substring(0, 12)}
+                                </code>
+                              </TableCell>
+                              <TableCell className="text-center font-medium">{link.uses_count}</TableCell>
+                              <TableCell className="text-center">{link.conversions}</TableCell>
+                              <TableCell className="text-center">
+                                <span className={`font-bold ${Number(convRate) >= 50 ? "text-emerald-600" : Number(convRate) >= 20 ? "text-amber-600" : "text-slate-400"}`}>
+                                  {convRate}%
+                                </span>
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <Badge className={link.is_active ? "bg-emerald-50 text-emerald-700 border-0" : "bg-red-50 text-red-700 border-0"}>
+                                  {link.is_active ? "Active" : "Inactive"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-slate-500 text-sm">
+                                {new Date(link.created_at).toLocaleDateString()}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                ) : (
+                  <div className="text-center py-12 text-slate-400">No referral links created yet</div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="activity" className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="border-0 shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Users className="w-4 h-4 text-teal-600" />
+                    Recent Candidates
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {activityLoading ? (
+                    <Skeleton className="h-64 w-full" />
+                  ) : recentCandidates.length > 0 ? (
+                    <div className="space-y-3 max-h-96 overflow-y-auto">
+                      {recentCandidates.map((c: any, i: number) => (
+                        <div key={i} className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg">
+                          <div className="h-9 w-9 rounded-full bg-teal-100 flex items-center justify-center shrink-0">
+                            <span className="text-sm font-bold text-teal-700">{(c.name || "?")[0].toUpperCase()}</span>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-slate-900 truncate">{c.name}</p>
+                            <p className="text-xs text-slate-400 truncate">{c.job_title || "Direct apply"}</p>
+                          </div>
+                          <p className="text-xs text-slate-400 shrink-0">
+                            {new Date(c.created_at).toLocaleDateString()}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-12 text-slate-400">No candidates yet</div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="border-0 shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <FileCheck className="w-4 h-4 text-blue-600" />
+                    Recent Assessments
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {activityLoading ? (
+                    <Skeleton className="h-64 w-full" />
+                  ) : recentAssessments.length > 0 ? (
+                    <div className="space-y-3 max-h-96 overflow-y-auto">
+                      {recentAssessments.map((a: any, i: number) => (
+                        <div key={i} className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg">
+                          <div className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 ${
+                            a.status === "completed" ? "bg-emerald-100" : a.status === "in_progress" ? "bg-amber-100" : "bg-slate-100"
+                          }`}>
+                            {a.status === "completed" ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            ) : a.status === "in_progress" ? (
+                              <Clock className="w-4 h-4 text-amber-600" />
+                            ) : (
+                              <AlertCircle className="w-4 h-4 text-slate-400" />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-slate-900 truncate">{a.candidate_name}</p>
+                            <p className="text-xs text-slate-400 truncate">{a.job_title || "Assessment"}</p>
+                          </div>
+                          <Badge className={
+                            a.status === "completed" ? "bg-emerald-50 text-emerald-700 border-0 text-xs" :
+                            a.status === "in_progress" ? "bg-amber-50 text-amber-700 border-0 text-xs" :
+                            "bg-slate-100 text-slate-500 border-0 text-xs"
+                          }>
+                            {a.status}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-12 text-slate-400">No assessments yet</div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
         </Tabs>
       </main>
     </div>
   );
-}
-
-export default function AdminAnalyticsPage() {
-  const { data: authStatus, isLoading } = useQuery<{ authenticated: boolean }>({
-    queryKey: ["/api/admin/me"],
-    retry: false,
-  });
-
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-teal-600" />
-      </div>
-    );
-  }
-
-  if (!authStatus?.authenticated && !isAuthenticated) {
-    return <AdminLogin onLogin={() => setIsAuthenticated(true)} />;
-  }
-
-  return <AnalyticsDashboard />;
 }

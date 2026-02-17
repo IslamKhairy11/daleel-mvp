@@ -8,6 +8,7 @@ from backend.routes.job_routes import router as job_router
 from backend.routes.assessment_routes import router as assessment_router
 from backend.routes.team_routes import router as team_router
 from backend.routes.campaign_routes import router as campaign_router
+from backend.routes.admin_routes import router as admin_router
 
 app = FastAPI(
     title="Daleel.ai - Verified Talent Justification Engine",
@@ -32,6 +33,7 @@ app.include_router(job_router)
 app.include_router(assessment_router)
 app.include_router(team_router)
 app.include_router(campaign_router)
+app.include_router(admin_router)
 
 @app.get("/api/health")
 async def health():
