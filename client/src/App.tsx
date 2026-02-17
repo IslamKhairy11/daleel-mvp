@@ -16,7 +16,6 @@ import CandidateResults from "@/pages/candidate-results";
 import JoinTeam from "@/pages/join-team";
 import CampaignDetailPage from "@/pages/campaign-detail";
 import TalentPool from "@/pages/talent-pool";
-import AdminAnalytics from "@/pages/admin/analytics";
 
 function ProtectedRoute({ component: Component }: { component: () => JSX.Element }) {
   const token = localStorage.getItem("daleel_token");
@@ -43,7 +42,6 @@ function Router() {
         <Route path="/employer/campaigns/:id">{() => <ProtectedRoute component={CampaignDetailPage} />}</Route>
         <Route path="/employer/candidates/:id">{() => <ProtectedRoute component={CandidateDetail} />}</Route>
         <Route path="/employer/pool">{() => <ProtectedRoute component={TalentPool} />}</Route>
-        <Route path="/employer/analytics">{() => <ProtectedRoute component={AdminAnalytics} />}</Route>
         <Route component={NotFound} />
       </Switch>
     </div>
