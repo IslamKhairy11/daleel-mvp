@@ -34,6 +34,7 @@ async def create_candidate(
 
     if cv_file and cv_file.filename:
         ext = os.path.splitext(cv_file.filename)[1]
+        original_filename = cv_file.filename
         filename = f"{candidate['id']}{ext}"
         file_path = os.path.join(UPLOAD_DIR, filename)
 
@@ -41,10 +42,11 @@ async def create_candidate(
         with open(file_path, "wb") as f:
             f.write(content)
 
+        import psycopg2
         from backend.database import execute
         execute(
-            "UPDATE candidates SET raw_cv_url = %s WHERE id = %s",
-            (file_path, str(candidate["id"]))
+            "UPDATE candidates SET raw_cv_url = %s, cv_data = %s, cv_filename = %s WHERE id = %s",
+            (file_path, psycopg2.Binary(content), original_filename, str(candidate["id"]))
         )
 
         try:
