@@ -637,7 +637,7 @@ async def get_career_report(candidate_id: str):
 
     execute_returning(
         """INSERT INTO ai_reports (candidate_id, job_posting_id, report_type, justification_report, model_used)
-           VALUES (%s, %s, 'career_development', %s, 'gpt-5-mini')
+           VALUES (%s, %s, 'career_development', %s, 'gpt-4o-mini')
            RETURNING id""",
         (candidate_id, candidate.get("job_posting_id"), json.dumps(report))
     )

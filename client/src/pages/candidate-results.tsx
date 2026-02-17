@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,8 @@ import {
   Trophy, Target, Brain, TrendingUp, Star,
   CheckCircle2, ArrowRight, Sparkles, Home,
   GraduationCap, Compass, BookOpen, Rocket, Lightbulb, MapPin,
-  Download, FileText, Loader2, Linkedin
+  Download, FileText, Loader2, Linkedin, BarChart3, AlertTriangle,
+  Gauge, Zap, Shield, Eye
 } from "lucide-react";
 
 function RadarChart({ values }: { values: { label: string; value: number }[] }) {
@@ -77,11 +78,26 @@ function RadarChart({ values }: { values: { label: string; value: number }[] }) 
   );
 }
 
+function PercentileBar({ value }: { value: number }) {
+  const color = value >= 75 ? "from-emerald-500 to-teal-500" : value >= 50 ? "from-blue-500 to-indigo-500" : "from-amber-500 to-orange-500";
+  return (
+    <div className="w-full">
+      <div className="flex justify-between items-center mb-1">
+        <span className="text-xs text-slate-400">0th</span>
+        <span className="text-xs text-slate-400">100th</span>
+      </div>
+      <div className="w-full bg-slate-100 rounded-full h-3 relative">
+        <div className={`bg-gradient-to-r ${color} h-3 rounded-full transition-all duration-1000`} style={{ width: `${Math.min(value, 100)}%` }} />
+        <div className="absolute top-1/2 -translate-y-1/2 w-1 h-5 bg-slate-400 rounded-full" style={{ left: `${Math.min(value, 100)}%`, transform: 'translateX(-50%) translateY(-50%)' }} />
+      </div>
+    </div>
+  );
+}
+
 export default function CandidateResults() {
   const params = useParams<{ candidateId: string }>();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const [showCareerReport, setShowCareerReport] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const { data: assessmentResults, isLoading: assessLoading } = useQuery<any[]>({
@@ -99,9 +115,11 @@ export default function CandidateResults() {
     enabled: !!params.candidateId,
   });
 
-  const { data: careerData, isLoading: careerLoading, refetch: fetchCareerReport } = useQuery<any>({
+  const { data: careerData, isLoading: careerLoading, error: careerError } = useQuery<any>({
     queryKey: ["/api/assessment/candidate", params.candidateId, "career-report"],
-    enabled: showCareerReport,
+    enabled: !!params.candidateId,
+    retry: 1,
+    staleTime: 1000 * 60 * 10,
   });
 
   const isLoading = assessLoading || justLoading;
@@ -127,16 +145,9 @@ export default function CandidateResults() {
     { label: "Experience", value: Number(justification.experience_depth || 0), icon: TrendingUp, gradient: "from-orange-500 to-rose-500", color: "text-orange-600" },
   ] : [];
 
-  const strengths = dimensions
-    .filter(d => d.value >= 60)
-    .sort((a, b) => b.value - a.value);
-
-  const areasForGrowth = dimensions
-    .filter(d => d.value < 60)
-    .sort((a, b) => a.value - b.value);
-
+  const strengths = dimensions.filter(d => d.value >= 60).sort((a, b) => b.value - a.value);
+  const areasForGrowth = dimensions.filter(d => d.value < 60).sort((a, b) => a.value - b.value);
   const overallScore = hasScores ? Number(justification.final_potential_score) : (latestSession?.score || 0);
-
   const report = careerData?.report;
 
   const handleDownloadPdf = async () => {
@@ -153,13 +164,13 @@ export default function CandidateResults() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `Skill_Justification_Report.pdf`;
+      a.download = `Skill_Report.pdf`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch {
-      toast({ title: "Error", description: "Failed to download PDF. Please generate your career report first.", variant: "destructive" });
+      toast({ title: "Error", description: "Failed to download PDF. Please try again.", variant: "destructive" });
     } finally {
       setDownloadingPdf(false);
     }
@@ -186,11 +197,7 @@ export default function CandidateResults() {
             </p>
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-          >
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
             <Card className="border-0 shadow-xl mb-6">
               <CardContent className="p-8 text-center">
                 <p className="text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Potential Score</p>
@@ -213,12 +220,7 @@ export default function CandidateResults() {
           </motion.div>
 
           {(latestSession || hasScores) && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.35 }}
-              className="mb-6"
-            >
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="mb-6">
               <Card className="border-0 shadow-xl">
                 <CardContent className="p-6">
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -230,7 +232,7 @@ export default function CandidateResults() {
                       {downloadingPdf ? (
                         <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Preparing PDF...</>
                       ) : (
-                        <><Download className="w-4 h-4 mr-2" /> Download Skill Report</>
+                        <><Download className="w-4 h-4 mr-2" /> Download Full Report</>
                       )}
                     </Button>
                     <Button
@@ -238,7 +240,7 @@ export default function CandidateResults() {
                       className="w-full sm:w-auto border-blue-200 text-blue-700 hover:bg-blue-50"
                       onClick={() => {
                         const scoreText = overallScore > 0 ? ` and scored ${overallScore.toFixed(0)}/100` : "";
-                        const text = `I just completed my Skill Justification Assessment on Daleel.ai${scoreText}! 🎯\n\nGet your skills verified with AI-powered assessments.`;
+                        const text = `I just completed my Skill Justification Assessment on Daleel.ai${scoreText}!`;
                         const url = window.location.origin;
                         const linkedInUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
                         window.open(linkedInUrl, "_blank", "width=600,height=500");
@@ -254,17 +256,11 @@ export default function CandidateResults() {
           )}
 
           {hasScores && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-            >
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
               <Card className="border-0 shadow-xl mb-6">
                 <CardContent className="p-8">
                   <h3 className="text-lg font-bold text-slate-900 text-center mb-6">Skill Breakdown</h3>
-                  <RadarChart
-                    values={dimensions.map(d => ({ label: d.label, value: d.value }))}
-                  />
+                  <RadarChart values={dimensions.map(d => ({ label: d.label, value: d.value }))} />
                   <div className="grid grid-cols-2 gap-3 mt-6">
                     {dimensions.map((d) => (
                       <div key={d.label} className="bg-slate-50 rounded-xl p-4">
@@ -274,10 +270,7 @@ export default function CandidateResults() {
                         </div>
                         <p className="text-2xl font-bold text-slate-900">{d.value.toFixed(0)}</p>
                         <div className="w-full bg-slate-200 rounded-full h-1.5 mt-2">
-                          <div
-                            className={`bg-gradient-to-r ${d.gradient} h-1.5 rounded-full transition-all duration-1000`}
-                            style={{ width: `${Math.min(d.value, 100)}%` }}
-                          />
+                          <div className={`bg-gradient-to-r ${d.gradient} h-1.5 rounded-full transition-all duration-1000`} style={{ width: `${Math.min(d.value, 100)}%` }} />
                         </div>
                       </div>
                     ))}
@@ -288,11 +281,7 @@ export default function CandidateResults() {
           )}
 
           {strengths.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.5 }}
-            >
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
               <Card className="border-0 shadow-xl mb-6">
                 <CardContent className="p-6">
                   <div className="flex items-center gap-2 mb-4">
@@ -319,11 +308,7 @@ export default function CandidateResults() {
           )}
 
           {areasForGrowth.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.6 }}
-            >
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
               <Card className="border-0 shadow-xl mb-6">
                 <CardContent className="p-6">
                   <div className="flex items-center gap-2 mb-4">
@@ -349,48 +334,16 @@ export default function CandidateResults() {
             </motion.div>
           )}
 
-          {!showCareerReport && latestSession && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.7 }}
-              className="mb-6"
-            >
-              <Card className="border-0 shadow-xl bg-gradient-to-br from-indigo-50 to-purple-50">
-                <CardContent className="p-6 text-center">
-                  <div className="w-14 h-14 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                    <Compass className="w-7 h-7 text-white" />
-                  </div>
-                  <h3 className="font-bold text-slate-900 text-lg mb-2">Your Career Development Report</h3>
-                  <p className="text-sm text-slate-500 mb-4">
-                    Get a personalized career roadmap with actionable recommendations, learning paths, and career trajectory insights based on your assessment.
-                  </p>
-                  <Button
-                    onClick={() => setShowCareerReport(true)}
-                    className="bg-gradient-to-r from-indigo-600 to-purple-600 shadow-lg shadow-indigo-500/20"
-                  >
-                    <Rocket className="w-4 h-4 mr-2" />
-                    Generate My Career Report
-                  </Button>
-                </CardContent>
-              </Card>
-            </motion.div>
-          )}
-
-          {showCareerReport && careerLoading && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mb-6"
-            >
+          {careerLoading && (
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
               <Card className="border-0 shadow-xl">
                 <CardContent className="p-8 text-center">
                   <div className="animate-pulse space-y-4">
                     <div className="w-14 h-14 bg-indigo-100 rounded-2xl flex items-center justify-center mx-auto">
                       <Compass className="w-7 h-7 text-indigo-400 animate-spin" />
                     </div>
-                    <p className="text-slate-500 font-medium">Generating your personalized career report...</p>
-                    <p className="text-xs text-slate-400">This may take a moment</p>
+                    <p className="text-slate-500 font-medium">Generating your AI-powered career analysis...</p>
+                    <p className="text-xs text-slate-400">Analyzing talent profile, skill gaps, and market benchmarking</p>
                   </div>
                 </CardContent>
               </Card>
@@ -398,11 +351,8 @@ export default function CandidateResults() {
           )}
 
           {report && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="space-y-6 mb-6"
-            >
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6 mb-6">
+
               {report.career_summary && (
                 <Card className="border-0 shadow-xl">
                   <CardContent className="p-6">
@@ -411,6 +361,167 @@ export default function CandidateResults() {
                       <h3 className="font-bold text-slate-900">Career Overview</h3>
                     </div>
                     <p className="text-slate-600 leading-relaxed">{report.career_summary}</p>
+                  </CardContent>
+                </Card>
+              )}
+
+              {report.talent_analysis && (
+                <Card className="border-0 shadow-xl bg-gradient-to-br from-indigo-50 to-violet-50">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Eye className="w-5 h-5 text-indigo-600" />
+                      <h3 className="font-bold text-slate-900">AI Talent Analysis</h3>
+                    </div>
+                    {report.talent_analysis.overall_assessment && (
+                      <p className="text-slate-600 leading-relaxed mb-4">{report.talent_analysis.overall_assessment}</p>
+                    )}
+                    <div className="flex flex-wrap gap-3 mb-4">
+                      {report.talent_analysis.competency_level && (
+                        <Badge className={`text-sm px-3 py-1 border-0 ${
+                          report.talent_analysis.competency_level === "expert" ? "bg-purple-100 text-purple-800" :
+                          report.talent_analysis.competency_level === "advanced" ? "bg-emerald-100 text-emerald-800" :
+                          report.talent_analysis.competency_level === "intermediate" ? "bg-blue-100 text-blue-800" :
+                          "bg-amber-100 text-amber-800"
+                        }`}>
+                          <Shield className="w-3.5 h-3.5 mr-1.5" />
+                          {report.talent_analysis.competency_level.charAt(0).toUpperCase() + report.talent_analysis.competency_level.slice(1)} Level
+                        </Badge>
+                      )}
+                    </div>
+                    {report.talent_analysis.standout_qualities?.length > 0 && (
+                      <div className="space-y-2 mb-4">
+                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Standout Qualities</p>
+                        <div className="flex flex-wrap gap-2">
+                          {report.talent_analysis.standout_qualities.map((q: string, i: number) => (
+                            <Badge key={i} variant="outline" className="text-xs border-indigo-200 text-indigo-700 bg-white">
+                              <Zap className="w-3 h-3 mr-1" />{q}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {report.talent_analysis.hiring_recommendation && (
+                      <div className="bg-white/70 rounded-xl p-4 border border-indigo-100">
+                        <p className="text-xs font-semibold text-indigo-600 mb-1">Hiring Recommendation</p>
+                        <p className="text-sm text-slate-700">{report.talent_analysis.hiring_recommendation}</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {report.skill_gaps?.length > 0 && (
+                <Card className="border-0 shadow-xl">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <AlertTriangle className="w-5 h-5 text-rose-500" />
+                      <h3 className="font-bold text-slate-900">Skill Gaps Analysis</h3>
+                    </div>
+                    <div className="space-y-4">
+                      {report.skill_gaps.map((gap: any, i: number) => (
+                        <div key={i} className={`rounded-xl p-4 border ${
+                          gap.gap_severity === "critical" ? "bg-red-50 border-red-200" :
+                          gap.gap_severity === "moderate" ? "bg-amber-50 border-amber-200" :
+                          "bg-green-50 border-green-200"
+                        }`}>
+                          <div className="flex items-center justify-between mb-2">
+                            <p className="font-semibold text-slate-800">{gap.skill}</p>
+                            <Badge className={`text-xs border-0 ${
+                              gap.gap_severity === "critical" ? "bg-red-100 text-red-700" :
+                              gap.gap_severity === "moderate" ? "bg-amber-100 text-amber-700" :
+                              "bg-green-100 text-green-700"
+                            }`}>
+                              {gap.gap_severity}
+                            </Badge>
+                          </div>
+                          <div className="flex items-center gap-4 text-xs text-slate-500 mb-2">
+                            {gap.current_proficiency && (
+                              <span>Current: <span className="font-medium text-slate-700">{gap.current_proficiency}</span></span>
+                            )}
+                            {gap.market_demand && (
+                              <span>Demand: <span className={`font-medium ${gap.market_demand === "high" ? "text-emerald-600" : gap.market_demand === "medium" ? "text-blue-600" : "text-slate-600"}`}>{gap.market_demand}</span></span>
+                            )}
+                          </div>
+                          {gap.recommendation && (
+                            <p className="text-sm text-slate-600 mb-1">{gap.recommendation}</p>
+                          )}
+                          {gap.market_context && (
+                            <p className="text-xs text-purple-600 italic">{gap.market_context}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {report.market_benchmarking && (
+                <Card className="border-0 shadow-xl bg-gradient-to-br from-blue-50 to-sky-50">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-5">
+                      <BarChart3 className="w-5 h-5 text-blue-600" />
+                      <h3 className="font-bold text-slate-900">Market Benchmarking</h3>
+                    </div>
+
+                    {report.market_benchmarking.percentile_estimate != null && (
+                      <div className="bg-white/80 rounded-xl p-5 border border-blue-100 mb-5">
+                        <div className="flex items-center justify-between mb-3">
+                          <p className="text-sm font-semibold text-slate-700">Market Percentile</p>
+                          <div className="flex items-center gap-1.5">
+                            <Gauge className="w-4 h-4 text-blue-500" />
+                            <span className={`text-2xl font-bold ${
+                              report.market_benchmarking.percentile_estimate >= 75 ? "text-emerald-600" :
+                              report.market_benchmarking.percentile_estimate >= 50 ? "text-blue-600" :
+                              "text-amber-600"
+                            }`}>
+                              {report.market_benchmarking.percentile_estimate}th
+                            </span>
+                          </div>
+                        </div>
+                        <PercentileBar value={report.market_benchmarking.percentile_estimate} />
+                      </div>
+                    )}
+
+                    {report.market_benchmarking.market_positioning && (
+                      <p className="text-slate-600 text-sm leading-relaxed mb-4">{report.market_benchmarking.market_positioning}</p>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                      {report.market_benchmarking.in_demand_skills_matched?.length > 0 && (
+                        <div className="bg-white/70 rounded-xl p-4 border border-emerald-100">
+                          <p className="text-xs font-semibold text-emerald-600 mb-2">In-Demand Skills You Have</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {report.market_benchmarking.in_demand_skills_matched.map((skill: string, i: number) => (
+                              <Badge key={i} className="text-xs bg-emerald-50 text-emerald-700 border-emerald-200">{skill}</Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {report.market_benchmarking.trending_skills_missing?.length > 0 && (
+                        <div className="bg-white/70 rounded-xl p-4 border border-amber-100">
+                          <p className="text-xs font-semibold text-amber-600 mb-2">Trending Skills to Learn</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {report.market_benchmarking.trending_skills_missing.map((skill: string, i: number) => (
+                              <Badge key={i} variant="outline" className="text-xs border-amber-200 text-amber-700">{skill}</Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {report.market_benchmarking.salary_insight && (
+                      <div className="bg-white/70 rounded-xl p-3 border border-blue-100 mb-3">
+                        <p className="text-xs font-semibold text-blue-600 mb-1">Salary Insight</p>
+                        <p className="text-sm text-slate-700">{report.market_benchmarking.salary_insight}</p>
+                      </div>
+                    )}
+
+                    {report.market_benchmarking.industry_outlook && (
+                      <div className="bg-white/70 rounded-xl p-3 border border-sky-100">
+                        <p className="text-xs font-semibold text-sky-600 mb-1">Industry Outlook</p>
+                        <p className="text-sm text-slate-700">{report.market_benchmarking.industry_outlook}</p>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               )}
@@ -440,6 +551,33 @@ export default function CandidateResults() {
                 </Card>
               )}
 
+              {report.development_areas?.length > 0 && (
+                <Card className="border-0 shadow-xl">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Target className="w-5 h-5 text-orange-500" />
+                      <h3 className="font-bold text-slate-900">Development Areas</h3>
+                    </div>
+                    <div className="space-y-3">
+                      {report.development_areas.map((d: any, i: number) => (
+                        <div key={i} className="bg-orange-50 rounded-xl p-4">
+                          <p className="font-medium text-slate-800 mb-1">{d.area}</p>
+                          {d.current_level && <p className="text-xs text-slate-500 mb-1">Current: {d.current_level}</p>}
+                          {d.target_description && <p className="text-sm text-slate-600 mb-2">{d.target_description}</p>}
+                          {d.resources?.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {d.resources.map((r: string, j: number) => (
+                                <Badge key={j} variant="outline" className="text-xs border-orange-200 text-orange-600">{r}</Badge>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
               {report.career_paths?.length > 0 && (
                 <Card className="border-0 shadow-xl">
                   <CardContent className="p-6">
@@ -453,9 +591,7 @@ export default function CandidateResults() {
                           <div className="flex items-center justify-between mb-2">
                             <p className="font-semibold text-slate-800">{path.role_title}</p>
                             {path.fit_score && (
-                              <Badge className="bg-purple-100 text-purple-700 border-0">
-                                {path.fit_score}% fit
-                              </Badge>
+                              <Badge className="bg-purple-100 text-purple-700 border-0">{path.fit_score}% fit</Badge>
                             )}
                           </div>
                           <p className="text-sm text-slate-600 mb-2">{path.reasoning}</p>
@@ -465,9 +601,7 @@ export default function CandidateResults() {
                           {path.skills_to_develop?.length > 0 && (
                             <div className="flex flex-wrap gap-1.5 mt-2">
                               {path.skills_to_develop.map((skill: string, j: number) => (
-                                <Badge key={j} variant="outline" className="text-xs border-purple-200 text-purple-600">
-                                  {skill}
-                                </Badge>
+                                <Badge key={j} variant="outline" className="text-xs border-purple-200 text-purple-600">{skill}</Badge>
                               ))}
                             </div>
                           )}
@@ -562,9 +696,9 @@ export default function CandidateResults() {
                   <div className="w-14 h-14 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
                     <FileText className="w-7 h-7 text-white" />
                   </div>
-                  <h3 className="font-bold text-slate-900 text-lg mb-2">Download Your Report</h3>
+                  <h3 className="font-bold text-slate-900 text-lg mb-2">Download Your Full Report</h3>
                   <p className="text-sm text-slate-500 mb-4">
-                    Save your complete career development report as a beautifully formatted PDF document.
+                    Save your complete career analysis as a beautifully formatted PDF with talent analysis, skill gaps, and market benchmarking.
                   </p>
                   <Button
                     onClick={handleDownloadPdf}
@@ -572,15 +706,9 @@ export default function CandidateResults() {
                     className="bg-gradient-to-r from-emerald-600 to-teal-600 shadow-lg shadow-emerald-500/20"
                   >
                     {downloadingPdf ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Preparing PDF...
-                      </>
+                      <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Preparing PDF...</>
                     ) : (
-                      <>
-                        <Download className="w-4 h-4 mr-2" />
-                        Download PDF Report
-                      </>
+                      <><Download className="w-4 h-4 mr-2" /> Download PDF Report</>
                     )}
                   </Button>
                 </CardContent>
@@ -588,12 +716,18 @@ export default function CandidateResults() {
             </motion.div>
           )}
 
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.7 }}
-            className="text-center"
-          >
+          {careerError && !report && (
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
+              <Card className="border-0 shadow-xl border-red-100">
+                <CardContent className="p-6 text-center">
+                  <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto mb-3" />
+                  <p className="text-slate-600 text-sm">Unable to generate your career analysis right now. Please try refreshing the page.</p>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }} className="text-center">
             <p className="text-sm text-slate-400 mb-4">
               {latestSession?.job_posting_id
                 ? "Your results have been sent to the employer for review."

@@ -159,6 +159,41 @@ def generate_career_report_pdf(
         pdf._section_title(">", "Career Overview", 79, 70, 229)
         pdf._body_text(report["career_summary"])
 
+    talent = report.get("talent_analysis")
+    if talent and isinstance(talent, dict):
+        pdf._section_title("#", "Talent Analysis", 99, 102, 241)
+        if talent.get("overall_assessment"):
+            pdf._body_text(talent["overall_assessment"])
+        if talent.get("competency_level"):
+            level = talent["competency_level"].title()
+            level_colors = {"Entry": (245, 158, 11), "Intermediate": (59, 130, 246), "Advanced": (16, 185, 129), "Expert": (139, 92, 246)}
+            lc = level_colors.get(level, (100, 116, 139))
+            pdf.set_font("Helvetica", "B", 10)
+            pdf.set_text_color(71, 85, 105)
+            pdf.cell(40, 7, "Competency Level:")
+            pdf.set_text_color(lc[0], lc[1], lc[2])
+            pdf.set_font("Helvetica", "B", 11)
+            pdf.cell(0, 7, level)
+            pdf.ln(8)
+        qualities = talent.get("standout_qualities", [])
+        if qualities:
+            pdf.set_font("Helvetica", "B", 9)
+            pdf.set_text_color(71, 85, 105)
+            pdf.cell(0, 6, "Standout Qualities:")
+            pdf.ln(5)
+            for q in qualities:
+                pdf.set_font("Helvetica", "", 9)
+                pdf.set_text_color(60, 60, 60)
+                safe_q = q if isinstance(q, str) else str(q)
+                pdf.cell(0, 6, f"  -  {safe_q}")
+                pdf.ln(5)
+            pdf.ln(2)
+        if talent.get("hiring_recommendation"):
+            pdf.set_font("Helvetica", "I", 9)
+            pdf.set_text_color(99, 102, 241)
+            pdf.multi_cell(0, 5, f"Recommendation: {talent['hiring_recommendation']}")
+            pdf.ln(4)
+
     if report.get("strengths"):
         pdf._section_title("*", "Key Strengths", 16, 185, 129)
         for s in report["strengths"]:
@@ -175,6 +210,97 @@ def generate_career_report_pdf(
                     pdf.set_text_color(16, 185, 129)
                     pdf.multi_cell(0, 5, f"    Tip: {s['actionable_tip']}")
                     pdf.ln(2)
+
+    skill_gaps = report.get("skill_gaps", [])
+    if skill_gaps:
+        pdf._section_title("!", "Skill Gaps Analysis", 239, 68, 68)
+        for gap in skill_gaps:
+            if not isinstance(gap, dict):
+                continue
+            pdf.set_font("Helvetica", "B", 10)
+            pdf.set_text_color(30, 41, 59)
+            severity = gap.get("gap_severity", "moderate")
+            sev_label = {"critical": "[Critical]", "moderate": "[Moderate]", "minor": "[Minor]"}.get(severity, "")
+            sev_colors = {"critical": (239, 68, 68), "moderate": (245, 158, 11), "minor": (16, 185, 129)}
+            sc = sev_colors.get(severity, (100, 116, 139))
+            pdf.set_text_color(sc[0], sc[1], sc[2])
+            pdf.cell(22, 7, sev_label)
+            pdf.set_text_color(30, 41, 59)
+            pdf.cell(0, 7, f"  {gap.get('skill', '')}")
+            pdf.ln(6)
+            prof = gap.get("current_proficiency", "")
+            demand = gap.get("market_demand", "")
+            if prof or demand:
+                pdf.set_font("Helvetica", "", 8)
+                pdf.set_text_color(100, 116, 139)
+                parts = []
+                if prof:
+                    parts.append(f"Current: {prof.title()}")
+                if demand:
+                    parts.append(f"Market Demand: {demand.title()}")
+                pdf.cell(0, 5, "      " + "  |  ".join(parts))
+                pdf.ln(5)
+            if gap.get("recommendation"):
+                pdf.set_font("Helvetica", "", 9)
+                pdf.set_text_color(60, 60, 60)
+                pdf.multi_cell(0, 5, f"      {gap['recommendation']}")
+                pdf.ln(1)
+            if gap.get("market_context"):
+                pdf.set_font("Helvetica", "I", 8)
+                pdf.set_text_color(139, 92, 246)
+                pdf.multi_cell(0, 4, f"      Market: {gap['market_context']}")
+                pdf.ln(3)
+
+    benchmarking = report.get("market_benchmarking")
+    if benchmarking and isinstance(benchmarking, dict):
+        pdf._section_title("~", "Market Benchmarking", 37, 99, 235)
+        pct = benchmarking.get("percentile_estimate")
+        if pct is not None:
+            pdf.set_font("Helvetica", "B", 10)
+            pdf.set_text_color(71, 85, 105)
+            pdf.cell(50, 7, "Market Percentile:")
+            pct_val = int(pct)
+            if pct_val >= 75:
+                pdf.set_text_color(16, 185, 129)
+            elif pct_val >= 50:
+                pdf.set_text_color(59, 130, 246)
+            else:
+                pdf.set_text_color(245, 158, 11)
+            pdf.set_font("Helvetica", "B", 16)
+            pdf.cell(0, 7, f"{pct_val}th percentile")
+            pdf.ln(9)
+        if benchmarking.get("market_positioning"):
+            pdf._body_text(benchmarking["market_positioning"])
+        matched = benchmarking.get("in_demand_skills_matched", [])
+        if matched:
+            pdf.set_font("Helvetica", "B", 9)
+            pdf.set_text_color(16, 185, 129)
+            pdf.cell(0, 6, "In-Demand Skills You Have:")
+            pdf.ln(5)
+            pdf.set_font("Helvetica", "", 8)
+            pdf.set_text_color(60, 60, 60)
+            pdf.cell(0, 5, "  " + "  |  ".join(str(s) for s in matched[:10]))
+            pdf.ln(6)
+        missing = benchmarking.get("trending_skills_missing", [])
+        if missing:
+            pdf.set_font("Helvetica", "B", 9)
+            pdf.set_text_color(245, 158, 11)
+            pdf.cell(0, 6, "Trending Skills to Learn:")
+            pdf.ln(5)
+            pdf.set_font("Helvetica", "", 8)
+            pdf.set_text_color(60, 60, 60)
+            pdf.cell(0, 5, "  " + "  |  ".join(str(s) for s in missing[:10]))
+            pdf.ln(6)
+        if benchmarking.get("salary_insight"):
+            pdf.set_font("Helvetica", "I", 9)
+            pdf.set_text_color(37, 99, 235)
+            pdf.multi_cell(0, 5, f"Salary Insight: {benchmarking['salary_insight']}")
+            pdf.ln(2)
+        if benchmarking.get("industry_outlook"):
+            pdf.set_font("Helvetica", "I", 9)
+            pdf.set_text_color(100, 116, 139)
+            pdf.multi_cell(0, 5, f"Industry Outlook: {benchmarking['industry_outlook']}")
+            pdf.ln(4)
 
     if report.get("development_areas"):
         pdf._section_title("^", "Development Areas", 245, 158, 11)

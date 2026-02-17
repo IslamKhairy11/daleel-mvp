@@ -377,7 +377,10 @@ Candidate Data:
 
 Generate a JSON report with:
 - career_summary: 2-3 sentence overview of where the candidate stands professionally
+- talent_analysis: object with {{overall_assessment (2-3 sentences evaluating their talent level), competency_level ("entry"|"intermediate"|"advanced"|"expert"), standout_qualities (array of 3-4 unique qualities that make this candidate stand out), hiring_recommendation (1-2 sentences on what type of roles they'd excel in)}}
 - strengths: array of objects with {{area, description, actionable_tip}}
+- skill_gaps: array of objects with {{skill, current_proficiency ("none"|"basic"|"intermediate"|"advanced"), market_demand ("high"|"medium"|"low"), gap_severity ("critical"|"moderate"|"minor"), recommendation (specific action to close this gap), market_context (1 sentence explaining why this skill matters in today's job market)}}
+- market_benchmarking: object with {{percentile_estimate (0-100 estimated percentile among similar professionals), market_positioning (2-3 sentences on how they compare to peers in the job market), in_demand_skills_matched (array of their skills that are currently in high demand), trending_skills_missing (array of trending skills in their field they should learn), salary_insight (1 sentence general guidance on their market value based on skills), industry_outlook (1-2 sentences on the outlook for their specialization)}}
 - development_areas: array of objects with {{area, current_level, target_description, resources: array of specific learning recommendations}}
 - career_paths: array of objects with {{role_title, fit_score (0-100), reasoning, timeline (e.g. "6-12 months"), skills_to_develop: array}}
 - short_term_goals: array of specific, actionable goals for the next 3-6 months
@@ -385,7 +388,7 @@ Generate a JSON report with:
 - learning_roadmap: array of objects with {{topic, priority ("high"|"medium"|"low"), type ("course"|"certification"|"project"|"mentorship"), estimated_duration}}
 - personality_insights: brief paragraph on how their personality traits influence their career (only if personality data available)
 
-Make recommendations specific, actionable, and encouraging. Focus on growth rather than deficits.
+Make recommendations specific, actionable, and encouraging. Focus on growth rather than deficits. Be realistic about market benchmarking based on their demonstrated skills and assessment performance.
 Return ONLY valid JSON."""
 
     def _call_openai():
