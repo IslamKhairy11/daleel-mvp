@@ -501,9 +501,16 @@ export default function EmployerDashboard() {
           <Link href="/">
             <span className="text-xl font-bold bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent cursor-pointer">Daleel.ai</span>
           </Link>
-          <Button variant="ghost" size="sm" onClick={handleLogout} className="text-slate-500 hover:text-slate-700">
-            <LogOut className="w-4 h-4 mr-2" /> Logout
-          </Button>
+          <div className="flex items-center gap-2">
+            <Link href="/employer/analytics">
+              <Button variant="ghost" size="sm" className="text-slate-500 hover:text-slate-700">
+                <BarChart3 className="w-4 h-4 mr-2" /> Analytics
+              </Button>
+            </Link>
+            <Button variant="ghost" size="sm" onClick={handleLogout} className="text-slate-500 hover:text-slate-700">
+              <LogOut className="w-4 h-4 mr-2" /> Logout
+            </Button>
+          </div>
         </div>
       </header>
 
