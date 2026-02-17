@@ -156,16 +156,16 @@ def generate_career_report_pdf(
             pdf.ln(4)
 
     if report.get("career_summary"):
-        pdf._section_title("\u00b7", "Career Overview", 79, 70, 229)
+        pdf._section_title(">", "Career Overview", 79, 70, 229)
         pdf._body_text(report["career_summary"])
 
     if report.get("strengths"):
-        pdf._section_title("\u2605", "Key Strengths", 16, 185, 129)
+        pdf._section_title("*", "Key Strengths", 16, 185, 129)
         for s in report["strengths"]:
             pdf.set_font("Helvetica", "B", 10)
             pdf.set_text_color(30, 41, 59)
             area = s.get("area", "") if isinstance(s, dict) else str(s)
-            pdf.cell(0, 7, f"\u2022  {area}")
+            pdf.cell(0, 7, f"-  {area}")
             pdf.ln(6)
             if isinstance(s, dict):
                 if s.get("description"):
@@ -177,12 +177,12 @@ def generate_career_report_pdf(
                     pdf.ln(2)
 
     if report.get("development_areas"):
-        pdf._section_title("\u2191", "Development Areas", 245, 158, 11)
+        pdf._section_title("^", "Development Areas", 245, 158, 11)
         for d in report["development_areas"]:
             if isinstance(d, dict):
                 pdf.set_font("Helvetica", "B", 10)
                 pdf.set_text_color(30, 41, 59)
-                pdf.cell(0, 7, f"\u2022  {d.get('area', '')}")
+                pdf.cell(0, 7, f"-  {d.get('area', '')}")
                 pdf.ln(6)
                 if d.get("current_level"):
                     pdf.set_font("Helvetica", "", 9)
@@ -196,11 +196,11 @@ def generate_career_report_pdf(
                     for r in resources[:3]:
                         pdf.set_font("Helvetica", "", 8)
                         pdf.set_text_color(79, 70, 229)
-                        pdf.cell(0, 5, f"        \u2192 {r}")
+                        pdf.cell(0, 5, f"        -> {r}")
                         pdf.ln(5)
 
     if report.get("career_paths"):
-        pdf._section_title("\u2197", "Recommended Career Paths", 139, 92, 246)
+        pdf._section_title(">>", "Recommended Career Paths", 139, 92, 246)
         for i, path in enumerate(report["career_paths"]):
             if not isinstance(path, dict):
                 continue
@@ -227,7 +227,7 @@ def generate_career_report_pdf(
                 pdf.ln(6)
 
     if report.get("learning_roadmap"):
-        pdf._section_title("\u25b6", "Learning Roadmap", 59, 130, 246)
+        pdf._section_title(">", "Learning Roadmap", 59, 130, 246)
         for item in report["learning_roadmap"]:
             if not isinstance(item, dict):
                 continue
@@ -251,20 +251,20 @@ def generate_career_report_pdf(
                 pdf.ln(5)
 
     if report.get("short_term_goals"):
-        pdf._section_title("\u2713", "Short-Term Goals (3-6 Months)", 20, 184, 166)
+        pdf._section_title("[+]", "Short-Term Goals (3-6 Months)", 20, 184, 166)
         for goal in report["short_term_goals"]:
             pdf.set_font("Helvetica", "", 10)
             pdf.set_text_color(60, 60, 60)
             g = goal if isinstance(goal, str) else str(goal)
-            pdf.cell(0, 7, f"  \u2713  {g}")
+            pdf.cell(0, 7, f"  +  {g}")
             pdf.ln(6)
 
     if report.get("long_term_vision"):
-        pdf._section_title("\u279c", "Long-Term Vision", 79, 70, 229)
+        pdf._section_title("->", "Long-Term Vision", 79, 70, 229)
         pdf._body_text(report["long_term_vision"])
 
     if report.get("personality_insights"):
-        pdf._section_title("\u2606", "Personality Insights", 244, 63, 94)
+        pdf._section_title("~", "Personality Insights", 244, 63, 94)
         pdf._body_text(report["personality_insights"])
 
     pdf.ln(8)

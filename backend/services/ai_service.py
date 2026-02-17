@@ -1,6 +1,10 @@
 import os
 import json
+import asyncio
+import logging
 from openai import OpenAI
+
+logger = logging.getLogger(__name__)
 
 client = OpenAI(
     api_key=os.environ.get("AI_INTEGRATIONS_OPENAI_API_KEY", ""),
@@ -29,15 +33,22 @@ Resume text:
 
 Return ONLY valid JSON, no markdown."""
 
-    response = client.chat.completions.create(
-        model=MODEL,
-        messages=[
-            {"role": "system", "content": "You are an expert HR analyst. Extract structured data from resumes accurately. Return only valid JSON."},
-            {"role": "user", "content": prompt}
-        ],
-        response_format={"type": "json_object"},
-        max_completion_tokens=4096,
-    )
+    def _call_openai():
+        return client.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content": "You are an expert HR analyst. Extract structured data from resumes accurately. Return only valid JSON."},
+                {"role": "user", "content": prompt}
+            ],
+            response_format={"type": "json_object"},
+            max_completion_tokens=4096,
+        )
+
+    try:
+        response = await asyncio.to_thread(_call_openai)
+    except Exception as e:
+        logger.error(f"OpenAI CV parsing call failed: {e}")
+        raise
 
     content = response.choices[0].message.content or "{}"
     try:
@@ -74,10 +85,18 @@ QUESTION FORMAT REQUIREMENTS:
 2. Each answer option MUST be substantive (a full phrase or sentence)
 3. The explanation MUST be thorough (3-5 sentences explaining why the correct answer is right)
 
+ANTI-GUESSING REQUIREMENTS (CRITICAL):
+- ALL 4 answer options MUST be similar in length, detail, and specificity. Never make the correct answer noticeably longer or more detailed than distractors.
+- Distractors must be plausible and use correct terminology from the domain. They should sound professional and convincing.
+- Include at least one distractor that represents a common misconception or a partially correct approach.
+- Vary the correct_index across questions (distribute 0,1,2,3 roughly equally). Do NOT always put the correct answer at index 0.
+- Avoid patterns like "all of the above" or "none of the above".
+- Each distractor should be a realistic wrong answer that someone with partial knowledge might choose.
+
 For each question provide:
 - question_text: detailed scenario-based question (2-4 sentences with context)
-- options: array of exactly 4 substantive answer choices
-- correct_index: index (0-3) of the correct answer
+- options: array of exactly 4 substantive answer choices (ALL similar in length and detail level)
+- correct_index: index (0-3) of the correct answer (vary across questions)
 - difficulty: IRT difficulty parameter (-3 to 3, where 0 is medium)
 - discrimination: IRT discrimination parameter (0.5 to 2.5)
 - category: one of "technical", "reasoning", "situational", "domain"
@@ -86,15 +105,22 @@ For each question provide:
 
 Return a JSON object with a "questions" array containing all questions."""
 
-    response = client.chat.completions.create(
-        model=MODEL,
-        messages=[
-            {"role": "system", "content": f"You are an expert psychometrician and skill assessment designer. Create high-quality skill verification questions that accurately benchmark a candidate's proficiency level across their claimed competencies: {competencies_str}. Ensure questions are varied in difficulty and cover each skill proportionally. Return only valid JSON."},
-            {"role": "user", "content": prompt}
-        ],
-        response_format={"type": "json_object"},
-        max_completion_tokens=16384,
-    )
+    def _call_openai():
+        return client.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content": f"You are an expert psychometrician and skill assessment designer. Create high-quality skill verification questions that accurately benchmark a candidate's proficiency level across their claimed competencies: {competencies_str}. Ensure questions are varied in difficulty and cover each skill proportionally. Return only valid JSON."},
+                {"role": "user", "content": prompt}
+            ],
+            response_format={"type": "json_object"},
+            max_completion_tokens=16384,
+        )
+
+    try:
+        response = await asyncio.to_thread(_call_openai)
+    except Exception as e:
+        logger.error(f"OpenAI skill questions call failed: {e}")
+        raise
 
     content = response.choices[0].message.content or '{"questions": []}'
     try:
@@ -144,10 +170,18 @@ QUESTION FORMAT REQUIREMENTS:
 2. Each answer option MUST be substantive (a full phrase or sentence, not just a single word or number)
 3. The explanation MUST be thorough (3-5 sentences explaining WHY the correct answer is right, WHY alternatives are wrong, and the underlying principle)
 
+ANTI-GUESSING REQUIREMENTS (CRITICAL):
+- ALL 4 answer options MUST be similar in length, detail, and specificity. Never make the correct answer noticeably longer or more detailed than distractors.
+- Distractors must be plausible and use correct terminology from the domain. They should sound professional and convincing.
+- Include at least one distractor that represents a common misconception or a partially correct approach.
+- Vary the correct_index across questions (distribute 0,1,2,3 roughly equally). Do NOT always put the correct answer at index 0.
+- Avoid patterns like "all of the above" or "none of the above".
+- Each distractor should be a realistic wrong answer that someone with partial knowledge might choose.
+
 For each question provide:
 - question_text: a detailed, scenario-based question (2-4 sentences with context)
-- options: array of exactly 4 substantive answer choices (each a complete phrase or sentence)
-- correct_index: index (0-3) of the correct answer
+- options: array of exactly 4 substantive answer choices (each a complete phrase or sentence, ALL similar in length and detail level)
+- correct_index: index (0-3) of the correct answer (vary across questions)
 - difficulty: IRT difficulty parameter (-3 to 3, where 0 is medium)
 - discrimination: IRT discrimination parameter (0.5 to 2.5, how well it differentiates)
 - category: one of "technical", "reasoning", "situational", "domain"
@@ -156,15 +190,22 @@ For each question provide:
 
 Return a JSON object with a "questions" array containing all questions."""
 
-    response = client.chat.completions.create(
-        model=MODEL,
-        messages=[
-            {"role": "system", "content": f"You are an expert psychometrician and assessment designer specializing in {job_title} evaluation. Create high-quality, deeply specialized assessment questions with accurate IRT parameters. Each question must be scenario-based with rich context and each explanation must teach the candidate something valuable. Ensure questions are varied in difficulty and discriminating. Return only valid JSON."},
-            {"role": "user", "content": prompt}
-        ],
-        response_format={"type": "json_object"},
-        max_completion_tokens=16384,
-    )
+    def _call_openai():
+        return client.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content": f"You are an expert psychometrician and assessment designer specializing in {job_title} evaluation. Create high-quality, deeply specialized assessment questions with accurate IRT parameters. Each question must be scenario-based with rich context and each explanation must teach the candidate something valuable. Ensure questions are varied in difficulty and discriminating. Return only valid JSON."},
+                {"role": "user", "content": prompt}
+            ],
+            response_format={"type": "json_object"},
+            max_completion_tokens=16384,
+        )
+
+    try:
+        response = await asyncio.to_thread(_call_openai)
+    except Exception as e:
+        logger.error(f"OpenAI question generation call failed: {e}")
+        raise
 
     content = response.choices[0].message.content or '{"questions": []}'
     try:
@@ -231,15 +272,22 @@ Generate a detailed JSON report with:
 
 Return ONLY valid JSON."""
 
-    response = client.chat.completions.create(
-        model=MODEL,
-        messages=[
-            {"role": "system", "content": "You are a senior talent acquisition specialist. Generate evidence-based, defensible hiring justification reports. Be specific and data-driven. Return only valid JSON."},
-            {"role": "user", "content": prompt}
-        ],
-        response_format={"type": "json_object"},
-        max_completion_tokens=4096,
-    )
+    def _call_openai():
+        return client.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content": "You are a senior talent acquisition specialist. Generate evidence-based, defensible hiring justification reports. Be specific and data-driven. Return only valid JSON."},
+                {"role": "user", "content": prompt}
+            ],
+            response_format={"type": "json_object"},
+            max_completion_tokens=4096,
+        )
+
+    try:
+        response = await asyncio.to_thread(_call_openai)
+    except Exception as e:
+        logger.error(f"OpenAI justification call failed: {e}")
+        raise
 
     content = response.choices[0].message.content or "{}"
     try:
@@ -249,11 +297,12 @@ Return ONLY valid JSON."""
 
 
 async def ai_generate_job_recommendations(prompt: str) -> dict:
-    response = client.chat.completions.create(
-        model=MODEL,
-        messages=[
-            {"role": "system", "content": "You are a senior HR consultant and job description specialist. Generate comprehensive, well-structured job posting details from prompts. Return only valid JSON."},
-            {"role": "user", "content": f"""Based on the following description or prompt, generate a complete job posting with assessment criteria.
+    def _call_openai():
+        return client.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content": "You are a senior HR consultant and job description specialist. Generate comprehensive, well-structured job posting details from prompts. Return only valid JSON."},
+                {"role": "user", "content": f"""Based on the following description or prompt, generate a complete job posting with assessment criteria.
 
 Prompt: {prompt}
 
@@ -269,10 +318,16 @@ Return a JSON object with:
 
 Be specific and practical. Use industry-standard terminology.
 Return ONLY valid JSON."""}
-        ],
-        response_format={"type": "json_object"},
-        max_completion_tokens=4096,
-    )
+            ],
+            response_format={"type": "json_object"},
+            max_completion_tokens=4096,
+        )
+
+    try:
+        response = await asyncio.to_thread(_call_openai)
+    except Exception as e:
+        logger.error(f"OpenAI job recommendations call failed: {e}")
+        raise
 
     content = response.choices[0].message.content or "{}"
     try:
@@ -327,15 +382,22 @@ Generate a JSON report with:
 Make recommendations specific, actionable, and encouraging. Focus on growth rather than deficits.
 Return ONLY valid JSON."""
 
-    response = client.chat.completions.create(
-        model=MODEL,
-        messages=[
-            {"role": "system", "content": "You are a senior career coach and talent development specialist. Generate insightful, personalized, and actionable career development reports. Be encouraging but realistic. Return only valid JSON."},
-            {"role": "user", "content": prompt}
-        ],
-        response_format={"type": "json_object"},
-        max_completion_tokens=4096,
-    )
+    def _call_openai():
+        return client.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content": "You are a senior career coach and talent development specialist. Generate insightful, personalized, and actionable career development reports. Be encouraging but realistic. Return only valid JSON."},
+                {"role": "user", "content": prompt}
+            ],
+            response_format={"type": "json_object"},
+            max_completion_tokens=4096,
+        )
+
+    try:
+        response = await asyncio.to_thread(_call_openai)
+    except Exception as e:
+        logger.error(f"OpenAI career report call failed: {e}")
+        raise
 
     content = response.choices[0].message.content or "{}"
     try:

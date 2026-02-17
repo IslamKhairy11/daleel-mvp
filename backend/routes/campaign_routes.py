@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from typing import Optional
 from backend.database import fetch_one, fetch_all, execute_returning, execute
 from backend.deps import get_current_user_dep
+from backend.services.rbac import require_permission
 
 router = APIRouter(prefix="/api/campaigns", tags=["campaigns"])
 
@@ -87,7 +88,7 @@ DEFAULT_WORKFLOW = [
 
 
 @router.post("")
-async def create_campaign(data: CampaignCreate, user=Depends(get_current_user_dep)):
+async def create_campaign(data: CampaignCreate, user=Depends(require_permission("create_campaigns"))):
     if not user.organization_id:
         raise HTTPException(status_code=400, detail="User must belong to an organization to create campaigns")
 
@@ -112,7 +113,7 @@ async def create_campaign(data: CampaignCreate, user=Depends(get_current_user_de
 
 
 @router.get("")
-async def list_campaigns(user=Depends(get_current_user_dep)):
+async def list_campaigns(user=Depends(require_permission("view_candidates"))):
     campaigns = fetch_all(
         """SELECT c.*,
            (SELECT COUNT(*) FROM campaign_roles cr WHERE cr.campaign_id = c.id) as role_count,
@@ -135,7 +136,7 @@ async def list_campaigns(user=Depends(get_current_user_dep)):
 
 
 @router.get("/{campaign_id}")
-async def get_campaign(campaign_id: str, user=Depends(get_current_user_dep)):
+async def get_campaign(campaign_id: str, user=Depends(require_permission("view_candidates"))):
     campaign = fetch_one(
         """SELECT c.*, u.name as creator_name
            FROM campaigns c
@@ -190,7 +191,7 @@ async def get_campaign(campaign_id: str, user=Depends(get_current_user_dep)):
 
 
 @router.put("/{campaign_id}")
-async def update_campaign(campaign_id: str, data: CampaignUpdate, user=Depends(get_current_user_dep)):
+async def update_campaign(campaign_id: str, data: CampaignUpdate, user=Depends(require_permission("manage_campaigns"))):
     existing = fetch_one(
         "SELECT * FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -547,7 +548,7 @@ async def update_candidate_stage(campaign_id: str, cc_id: str, data: UpdateStage
 
 
 @router.post("/{campaign_id}/candidates/{cc_id}/approve")
-async def approve_candidate(campaign_id: str, cc_id: str, data: ApprovalRequest, user=Depends(get_current_user_dep)):
+async def approve_candidate(campaign_id: str, cc_id: str, data: ApprovalRequest, user=Depends(require_permission("approve_candidates"))):
     campaign = fetch_one(
         "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -639,7 +640,7 @@ async def get_audit_log(campaign_id: str, user=Depends(get_current_user_dep)):
 
 
 @router.post("/{campaign_id}/screen")
-async def run_screening(campaign_id: str, data: BulkScreenRequest, user=Depends(get_current_user_dep)):
+async def run_screening(campaign_id: str, data: BulkScreenRequest, user=Depends(require_permission("manage_campaigns"))):
     campaign = fetch_one(
         "SELECT * FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -799,7 +800,7 @@ def _apply_screening_rules(cc: dict) -> tuple:
 
 
 @router.get("/{campaign_id}/export")
-async def export_campaign(campaign_id: str, user=Depends(get_current_user_dep)):
+async def export_campaign(campaign_id: str, user=Depends(require_permission("export_data"))):
     campaign = fetch_one(
         "SELECT * FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))

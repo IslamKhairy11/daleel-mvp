@@ -7,6 +7,7 @@ from typing import Optional
 from backend.database import fetch_one, fetch_all, execute_returning, execute
 from backend.deps import get_current_user_dep
 from backend.services.auth_service import hash_password
+from backend.services.rbac import require_permission, has_permission, ROLE_HIERARCHY
 
 logger = logging.getLogger(__name__)
 
@@ -61,9 +62,7 @@ except Exception as e:
 
 
 @router.post("/invite")
-async def invite_team_member(data: TeamInvite, request: Request, user=Depends(get_current_user_dep)):
-    if user.role not in ("admin", "hiring_manager"):
-        raise HTTPException(status_code=403, detail="Only admins and hiring managers can invite team members")
+async def invite_team_member(data: TeamInvite, request: Request, user=Depends(require_permission("invite_members"))):
 
     if not user.organization_id:
         raise HTTPException(status_code=400, detail="You must belong to an organization")
@@ -111,9 +110,7 @@ async def invite_team_member(data: TeamInvite, request: Request, user=Depends(ge
 
 
 @router.get("/invitations/{invitation_id}/details")
-async def get_invitation_details(invitation_id: str, user=Depends(get_current_user_dep)):
-    if user.role not in ("admin", "hiring_manager"):
-        raise HTTPException(status_code=403, detail="Only admins and hiring managers can view invitation details")
+async def get_invitation_details(invitation_id: str, user=Depends(require_permission("invite_members"))):
 
     invitation = fetch_one(
         "SELECT * FROM team_invitations WHERE id = %s AND organization_id = %s AND status = 'pending'",
@@ -203,9 +200,7 @@ async def list_invitations(user=Depends(get_current_user_dep)):
 
 
 @router.delete("/invitations/{invitation_id}")
-async def revoke_invitation(invitation_id: str, user=Depends(get_current_user_dep)):
-    if user.role not in ("admin", "hiring_manager"):
-        raise HTTPException(status_code=403, detail="Only admins can revoke invitations")
+async def revoke_invitation(invitation_id: str, user=Depends(require_permission("invite_members"))):
 
     execute(
         "UPDATE team_invitations SET status = 'revoked' WHERE id = %s AND organization_id = %s",
@@ -215,9 +210,7 @@ async def revoke_invitation(invitation_id: str, user=Depends(get_current_user_de
 
 
 @router.put("/members/{member_id}/access")
-async def update_member_access(member_id: str, data: TeamMemberUpdate, user=Depends(get_current_user_dep)):
-    if user.role not in ("admin", "hiring_manager"):
-        raise HTTPException(status_code=403, detail="Only admins can manage team access")
+async def update_member_access(member_id: str, data: TeamMemberUpdate, user=Depends(require_permission("manage_team"))):
 
     member = fetch_one(
         "SELECT id FROM users WHERE id = %s AND organization_id = %s",
@@ -227,6 +220,10 @@ async def update_member_access(member_id: str, data: TeamMemberUpdate, user=Depe
         raise HTTPException(status_code=404, detail="Team member not found")
 
     if data.role:
+        if data.role not in ROLE_HIERARCHY:
+            raise HTTPException(status_code=400, detail=f"Invalid role: {data.role}")
+        if ROLE_HIERARCHY.get(data.role, 0) >= ROLE_HIERARCHY.get(user.role, 0):
+            raise HTTPException(status_code=403, detail="Cannot assign a role equal to or higher than your own")
         execute("UPDATE users SET role = %s WHERE id = %s", (data.role, member_id))
 
     if data.job_posting_ids is not None:
@@ -244,9 +241,7 @@ async def update_member_access(member_id: str, data: TeamMemberUpdate, user=Depe
 
 
 @router.delete("/members/{member_id}")
-async def remove_team_member(member_id: str, user=Depends(get_current_user_dep)):
-    if user.role not in ("admin", "hiring_manager"):
-        raise HTTPException(status_code=403, detail="Only admins can remove team members")
+async def remove_team_member(member_id: str, user=Depends(require_permission("remove_members"))):
 
     if str(user.id) == member_id:
         raise HTTPException(status_code=400, detail="You cannot remove yourself")
@@ -351,3 +346,36 @@ async def accept_invite(token: str, data: JoinRequest = JoinRequest()):
         "token_type": "bearer",
         "message": "Welcome to the team!"
     }
+
+
+@router.get("/permissions")
+async def get_user_permissions(user=Depends(get_current_user_dep)):
+    from backend.services.rbac import PERMISSIONS
+    user_permissions = {}
+    for perm, allowed_roles in PERMISSIONS.items():
+        user_permissions[perm] = user.role in allowed_roles
+
+    accessible_jobs = None
+    if user.role not in ("admin", "hiring_manager"):
+        job_rows = fetch_all(
+            "SELECT job_posting_id FROM user_job_access WHERE user_id = %s",
+            (str(user.id),)
+        )
+        accessible_jobs = [str(r["job_posting_id"]) for r in job_rows]
+
+    return {
+        "role": user.role,
+        "permissions": user_permissions,
+        "accessible_job_ids": accessible_jobs,
+    }
+
+
+@router.get("/roles")
+async def get_available_roles(user=Depends(require_permission("manage_team"))):
+    assignable = []
+    user_level = ROLE_HIERARCHY.get(user.role, 0)
+    for role_name, level in ROLE_HIERARCHY.items():
+        if level < user_level:
+            assignable.append({"name": role_name, "level": level})
+    assignable.sort(key=lambda x: x["level"], reverse=True)
+    return {"roles": assignable, "all_roles": list(ROLE_HIERARCHY.keys())}

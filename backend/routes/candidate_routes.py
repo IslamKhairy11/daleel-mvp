@@ -9,6 +9,7 @@ from backend.services.scoring_engine import compute_potential_score
 from backend.services.skill_matching import compute_skill_match
 from backend.config import UPLOAD_DIR
 from backend.deps import get_current_user_dep
+from backend.services.rbac import require_permission, get_accessible_job_ids
 
 router = APIRouter(prefix="/api/candidates", tags=["candidates"])
 
@@ -64,8 +65,9 @@ async def get_pool_dashboard(user=Depends(get_current_user_dep)):
     if not org_id:
         return []
 
-    rows = fetch_all(
-        """SELECT c.id, c.name, c.email, c.parsed_status, c.created_at,
+    accessible_jobs = get_accessible_job_ids(user)
+
+    base_query = """SELECT c.id, c.name, c.email, c.parsed_status, c.created_at,
                cp.years_experience, cp.last_employer, cp.last_position,
                cp.education_json, cp.experience_json, cp.skills_json, cp.tools_json,
                ps.final_potential_score, ps.technical_score, ps.cognitive_score,
@@ -75,10 +77,18 @@ async def get_pool_dashboard(user=Depends(get_current_user_dep)):
            LEFT JOIN candidate_profiles cp ON cp.candidate_id = c.id
            LEFT JOIN potential_scores ps ON ps.candidate_id = c.id
            LEFT JOIN behavior_scores bs ON bs.candidate_id = c.id
-           WHERE c.organization_id = %s
-           ORDER BY c.created_at DESC""",
-        (org_id,)
-    )
+           WHERE c.organization_id = %s"""
+
+    params = [org_id]
+    if accessible_jobs is not None:
+        if not accessible_jobs:
+            return []
+        base_query += " AND c.job_posting_id = ANY(%s)"
+        params.append(accessible_jobs)
+
+    base_query += " ORDER BY c.created_at DESC"
+
+    rows = fetch_all(base_query, tuple(params))
 
     result = []
     for r in rows:
