@@ -115,6 +115,7 @@ async def public_apply(
         )
 
     ext = os.path.splitext(cv_file.filename)[1] if cv_file.filename else ".pdf"
+    original_filename = cv_file.filename or f"cv{ext}"
     filename = f"{candidate['id']}{ext}"
     file_path = os.path.join(UPLOAD_DIR, filename)
 
@@ -122,9 +123,10 @@ async def public_apply(
     with open(file_path, "wb") as f:
         f.write(content)
 
+    import psycopg2
     execute(
-        "UPDATE candidates SET raw_cv_url = %s WHERE id = %s",
-        (file_path, str(candidate["id"]))
+        "UPDATE candidates SET raw_cv_url = %s, cv_data = %s, cv_filename = %s WHERE id = %s",
+        (file_path, psycopg2.Binary(content), original_filename, str(candidate["id"]))
     )
 
     background_tasks.add_task(_run_cv_processing, str(candidate["id"]), file_path, job_posting_id)

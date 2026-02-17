@@ -229,6 +229,28 @@ export default function CandidateDetail() {
               <div className="flex gap-2">
                 <Button
                   variant="outline"
+                  className="border-blue-200 text-blue-600 hover:bg-blue-50"
+                  onClick={() => {
+                    const token = localStorage.getItem("daleel_token");
+                    fetch(`/api/candidates/${params.id}/cv/download`, {
+                      headers: { Authorization: `Bearer ${token}` },
+                    }).then(res => {
+                      if (!res.ok) { toast({ title: "CV not available", variant: "destructive" }); return; }
+                      res.blob().then(blob => {
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `${candidate?.name || "candidate"}_CV.pdf`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      });
+                    });
+                  }}
+                >
+                  <FileText className="w-4 h-4 mr-2" /> Download CV
+                </Button>
+                <Button
+                  variant="outline"
                   className="border-slate-200"
                   onClick={() => {
                     window.print();

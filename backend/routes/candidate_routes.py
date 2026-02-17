@@ -2,6 +2,7 @@ import os
 import json
 import uuid
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Depends
+from fastapi.responses import Response
 from backend.models import CandidateResponse, CandidateProfileResponse, PotentialScoreResponse
 from backend.database import fetch_one, fetch_all, execute_returning
 from backend.services.cv_parser import process_cv
@@ -278,3 +279,24 @@ async def get_justification(candidate_id: str, user=Depends(get_current_user_dep
     if not score:
         raise HTTPException(status_code=404, detail="Score not found. Run scoring first.")
     return score
+
+
+@router.get("/{candidate_id}/cv/download")
+async def download_cv(candidate_id: str, user=Depends(get_current_user_dep)):
+    candidate = fetch_one(
+        "SELECT cv_data, cv_filename, name FROM candidates WHERE id = %s",
+        (candidate_id,)
+    )
+    if not candidate or not candidate.get("cv_data"):
+        raise HTTPException(status_code=404, detail="CV file not found")
+
+    cv_bytes = bytes(candidate["cv_data"])
+    filename = candidate.get("cv_filename") or f"{candidate['name']}_CV.pdf"
+    ext = os.path.splitext(filename)[1].lower()
+    content_type = "application/pdf" if ext == ".pdf" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document" if ext == ".docx" else "application/octet-stream"
+
+    return Response(
+        content=cv_bytes,
+        media_type=content_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+    )

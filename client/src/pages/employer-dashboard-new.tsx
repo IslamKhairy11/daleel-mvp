@@ -19,7 +19,7 @@ import {
   Briefcase, Link2, Copy, Check, ExternalLink, Sparkles, Target, Brain,
   ArrowUpDown, ArrowUp, ArrowDown, UserPlus, Shield, Mail, Trash2, Settings,
   Layers, ChevronRight, ChevronDown, MapPin, Building2, Calendar, Filter, CheckCircle2,
-  ClipboardCopy, Eye
+  ClipboardCopy, Eye, Download
 } from "lucide-react";
 
 const fadeIn = {
@@ -103,7 +103,30 @@ function JobApplicantsPanel({ jobId, jobTitle }: { jobId: string; jobTitle: stri
                         <Badge variant="secondary" className="text-xs">Pending</Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right space-x-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                        onClick={() => {
+                          const token = localStorage.getItem("daleel_token");
+                          fetch(`/api/candidates/${c.id}/cv/download`, {
+                            headers: { Authorization: `Bearer ${token}` },
+                          }).then(res => {
+                            if (!res.ok) return;
+                            res.blob().then(blob => {
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement("a");
+                              a.href = url;
+                              a.download = `${c.name}_CV.pdf`;
+                              a.click();
+                              URL.revokeObjectURL(url);
+                            });
+                          });
+                        }}
+                      >
+                        <Download className="w-3 h-3 mr-1" /> CV
+                      </Button>
                       {hasAssessment && (
                         <Button
                           size="sm"
