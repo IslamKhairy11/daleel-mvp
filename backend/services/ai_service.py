@@ -75,15 +75,18 @@ QUESTION DISTRIBUTION:
 - Each skill should get at least 1 question if possible
 - Include questions at varying difficulty levels per skill (easy, medium, hard) to accurately measure proficiency
 - Mix question categories:
-  * Applied knowledge (40%) - Can they apply the skill in real scenarios?
-  * Problem-solving (25%) - Can they solve problems using this skill?
-  * Best practices (20%) - Do they know industry standards and best practices?
-  * Advanced concepts (15%) - Do they understand deeper concepts?
+  * Applied knowledge (30%) - Can they apply the skill in real scenarios?
+  * Problem-solving (20%) - Can they solve problems using this skill?
+  * Mini case study / scenario analysis (25%) - Present a realistic workplace situation in 3-5 sentences describing a project challenge, constraint, or decision point. The candidate must analyze the scenario and choose the best course of action. Include specific details like project scope, timelines, constraints, and stakeholder concerns.
+  * Situational judgment (15%) - Present a realistic interpersonal or professional dilemma (e.g., disagreeing with a lead's approach, handling competing priorities, navigating quality vs. speed trade-offs). The candidate must choose the most effective professional response.
+  * Best practices & advanced concepts (10%) - Do they know industry standards and deeper concepts?
 
 QUESTION FORMAT REQUIREMENTS:
 1. Each question MUST be detailed and scenario-based (2-4 sentences providing context)
-2. Each answer option MUST be substantive (a full phrase or sentence)
-3. The explanation MUST be thorough (3-5 sentences explaining why the correct answer is right)
+2. Mini case study questions MUST be 3-5 sentences long, painting a vivid, realistic workplace scenario with specific details before asking the question
+3. Situational judgment questions must describe a specific professional situation with enough context for the candidate to evaluate trade-offs
+4. Each answer option MUST be substantive (a full phrase or sentence)
+5. The explanation MUST be thorough (3-5 sentences explaining why the correct answer is right)
 
 ANTI-GUESSING REQUIREMENTS (CRITICAL):
 - ALL 4 answer options MUST be similar in length, detail, and specificity. Never make the correct answer noticeably longer or more detailed than distractors.
@@ -99,7 +102,7 @@ For each question provide:
 - correct_index: index (0-3) of the correct answer (vary across questions)
 - difficulty: IRT difficulty parameter (-3 to 3, where 0 is medium)
 - discrimination: IRT discrimination parameter (0.5 to 2.5)
-- category: one of "technical", "reasoning", "situational", "domain"
+- category: one of "technical", "reasoning", "case_study", "situational", "domain"
 - skill_tags: array of the specific skills this question tests
 - explanation: thorough explanation (3-5 sentences)
 
@@ -109,7 +112,7 @@ Return a JSON object with a "questions" array containing all questions."""
         return client.chat.completions.create(
             model=MODEL,
             messages=[
-                {"role": "system", "content": f"You are an expert psychometrician and skill assessment designer. Create high-quality skill verification questions that accurately benchmark a candidate's proficiency level across their claimed competencies: {competencies_str}. Ensure questions are varied in difficulty and cover each skill proportionally. Return only valid JSON."},
+                {"role": "system", "content": f"You are an expert psychometrician and skill assessment designer. Create high-quality skill verification questions that accurately benchmark a candidate's proficiency level across their claimed competencies: {competencies_str}. You excel at writing realistic mini case studies and situational judgment scenarios drawn from actual workplace challenges. Ensure questions are varied in difficulty and cover each skill proportionally. Return only valid JSON."},
                 {"role": "user", "content": prompt}
             ],
             response_format={"type": "json_object"},
@@ -159,16 +162,19 @@ Examples of how to specialize:
 The questions should test these specific skills: {skills_str}
 {specialization_context}
 
-Mix question categories:
-- Technical knowledge specific to the specialization (40%)
-- Problem solving / applied reasoning in the domain (25%)
-- Situational judgment / real-world scenarios from the field (20%)
-- Deep domain expertise and industry standards (15%)
+Mix question categories (distribute across all {count} questions):
+- Technical knowledge specific to the specialization (30%)
+- Problem solving / applied reasoning in the domain (20%)
+- Mini case study / scenario analysis (25%) — these MUST present a realistic workplace situation in 3-5 sentences describing a project challenge, constraint, or decision point. The candidate must analyze the scenario and choose the best course of action. Examples: a budget conflict on a project, a technical failure mid-deployment, a design trade-off with competing stakeholder requirements, a resource allocation dilemma, or a quality vs. deadline tension.
+- Situational judgment (15%) — present a realistic interpersonal or professional dilemma the candidate might face on the job (e.g., disagreeing with a supervisor's approach, handling a missed deadline by a team member, prioritizing competing urgent requests, navigating client pushback). The candidate must choose the most effective professional response.
+- Deep domain expertise and industry standards (10%)
 
 QUESTION FORMAT REQUIREMENTS:
 1. Each question MUST be detailed and scenario-based (2-4 sentences providing context, not just a single-line question)
-2. Each answer option MUST be substantive (a full phrase or sentence, not just a single word or number)
-3. The explanation MUST be thorough (3-5 sentences explaining WHY the correct answer is right, WHY alternatives are wrong, and the underlying principle)
+2. Mini case study questions MUST be 3-5 sentences long, painting a vivid, realistic workplace scenario with specific details (project names, timelines, constraints, stakeholder concerns) before asking the question
+3. Situational judgment questions must describe a specific professional situation with enough context for the candidate to evaluate trade-offs
+4. Each answer option MUST be substantive (a full phrase or sentence, not just a single word or number)
+5. The explanation MUST be thorough (3-5 sentences explaining WHY the correct answer is right, WHY alternatives are wrong, and the underlying principle)
 
 ANTI-GUESSING REQUIREMENTS (CRITICAL):
 - ALL 4 answer options MUST be similar in length, detail, and specificity. Never make the correct answer noticeably longer or more detailed than distractors.
@@ -184,7 +190,7 @@ For each question provide:
 - correct_index: index (0-3) of the correct answer (vary across questions)
 - difficulty: IRT difficulty parameter (-3 to 3, where 0 is medium)
 - discrimination: IRT discrimination parameter (0.5 to 2.5, how well it differentiates)
-- category: one of "technical", "reasoning", "situational", "domain"
+- category: one of "technical", "reasoning", "case_study", "situational", "domain"
 - skill_tags: array of relevant skill tags
 - explanation: thorough explanation (3-5 sentences) of why the correct answer is right, what principles apply, and why other options fall short
 
@@ -194,7 +200,7 @@ Return a JSON object with a "questions" array containing all questions."""
         return client.chat.completions.create(
             model=MODEL,
             messages=[
-                {"role": "system", "content": f"You are an expert psychometrician and assessment designer specializing in {job_title} evaluation. Create high-quality, deeply specialized assessment questions with accurate IRT parameters. Each question must be scenario-based with rich context and each explanation must teach the candidate something valuable. Ensure questions are varied in difficulty and discriminating. Return only valid JSON."},
+                {"role": "system", "content": f"You are an expert psychometrician and assessment designer specializing in {job_title} evaluation. Create high-quality, deeply specialized assessment questions with accurate IRT parameters. You excel at writing realistic mini case studies and situational judgment scenarios drawn from actual workplace challenges in the field. Each question must be scenario-based with rich context and each explanation must teach the candidate something valuable. Ensure questions are varied in difficulty and discriminating. Return only valid JSON."},
                 {"role": "user", "content": prompt}
             ],
             response_format={"type": "json_object"},
