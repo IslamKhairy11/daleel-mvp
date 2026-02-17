@@ -41,7 +41,7 @@ Return ONLY valid JSON, no markdown."""
                 {"role": "user", "content": prompt}
             ],
             response_format={"type": "json_object"},
-            max_completion_tokens=4096,
+            max_tokens=4096,
         )
 
     try:
@@ -116,7 +116,7 @@ Return a JSON object with a "questions" array containing all questions."""
                 {"role": "user", "content": prompt}
             ],
             response_format={"type": "json_object"},
-            max_completion_tokens=16384,
+            max_tokens=16384,
         )
 
     try:
@@ -197,21 +197,33 @@ For each question provide:
 Return a JSON object with a "questions" array containing all questions."""
 
     def _call_openai():
-        return client.chat.completions.create(
-            model=MODEL,
-            messages=[
-                {"role": "system", "content": f"You are an expert psychometrician and assessment designer specializing in {job_title} evaluation. Create high-quality, deeply specialized assessment questions with accurate IRT parameters. You excel at writing realistic mini case studies and situational judgment scenarios drawn from actual workplace challenges in the field. Each question must be scenario-based with rich context and each explanation must teach the candidate something valuable. Ensure questions are varied in difficulty and discriminating. Return only valid JSON."},
-                {"role": "user", "content": prompt}
-            ],
-            response_format={"type": "json_object"},
-            max_completion_tokens=16384,
-        )
+        try:
+            return client.chat.completions.create(
+                model=MODEL,
+                messages=[
+                    {"role": "system", "content": f"You are an expert psychometrician and assessment designer specializing in {job_title} evaluation. Create high-quality, deeply specialized assessment questions with accurate IRT parameters. You excel at writing realistic mini case studies and situational judgment scenarios drawn from actual workplace challenges in the field. Each question must be scenario-based with rich context and each explanation must teach the candidate something valuable. Ensure questions are varied in difficulty and discriminating. Return only valid JSON."},
+                    {"role": "user", "content": prompt}
+                ],
+                response_format={"type": "json_object"},
+                max_tokens=16384,
+            )
+        except Exception as e:
+            logger.error(f"OpenAI API call attempt failed: {e}")
+            raise
 
-    try:
-        response = await asyncio.to_thread(_call_openai)
-    except Exception as e:
-        logger.error(f"OpenAI question generation call failed: {e}")
-        raise
+    max_retries = 2
+    last_error = None
+    for attempt in range(max_retries + 1):
+        try:
+            response = await asyncio.to_thread(_call_openai)
+            break
+        except Exception as e:
+            last_error = e
+            logger.error(f"OpenAI question generation call failed (attempt {attempt + 1}/{max_retries + 1}): {e}")
+            if attempt < max_retries:
+                await asyncio.sleep(2 * (attempt + 1))
+            else:
+                raise last_error
 
     content = response.choices[0].message.content or '{"questions": []}'
     try:
@@ -286,7 +298,7 @@ Return ONLY valid JSON."""
                 {"role": "user", "content": prompt}
             ],
             response_format={"type": "json_object"},
-            max_completion_tokens=4096,
+            max_tokens=4096,
         )
 
     try:
@@ -326,7 +338,7 @@ Be specific and practical. Use industry-standard terminology.
 Return ONLY valid JSON."""}
             ],
             response_format={"type": "json_object"},
-            max_completion_tokens=4096,
+            max_tokens=4096,
         )
 
     try:
@@ -399,7 +411,7 @@ Return ONLY valid JSON."""
                 {"role": "user", "content": prompt}
             ],
             response_format={"type": "json_object"},
-            max_completion_tokens=4096,
+            max_tokens=4096,
         )
 
     try:
