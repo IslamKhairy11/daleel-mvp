@@ -93,8 +93,9 @@ async def list_job_candidates(job_id: str, user=Depends(get_current_user_dep)):
     if not job:
         raise HTTPException(status_code=404, detail="Job posting not found")
 
+    from backend.database import CANDIDATE_COLS_PREFIXED
     candidates = fetch_all(
-        """SELECT c.*, cp.skills_json, cp.years_experience, cp.last_position,
+        f"""SELECT {CANDIDATE_COLS_PREFIXED}, cp.skills_json, cp.years_experience, cp.last_position,
                   ps.final_potential_score, ps.technical_score, ps.behavioral_alignment,
                   ps.experience_depth, ps.cognitive_score,
                   (SELECT COUNT(*) FROM assessment_sessions s WHERE s.candidate_id = c.id AND s.status = 'completed') as completed_assessments

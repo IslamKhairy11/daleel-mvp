@@ -79,7 +79,7 @@ def compute_experience_depth(profile: dict) -> float:
 
     if isinstance(education, list):
         edu_text = " ".join(
-            [e.get("degree", "") + " " + e.get("field", "") if isinstance(e, dict) else str(e) for e in education]
+            [(e.get("degree") or "") + " " + (e.get("field") or "") if isinstance(e, dict) else str(e) for e in education]
         ).lower() if education else ""
         if any(w in edu_text for w in ["phd", "doctorate", "ph.d"]):
             score += 20

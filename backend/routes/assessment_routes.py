@@ -6,7 +6,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from typing import Optional
 import io
-from backend.database import fetch_one, fetch_all, execute_returning, execute
+from backend.database import fetch_one, fetch_all, execute_returning, execute, CANDIDATE_COLS
 from backend.services.irt_engine import (
     estimate_theta_mle, select_next_item, should_stop,
     theta_to_score, prob_2pl
@@ -45,7 +45,7 @@ class BehavioralAnswerRequest(BaseModel):
 
 @router.post("/generate-skill-questions/{candidate_id}")
 async def generate_skill_questions(candidate_id: str):
-    candidate = fetch_one("SELECT * FROM candidates WHERE id = %s", (candidate_id,))
+    candidate = fetch_one(f"SELECT {CANDIDATE_COLS} FROM candidates WHERE id = %s", (candidate_id,))
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate not found")
 
@@ -131,7 +131,7 @@ async def generate_skill_questions(candidate_id: str):
 @router.post("/start")
 async def start_assessment(data: StartAssessmentRequest):
     candidate = fetch_one(
-        "SELECT * FROM candidates WHERE id = %s", (data.candidate_id,)
+        f"SELECT {CANDIDATE_COLS} FROM candidates WHERE id = %s", (data.candidate_id,)
     )
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate not found")
@@ -480,7 +480,7 @@ async def get_behavioral_questions():
 @router.post("/behavioral/submit/{candidate_id}")
 async def submit_behavioral(candidate_id: str, data: BehavioralAnswerRequest):
     candidate = fetch_one(
-        "SELECT * FROM candidates WHERE id = %s", (candidate_id,)
+        f"SELECT {CANDIDATE_COLS} FROM candidates WHERE id = %s", (candidate_id,)
     )
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate not found")
@@ -575,7 +575,7 @@ async def get_career_report(candidate_id: str):
                 pass
         return {"report": report_data, "created_at": existing.get("created_at")}
 
-    candidate = fetch_one("SELECT * FROM candidates WHERE id = %s", (candidate_id,))
+    candidate = fetch_one(f"SELECT {CANDIDATE_COLS} FROM candidates WHERE id = %s", (candidate_id,))
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate not found")
 
@@ -662,7 +662,7 @@ async def get_career_report_pdf(candidate_id: str):
         except (json.JSONDecodeError, TypeError):
             raise HTTPException(status_code=500, detail="Invalid report data")
 
-    candidate = fetch_one("SELECT * FROM candidates WHERE id = %s", (candidate_id,))
+    candidate = fetch_one(f"SELECT {CANDIDATE_COLS} FROM candidates WHERE id = %s", (candidate_id,))
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate not found")
 

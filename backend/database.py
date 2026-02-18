@@ -55,6 +55,9 @@ def execute(query: str, params: tuple = None):
         with conn.cursor() as cur:
             cur.execute(query, params)
 
+CANDIDATE_COLS = "id, organization_id, name, email, raw_cv_url, parsed_status, created_at, referral_link_id, job_posting_id, cv_filename"
+CANDIDATE_COLS_PREFIXED = "c.id, c.organization_id, c.name, c.email, c.raw_cv_url, c.parsed_status, c.created_at, c.referral_link_id, c.job_posting_id, c.cv_filename"
+
 def execute_returning(query: str, params: tuple = None) -> dict | None:
     with get_db() as conn:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:

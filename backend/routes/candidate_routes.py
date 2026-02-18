@@ -165,7 +165,8 @@ async def get_pool_dashboard(user=Depends(get_current_user_dep)):
 @router.get("", response_model=list[CandidateResponse])
 async def list_candidates(user=Depends(get_current_user_dep)):
     org_id = str(user.organization_id) if user.organization_id else None
-    base_query = """SELECT c.*, ps.final_potential_score, ps.justification_json,
+    from backend.database import CANDIDATE_COLS_PREFIXED
+    base_query = f"""SELECT {CANDIDATE_COLS_PREFIXED}, ps.final_potential_score, ps.justification_json,
                ps.technical_score, ps.cognitive_score, ps.behavioral_alignment, ps.experience_depth,
                cp.years_experience
                FROM candidates c
@@ -201,8 +202,9 @@ async def list_candidates(user=Depends(get_current_user_dep)):
 
 @router.get("/{candidate_id}", response_model=CandidateResponse)
 async def get_candidate(candidate_id: str, user=Depends(get_current_user_dep)):
+    from backend.database import CANDIDATE_COLS_PREFIXED
     row = fetch_one(
-        """SELECT c.*, ps.final_potential_score, ps.justification_json
+        f"""SELECT {CANDIDATE_COLS_PREFIXED}, ps.final_potential_score, ps.justification_json
            FROM candidates c
            LEFT JOIN potential_scores ps ON ps.candidate_id = c.id
            WHERE c.id = %s""",
@@ -255,8 +257,9 @@ async def score_candidate(candidate_id: str, user=Depends(get_current_user_dep))
 
 @router.get("/{candidate_id}/skill-match")
 async def get_skill_match(candidate_id: str, user=Depends(get_current_user_dep)):
+    from backend.database import CANDIDATE_COLS
     candidate = fetch_one(
-        "SELECT * FROM candidates WHERE id = %s", (candidate_id,)
+        f"SELECT {CANDIDATE_COLS} FROM candidates WHERE id = %s", (candidate_id,)
     )
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate not found")
