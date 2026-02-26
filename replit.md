@@ -32,7 +32,7 @@ Forbidden Changes:
 - **Campaign Workflow Platform**: An enterprise layer for orchestrating hiring campaigns, including configurable pipeline stages (sourced, screened, assessed, shortlisted, etc.), candidate import, rule-based and AI screening, bulk scoring, auto-shortlisting, and approval governance with audit trails.
 - **Self-Directed Skill Verification (Workera-style)**: Candidates applying without referral links get a personalized skill verification assessment. AI generates questions based on CV-detected skills, providing per-skill proficiency benchmarking. The flow: public-apply → profile-review (with skill generation step) → assessment (skill verification mode) → results.
 - **Career Development Report PDF**: Server-side PDF generation using fpdf2 with branded layout, multi-section report including scores, strengths, career paths, learning roadmap, and goals. Downloadable from the candidate results page.
-- **Frontend UI/UX**: Modern design using Shadcn/ui, Tailwind CSS, and framer-motion for animations.
+- **Frontend UI/UX**: Modern professional design with Inter + Plus Jakarta Sans typography, teal/emerald brand palette, dark navy sidebar (#1a1f2e), borderless shadow cards, and polished animations via framer-motion. Built with Shadcn/ui + Tailwind CSS.
 - **Email Services**: Express handles `/api/email/*` routes directly for Resend email integration (for invitations).
 
 ### Database Schema Highlights

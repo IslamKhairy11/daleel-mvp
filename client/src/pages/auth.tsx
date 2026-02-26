@@ -9,12 +9,11 @@ import { setToken } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, ArrowLeft, Sparkles } from "lucide-react";
+import { Loader2, ArrowLeft } from "lucide-react";
 import { SiGoogle, SiLinkedin } from "react-icons/si";
-import logoImg from "@assets/black_logo_with_tagline_1771187586356.png";
 
 const loginSchema = z.object({
   email: z.string().email("Valid email required"),
@@ -144,32 +143,38 @@ export default function AuthPage({ mode = "login" }: { mode?: "login" | "registe
   });
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-teal-50/50 via-white to-white" />
+    <div className="min-h-screen bg-[#f8f9fb] flex items-center justify-center p-4 relative">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-teal-50/40 via-transparent to-transparent" />
 
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-md relative z-10"
+        transition={{ duration: 0.4 }}
+        className="w-full max-w-[420px] relative z-10"
       >
-        <div className="text-center mb-8">
+        <div className="text-center mb-6">
           <Link href="/">
-            <div className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-teal-600 transition-colors cursor-pointer mb-6">
-              <ArrowLeft className="w-4 h-4" /> Back to home
+            <div className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-teal-600 transition-colors cursor-pointer mb-5">
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to home
             </div>
           </Link>
-          <img src={logoImg} alt="Daleel.ai" className="h-16 mx-auto mb-2" />
+          <div className="flex items-center justify-center gap-2.5 mb-1">
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center shadow-sm">
+              <span className="text-white font-bold text-base">D</span>
+            </div>
+            <span className="text-xl font-bold text-gray-900 tracking-tight">Daleel.ai</span>
+          </div>
+          <p className="text-xs text-gray-400 mt-1">AI-Powered Talent Justification Engine</p>
         </div>
 
-        <Card className="border-0 shadow-xl">
+        <Card className="border-0 shadow-lg shadow-gray-200/50">
           <CardContent className="p-6">
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "login" | "register")}>
-              <TabsList className="w-full bg-slate-100/50 p-1 mb-6">
-                <TabsTrigger value="login" className="w-1/2 data-[state=active]:bg-white data-[state=active]:shadow-sm">
+              <TabsList className="w-full bg-gray-100/80 p-1 mb-5 rounded-lg">
+                <TabsTrigger value="login" className="w-1/2 data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md text-sm font-medium">
                   Sign In
                 </TabsTrigger>
-                <TabsTrigger value="register" className="w-1/2 data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                <TabsTrigger value="register" className="w-1/2 data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md text-sm font-medium">
                   Register
                 </TabsTrigger>
               </TabsList>
@@ -179,19 +184,19 @@ export default function AuthPage({ mode = "login" }: { mode?: "login" | "registe
                   <form onSubmit={loginForm.handleSubmit((d) => loginMutation.mutate(d))} className="space-y-4">
                     <FormField control={loginForm.control} name="email" render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-slate-700">Email</FormLabel>
-                        <FormControl><Input {...field} type="email" placeholder="you@company.com" className="rounded-lg h-11" /></FormControl>
+                        <FormLabel className="text-gray-700 text-xs font-medium">Email</FormLabel>
+                        <FormControl><Input {...field} type="email" placeholder="you@company.com" className="rounded-lg h-10 text-sm border-gray-200 focus:border-teal-400 focus:ring-teal-400/20" /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
                     <FormField control={loginForm.control} name="password" render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-slate-700">Password</FormLabel>
-                        <FormControl><Input {...field} type="password" placeholder="Enter password" className="rounded-lg h-11" /></FormControl>
+                        <FormLabel className="text-gray-700 text-xs font-medium">Password</FormLabel>
+                        <FormControl><Input {...field} type="password" placeholder="Enter password" className="rounded-lg h-10 text-sm border-gray-200 focus:border-teal-400 focus:ring-teal-400/20" /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
-                    <Button type="submit" className="w-full bg-gradient-to-r from-teal-600 to-emerald-600 py-5 rounded-lg shadow-lg shadow-teal-500/20" disabled={loginMutation.isPending}>
+                    <Button type="submit" className="w-full bg-gray-900 hover:bg-gray-800 h-10 rounded-lg text-sm font-medium shadow-sm" disabled={loginMutation.isPending}>
                       {loginMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                       Sign In
                     </Button>
@@ -201,36 +206,36 @@ export default function AuthPage({ mode = "login" }: { mode?: "login" | "registe
 
               <TabsContent value="register">
                 <Form {...registerForm}>
-                  <form onSubmit={registerForm.handleSubmit((d) => registerMutation.mutate(d))} className="space-y-4">
+                  <form onSubmit={registerForm.handleSubmit((d) => registerMutation.mutate(d))} className="space-y-3.5">
                     <FormField control={registerForm.control} name="name" render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-slate-700">Full Name</FormLabel>
-                        <FormControl><Input {...field} placeholder="Your name" className="rounded-lg h-11" /></FormControl>
+                        <FormLabel className="text-gray-700 text-xs font-medium">Full Name</FormLabel>
+                        <FormControl><Input {...field} placeholder="Your name" className="rounded-lg h-10 text-sm border-gray-200 focus:border-teal-400 focus:ring-teal-400/20" /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
                     <FormField control={registerForm.control} name="email" render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-slate-700">Email</FormLabel>
-                        <FormControl><Input {...field} type="email" placeholder="you@company.com" className="rounded-lg h-11" /></FormControl>
+                        <FormLabel className="text-gray-700 text-xs font-medium">Work Email</FormLabel>
+                        <FormControl><Input {...field} type="email" placeholder="you@company.com" className="rounded-lg h-10 text-sm border-gray-200 focus:border-teal-400 focus:ring-teal-400/20" /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
                     <FormField control={registerForm.control} name="password" render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-slate-700">Password</FormLabel>
-                        <FormControl><Input {...field} type="password" placeholder="Create password" className="rounded-lg h-11" /></FormControl>
+                        <FormLabel className="text-gray-700 text-xs font-medium">Password</FormLabel>
+                        <FormControl><Input {...field} type="password" placeholder="Create password" className="rounded-lg h-10 text-sm border-gray-200 focus:border-teal-400 focus:ring-teal-400/20" /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
                     <FormField control={registerForm.control} name="organization_name" render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-slate-700">Organization</FormLabel>
-                        <FormControl><Input {...field} placeholder="Your company name" className="rounded-lg h-11" /></FormControl>
+                        <FormLabel className="text-gray-700 text-xs font-medium">Organization</FormLabel>
+                        <FormControl><Input {...field} placeholder="Your company name" className="rounded-lg h-10 text-sm border-gray-200 focus:border-teal-400 focus:ring-teal-400/20" /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
-                    <Button type="submit" className="w-full bg-gradient-to-r from-teal-600 to-emerald-600 py-5 rounded-lg shadow-lg shadow-teal-500/20" disabled={registerMutation.isPending}>
+                    <Button type="submit" className="w-full bg-gray-900 hover:bg-gray-800 h-10 rounded-lg text-sm font-medium shadow-sm" disabled={registerMutation.isPending}>
                       {registerMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                       Create Account
                     </Button>
@@ -239,35 +244,39 @@ export default function AuthPage({ mode = "login" }: { mode?: "login" | "registe
               </TabsContent>
             </Tabs>
 
-            <div className="relative my-6">
+            <div className="relative my-5">
               <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-slate-200" />
+                <span className="w-full border-t border-gray-200" />
               </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-white px-3 text-slate-400">Or continue with</span>
+              <div className="relative flex justify-center text-[10px] uppercase">
+                <span className="bg-white px-3 text-gray-400 font-medium tracking-wider">Or continue with</span>
               </div>
             </div>
 
             <div className="flex gap-3">
               <Button
                 variant="outline"
-                className="w-1/2 h-11 rounded-lg border-slate-200 hover:bg-slate-50 hover:border-slate-300"
+                className="w-1/2 h-10 rounded-lg border-gray-200 hover:bg-gray-50 hover:border-gray-300 text-sm"
                 onClick={() => { window.location.href = "/api/auth/google"; }}
               >
-                <SiGoogle className="w-4 h-4 mr-2 text-[#4285F4]" />
+                <SiGoogle className="w-3.5 h-3.5 mr-2 text-[#4285F4]" />
                 Google
               </Button>
               <Button
                 variant="outline"
-                className="w-1/2 h-11 rounded-lg border-slate-200 hover:bg-slate-50 hover:border-slate-300"
+                className="w-1/2 h-10 rounded-lg border-gray-200 hover:bg-gray-50 hover:border-gray-300 text-sm"
                 onClick={() => { window.location.href = "/api/auth/linkedin"; }}
               >
-                <SiLinkedin className="w-4 h-4 mr-2 text-[#0A66C2]" />
+                <SiLinkedin className="w-3.5 h-3.5 mr-2 text-[#0A66C2]" />
                 LinkedIn
               </Button>
             </div>
           </CardContent>
         </Card>
+
+        <p className="text-center text-[10px] text-gray-400 mt-4">
+          By continuing, you agree to our <Link href="/terms"><span className="text-teal-600 hover:underline cursor-pointer">Terms</span></Link> and <Link href="/privacy"><span className="text-teal-600 hover:underline cursor-pointer">Privacy Policy</span></Link>
+        </p>
       </motion.div>
     </div>
   );

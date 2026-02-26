@@ -1,0 +1,293 @@
+You are the lead product architect for Daleel.
+
+IMPORTANT:
+- Do NOT rebuild MVP.
+- Do NOT remove existing features.
+- Extend modularly.
+- Keep backward compatibility.
+- Optimize for production readiness.
+
+Daleel is a B2B Hiring Justification Platform.
+AI assists decisions; it does NOT make final hiring decisions.
+
+====================================================
+CORE EXTENSIONS FOR LAUNCH
+====================================================
+
+PART 1 — MULTI-TENANT STRUCTURE
+
+Add:
+Company:
+- id
+- name
+- plan_type
+- created_at
+
+EmployerUser:
+- id
+- company_id
+- name
+- email
+- role (admin, reviewer, hr)
+- password_hash
+
+Ensure company-level data isolation.
+
+----------------------------------------------------
+
+PART 2 — CAMPAIGN WORKFLOW
+
+Add:
+
+Campaign:
+- id
+- company_id
+- name
+- deadline
+- status
+
+Role:
+- id
+- campaign_id
+- title
+- experience_min
+- experience_max
+- hires_needed
+
+CandidateCampaign:
+- id
+- campaign_id
+- candidate_id
+- status (invited, intake_complete, screened, assessed, shortlisted, rejected, approved)
+- screening_score
+- role_fit_score
+- risk_score
+- final_decision
+- created_at
+
+Features:
+- Bulk CSV upload (name, phone, email)
+- Unique secure intake token
+- Status pipeline tracking
+- Role-based filtering
+
+----------------------------------------------------
+
+PART 3 — SKILL GRAPH FOUNDATION
+
+Add tables:
+
+Skill:
+- id
+- name
+- category
+
+RoleSkill:
+- id
+- role_id
+- skill_id
+- weight (1–5)
+
+ScenarioSkill:
+- id
+- scenario_id
+- skill_id
+- weight
+- difficulty (1–5)
+
+CandidateSkillSignal:
+- id
+- candidate_id
+- skill_id
+- source (cv, scenario)
+- strength (0–1)
+
+CandidateSkillProfile:
+- id
+- candidate_id
+- skill_id
+- final_score (0–1)
+
+Logic:
+- Normalize CV skills to Skill IDs
+- Map scenario results to skills
+- Aggregate weighted final skill score
+- Compute role_fit_score = Σ(skill_score × role_weight)
+- Generate explainable breakdown per candidate
+
+----------------------------------------------------
+
+PART 4 — JUSTIFICATION ENGINE
+
+For each candidate-role:
+
+Generate:
+- Role Fit Summary
+- Strengths (top skills)
+- Gaps (below threshold)
+- Risk Indicators
+- Confidence Band (Low/Medium/High)
+
+Store justification JSON for export.
+No personality scoring.
+No job success prediction.
+
+----------------------------------------------------
+
+PART 5 — EMPLOYER UX
+
+Dashboard:
+- Campaign list
+- Per campaign metrics:
+  invited
+  intake_complete
+  screened
+  assessed
+  shortlisted
+  approved
+  rejected
+
+Role view:
+- Skill gap heatmap
+- Risk distribution
+- Export interview list (CSV)
+- Export candidate summary (PDF-ready JSON)
+
+Reviewer Screen:
+- Approve
+- Reject
+- Request reassessment
+- Add internal note
+
+DecisionLog:
+- id
+- candidate_campaign_id
+- action
+- user_id
+- comment
+- timestamp
+
+All actions logged. No deletions.
+
+----------------------------------------------------
+
+PART 6 — CANDIDATE UX
+
+Campaign Mode:
+1. Secure link
+2. Upload CV
+3. Confirm extracted fields
+4. Complete short structured assessment
+5. Receive confirmation message
+
+Self-Assessment Mode (Pre-Validated Capability Report):
+
+SelfAssessment:
+- id
+- candidate_id
+- role_template_id
+- overall_score
+- confidence_band
+- is_public
+- public_token
+- created_at
+
+Flow:
+1. Select role template
+2. Upload CV
+3. Complete 2–3 scenarios
+4. Generate structured capability report
+5. Optional public badge
+
+Badge levels:
+- Verified Exposure
+- Applied Competency
+- Advanced Validation
+
+Public verification page:
+- Role alignment
+- Validated skill areas
+- Assessment date
+- Confidence band
+- Verification ID
+
+No ranking vs others.
+No hiring probability claim.
+
+----------------------------------------------------
+
+PART 7 — FEEDBACK LOOP
+
+Add:
+
+CandidateOutcome:
+- id
+- candidate_campaign_id
+- interviewed (bool)
+- hired (bool)
+- performance_band (nullable)
+
+CalibrationLog:
+- id
+- campaign_id
+- predicted_decision
+- final_decision
+- mismatch_flag
+- timestamp
+
+CalibrationService:
+- Track AI vs final decisions
+- Compute mismatch rate
+- Adjust internal skill weights (versioned)
+- Store model_version per campaign
+
+Weekly batch job:
+- Skill importance drift
+- Scenario performance distribution
+- Threshold recalibration
+
+No auto black-box retraining.
+
+----------------------------------------------------
+
+PART 8 — AI ARCHITECTURE
+
+Services:
+
+CampaignService
+CandidateService
+AssessmentService
+SkillGraphService
+JustificationService
+CalibrationService
+ReportingService
+
+Async processing:
+- CV parsing
+- Skill aggregation
+- Report generation
+
+Store:
+- model_version
+- skill_weights_version
+- justification_snapshot
+
+Ensure explainability at all layers.
+
+----------------------------------------------------
+
+SUCCESS CRITERIA
+
+System must:
+- Run multi-role campaign
+- Handle 300+ candidates
+- Track full pipeline
+- Generate skill-based role fit
+- Produce structured justification
+- Enable internal approvals
+- Support public self-assessment workflow
+- Log feedback for calibration
+
+Extend existing codebase incrementally.
+Start with DB migrations, then services, then UI updates.
+Do not refactor working MVP logic unless required.
