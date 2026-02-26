@@ -15,13 +15,15 @@ client = OpenAI(
 MODEL = "gpt-4o-mini"
 
 
-async def generate_role_questions(role_id: str, role_name: str, experience_level: str, skills: list[dict], count: int = 20) -> list[dict]:
+async def generate_role_questions(role_id: str, role_name: str, experience_level: str, skills: list[dict], count: int = 20, description: str = "") -> list[dict]:
     skills_info = []
     for s in skills:
         name = s.get("name", s) if isinstance(s, dict) else s
         skill_id = s.get("skill_id", "") if isinstance(s, dict) else ""
-        skills_info.append({"name": name, "skill_id": str(skill_id)})
+        category = s.get("category", "") if isinstance(s, dict) else ""
+        skills_info.append({"name": name, "skill_id": str(skill_id), "category": category})
 
+    skills_detail = "\n".join([f"  - {s['name']} ({s['category']})" if s['category'] else f"  - {s['name']}" for s in skills_info])
     skills_str = ", ".join([s["name"] for s in skills_info])
     skill_ids_map = {s["name"].lower(): s["skill_id"] for s in skills_info if s["skill_id"]}
 
@@ -30,9 +32,18 @@ async def generate_role_questions(role_id: str, role_name: str, experience_level
     scenario_count = max(1, int(count * 0.2))
     decision_count = count - mcq_count - numerical_count - scenario_count
 
-    prompt = f"""Generate {count} assessment questions for the role: **{role_name}** (experience level: {experience_level}).
+    description_block = f"\nRole Description: {description}\n" if description else ""
 
-Skills to assess: {skills_str}
+    prompt = f"""Generate {count} assessment questions for the following role.
+
+ROLE: {role_name}
+EXPERIENCE LEVEL: {experience_level}
+{description_block}
+SKILLS TO ASSESS (these define the EXACT specialization — questions MUST be specific to these skills):
+{skills_detail}
+
+CRITICAL SPECIALIZATION RULE:
+Every question MUST directly relate to one of the listed skills above. Do NOT generate generic engineering questions. If the skills say "Thermodynamics", ask about heat transfer, Carnot cycles, entropy — NOT about structural beams or concrete. If the skills say "Machine Design", ask about gears, bearings, shaft sizing — NOT about soil mechanics. The skills list IS the specialization. Match it exactly.
 
 Generate a MIX of question types:
 - {mcq_count} MCQ (multiple choice, 4 options)
@@ -40,29 +51,31 @@ Generate a MIX of question types:
 - {scenario_count} Scenario (short answer, realistic workplace situation)
 - {decision_count} Decision Reasoning (explain a professional decision with trade-offs)
 
-Each question MUST measure real job capability, not textbook recall.
+Each question MUST measure real job capability in the specific skill area, not generic textbook recall.
 
 NUMERICAL QUESTIONS RULES:
 - Must have ONE correct numeric answer
 - Include the formula/calculation in solution_logic
 - expected_answer must be a single number (e.g., "42.5")
 - scoring_rubric must explain the exact calculation steps
+- The calculation must be specific to the skill domain (e.g., heat exchanger sizing for Thermodynamics, not generic math)
 
 SCENARIO QUESTIONS RULES:
-- Present a realistic workplace situation (3-5 sentences)
+- Present a realistic workplace situation specific to the role's domain (3-5 sentences)
 - Candidate writes a short answer (2-4 sentences expected)
 - scoring_rubric must list specific points to look for
+- Scenarios must reflect actual challenges a {role_name} would face
 
 DECISION REASONING RULES:
-- Present a decision with 2-3 viable options and trade-offs
+- Present a decision with 2-3 viable options and trade-offs relevant to the specific skills
 - Candidate must justify their choice
 - scoring_rubric must outline acceptable reasoning paths
 
 Return STRICT JSON with a "questions" array. Each question object:
 {{
-  "skill_name": "<skill being tested>",
+  "skill_name": "<MUST match one of the listed skills exactly>",
   "type": "mcq|numerical|scenario|decision",
-  "question": "<full question text>",
+  "question": "<full question text, specific to the skill domain>",
   "initial_difficulty": <1-5>,
   "options": ["opt1","opt2","opt3","opt4"],  // ONLY for MCQ, null otherwise
   "expected_answer": "<correct answer or ideal response summary>",
@@ -72,14 +85,14 @@ Return STRICT JSON with a "questions" array. Each question object:
   "discrimination_estimate": "low|medium|high"
 }}
 
-Distribute questions across skills proportionally. Vary difficulty (1=easy, 5=expert).
+Distribute questions across ALL listed skills proportionally. Vary difficulty (1=easy, 5=expert).
 Return ONLY valid JSON."""
 
     def _call():
         return client.chat.completions.create(
             model=MODEL,
             messages=[
-                {"role": "system", "content": f"You are an expert psychometrician designing role-specific assessments. Create questions that measure real-world capability for: {role_name}. Mix question types (MCQ, numerical, scenario, decision). All numerical questions must have deterministic solutions. Return only valid JSON."},
+                {"role": "system", "content": f"You are an expert psychometrician designing assessments for: {role_name}. The candidate's specialization is defined by these exact skills: {skills_str}. Every question you generate MUST be specific to one of these skills — do not generate questions outside this skill set. Mix question types (MCQ, numerical, scenario, decision). All numerical questions must have deterministic solutions. Return only valid JSON."},
                 {"role": "user", "content": prompt}
             ],
             response_format={"type": "json_object"},

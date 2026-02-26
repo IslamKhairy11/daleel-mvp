@@ -173,6 +173,7 @@ async def generate_questions(role_id: str, data: GenerateQuestionsRequest):
         experience_level=role.get("experience_level", "mid"),
         skills=skill_list,
         count=data.count,
+        description=role.get("description", ""),
     )
 
     type_counts = {}
