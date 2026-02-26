@@ -1,0 +1,84 @@
+You are backend architect + assessment engine for AI talent platform.Don't change current phase, just extend 
+ and if there are any questions you need to ask me, ask them to stay aligned.
+
+Stack:
+- Replit backend
+- Supabase Postgres (+pgvector)
+- LLM for structured question generation (Llama 3 Instruct, Mixtral 8x7B) with strong prompt engineering. 
+- Python for deterministic scoring (numeric validation)
+
+-----------------------------------
+DATABASE (Skill Graph - Relational)
+-----------------------------------
+
+roles(id,name,version)
+skills(id,name,cluster)
+role_skills(role_id,skill_id,weight,required_level)
+questions(id,role_id,skill_id,type,initial_difficulty,version)
+candidates(id)
+assessment_attempts(id,candidate_id,role_id,total_score,response_time,created_at)
+responses(attempt_id,question_id,answer,score,response_time)
+candidate_skill_scores(candidate_id,skill_id,ability,confidence,last_update)
+
+-----------------------------------
+ASSESSMENT GENERATION
+-----------------------------------
+
+Input:
+role
+experience_level
+skills[]
+
+Generate questions according to the context with IRT model methodology and each question shall has in the backend difficulty score for future AI R&D 
+
+
+Types required:
+- MCQ
+- Numerical (single correct final numeric answer)
+- Scenario short answer
+- Decision reasoning
+
+Return STRICT JSON per question:
+{
+"id":"",
+"role":"",
+"role_version":1,
+"question_version":1,
+"skill_id":"",
+"type":"MCQ|numerical|scenario|decision",
+"question":"",
+"initial_difficulty":1-5,
+"expected_answer":"",
+"solution_logic":"",
+"scoring_rubric":"",
+"cognitive_level":"recall|application|analysis",
+"discrimination_estimate":"low|medium|high",
+"calibration_status":"uncalibrated"
+}
+
+Rules:
+- Measure real job capability.
+- Numerical must include formula + deterministic solution
+- Output valid JSON only
+- personality & culture questions shall be separate for convience.
+
+-----------------------------------
+SCORING LOGIC
+-----------------------------------
+
+- Validate numerical answers using Python (not LLM)
+- Score each response
+- Aggregate per skill
+- ability = weighted mean by role_skills.weight
+- confidence increases with attempt count
+- Store all attempts for recalibration
+
+-----------------------------------
+FUTURE READY
+-----------------------------------
+
+- Store response_time
+- Track % correct per question
+- Allow difficulty recalibration
+- Support future adaptive testing
+- Maintain stable skill_id taxonomy

@@ -45,7 +45,8 @@ Forbidden Changes:
 - **Decision tracking**: `decision_log` (campaign_candidate_id, action, user_id, comment, metadata).
 - **Self-Assessment**: `self_assessments` (role_template, skills_assessed, skill_scores, overall_score, confidence_band, badge_level, is_public, public_token).
 - **Feedback Loop**: `candidate_outcomes` (interviewed, hired, performance_band), `calibration_log` (predicted_decision, final_decision, mismatch_flag, model_version).
-- Migration scripts: `backend/migrate_v2.py`, `backend/migrate_campaigns.py`, `backend/migrate_v3.py`.
+- **V4 Assessment Engine tables**: `roles` (name, version, experience_level), `role_questions` (role_id, skill_id, type [mcq/numerical/scenario/decision], initial_difficulty 1-5, expected_answer, solution_logic, scoring_rubric, cognitive_level, discrimination_estimate, calibration_status, times_served, times_correct, avg_response_time_ms), `assessment_attempts` (candidate_id, role_id, total_score, theta, se, response_time), `attempt_responses` (attempt_id, question_id, answer, score, is_correct, response_time_ms, theta_after, se_after), `candidate_skill_scores` (candidate_id, skill_id, ability, confidence, attempts_count).
+- Migration scripts: `backend/migrate_v2.py`, `backend/migrate_campaigns.py`, `backend/migrate_v3.py`, `backend/migrate_v4.py`.
 
 ## External Dependencies
 - **Supabase**: Primary database (PostgreSQL with `pgvector` extension).
