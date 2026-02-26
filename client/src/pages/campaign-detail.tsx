@@ -441,6 +441,50 @@ export default function CampaignDetail() {
     },
   });
 
+  const exportCsvMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/campaigns/${campaignId}/export-csv`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("daleel_token")}` },
+      });
+      if (!res.ok) throw new Error("CSV export failed");
+      return res.blob();
+    },
+    onSuccess: (blob) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `campaign-${campaign?.name || "export"}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast({ title: "CSV exported" });
+    },
+  });
+
+  const bulkUploadMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const roleId = selectedRoleId || roles[0]?.id;
+      if (!roleId) throw new Error("Select a role first");
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch(`/api/campaigns/${campaignId}/roles/${roleId}/bulk-upload`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${localStorage.getItem("daleel_token")}` },
+        body: formData,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId, "roles"] });
+      toast({ title: `Uploaded: ${data.added} added, ${data.skipped} skipped` });
+      setAddCandidatesOpen(false);
+    },
+    onError: (e: Error) => {
+      toast({ title: "Upload failed", description: e.message, variant: "destructive" });
+    },
+  });
+
   const filteredCandidates = useMemo(() => {
     if (!roleCandidates) return [];
     if (stageFilter === "all") return roleCandidates;
@@ -517,7 +561,10 @@ export default function CampaignDetail() {
                 <CheckCircle2 className="w-4 h-4 mr-1" /> {shortlistMutation.isPending ? "..." : "Auto-Shortlist"}
               </Button>
               <Button size="sm" variant="outline" onClick={() => exportMutation.mutate()}>
-                <Download className="w-4 h-4 mr-1" /> Export
+                <Download className="w-4 h-4 mr-1" /> JSON
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => exportCsvMutation.mutate()}>
+                <Download className="w-4 h-4 mr-1" /> CSV
               </Button>
             </div>
           </motion.div>
@@ -1388,17 +1435,40 @@ export default function CampaignDetail() {
           <DialogHeader>
             <DialogTitle>Add Candidates</DialogTitle>
             <DialogDescription>
-              Paste CSV data (Name, Email per line) to bulk-add candidates to this role
+              Upload a CSV file or paste data to bulk-add candidates
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 mt-2">
+            <div className="border-2 border-dashed border-slate-200 rounded-lg p-4 text-center hover:border-teal-400 transition-colors">
+              <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+              <p className="text-sm font-medium text-slate-700 mb-1">Upload CSV File</p>
+              <p className="text-xs text-slate-400 mb-3">Columns: name, email, phone</p>
+              <Input
+                type="file"
+                accept=".csv"
+                className="max-w-xs mx-auto"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) bulkUploadMutation.mutate(file);
+                }}
+              />
+              {bulkUploadMutation.isPending && (
+                <div className="flex items-center justify-center mt-2 text-teal-600">
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Processing...
+                </div>
+              )}
+            </div>
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-slate-200" /></div>
+              <div className="relative flex justify-center text-xs"><span className="bg-white px-2 text-slate-400">or paste data</span></div>
+            </div>
             <div>
               <Label>CSV Data (Name, Email per line)</Label>
               <Textarea
                 value={csvText}
                 onChange={(e) => setCsvText(e.target.value)}
                 placeholder={"Ahmed Hassan, ahmed@company.com\nFatima Ali, fatima@company.com\nMohamed Nour, mohamed@company.com"}
-                rows={8}
+                rows={6}
                 className="font-mono text-sm"
               />
               <p className="text-xs text-slate-400 mt-1">
@@ -1411,7 +1481,7 @@ export default function CampaignDetail() {
               disabled={!csvText.trim() || addCandidatesMutation.isPending}
             >
               {addCandidatesMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Upload className="w-4 h-4 mr-2" />}
-              Import Candidates
+              Import from Text
             </Button>
           </div>
         </DialogContent>

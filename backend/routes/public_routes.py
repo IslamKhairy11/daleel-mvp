@@ -183,3 +183,116 @@ async def update_profile_skills(candidate_id: str, data: dict):
     )
 
     return {"success": True}
+
+
+def _compute_badge_level(overall_score: float) -> str:
+    if overall_score >= 75:
+        return "Advanced Validation"
+    elif overall_score >= 50:
+        return "Applied Competency"
+    else:
+        return "Verified Exposure"
+
+
+def _compute_confidence_band(skill_scores: dict) -> str:
+    if not skill_scores:
+        return "Low"
+    scores = [v for v in skill_scores.values() if isinstance(v, (int, float))]
+    if not scores:
+        return "Low"
+    avg = sum(scores) / len(scores)
+    spread = max(scores) - min(scores) if len(scores) > 1 else 0
+    if avg >= 70 and spread <= 30:
+        return "High"
+    elif avg >= 50:
+        return "Medium"
+    return "Low"
+
+
+@router.post("/self-assessment/start")
+async def start_self_assessment(data: dict):
+    candidate_id = data.get("candidate_id")
+    candidate_name = data.get("candidate_name", "")
+    candidate_email = data.get("candidate_email", "")
+    role_template = data.get("role_template", "")
+    role_category = data.get("role_category", "")
+    skills_assessed = data.get("skills_assessed", [])
+    skill_scores = data.get("skill_scores", {})
+    assessment_data = data.get("assessment_data", {})
+
+    if not role_template:
+        raise HTTPException(status_code=400, detail="role_template is required")
+
+    score_values = [v for v in skill_scores.values() if isinstance(v, (int, float))]
+    overall_score = round(sum(score_values) / len(score_values), 2) if score_values else 0
+
+    badge_level = _compute_badge_level(overall_score)
+    confidence_band = _compute_confidence_band(skill_scores)
+    public_token = str(uuid.uuid4()).replace("-", "")[:20]
+
+    result = execute_returning(
+        """INSERT INTO self_assessments
+           (candidate_id, candidate_name, candidate_email, role_template, role_category,
+            skills_assessed, skill_scores, overall_score, confidence_band, badge_level,
+            is_public, public_token, assessment_data)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+           RETURNING id, public_token, badge_level, overall_score, confidence_band, created_at""",
+        (candidate_id, candidate_name, candidate_email, role_template, role_category,
+         json.dumps(skills_assessed), json.dumps(skill_scores), overall_score,
+         confidence_band, badge_level, True, public_token, json.dumps(assessment_data))
+    )
+
+    return {
+        "success": True,
+        "assessment_id": str(result["id"]),
+        "public_token": result["public_token"],
+        "badge_level": result["badge_level"],
+        "overall_score": float(result["overall_score"]),
+        "confidence_band": result["confidence_band"],
+        "verification_url": f"/verify/{result['public_token']}"
+    }
+
+
+@router.get("/verify/{public_token}")
+async def verify_badge(public_token: str):
+    assessment = fetch_one(
+        """SELECT id, candidate_name, role_template, role_category,
+                  skills_assessed, skill_scores, overall_score, confidence_band,
+                  badge_level, is_public, created_at
+           FROM self_assessments
+           WHERE public_token = %s""",
+        (public_token,)
+    )
+
+    if not assessment:
+        raise HTTPException(status_code=404, detail="Verification not found")
+
+    if not assessment.get("is_public"):
+        raise HTTPException(status_code=403, detail="This verification is not public")
+
+    skills_assessed = assessment.get("skills_assessed", [])
+    skill_scores = assessment.get("skill_scores", {})
+    if isinstance(skills_assessed, str):
+        try:
+            skills_assessed = json.loads(skills_assessed)
+        except (json.JSONDecodeError, TypeError):
+            skills_assessed = []
+    if isinstance(skill_scores, str):
+        try:
+            skill_scores = json.loads(skill_scores)
+        except (json.JSONDecodeError, TypeError):
+            skill_scores = {}
+
+    return {
+        "verified": True,
+        "verification_id": str(assessment["id"]),
+        "candidate_name": assessment.get("candidate_name", ""),
+        "role_alignment": assessment.get("role_template", ""),
+        "role_category": assessment.get("role_category", ""),
+        "validated_skill_areas": skills_assessed,
+        "skill_scores": skill_scores,
+        "overall_score": float(assessment.get("overall_score", 0)),
+        "confidence_band": assessment.get("confidence_band", "Low"),
+        "badge_level": assessment.get("badge_level", "Verified Exposure"),
+        "assessment_date": str(assessment.get("created_at", "")),
+    }

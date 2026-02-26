@@ -1,6 +1,11 @@
+import io
+import csv
 import json
+import uuid
+import secrets
 from datetime import datetime, timezone
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from typing import Optional
 from backend.database import fetch_one, fetch_all, execute_returning, execute
@@ -949,3 +954,502 @@ async def auto_shortlist(campaign_id: str, user=Depends(get_current_user_dep)):
                "auto_shortlist", {"shortlisted": shortlisted, "total_scored": len(scored_candidates)})
 
     return {"shortlisted": shortlisted, "total_scored": len(scored_candidates)}
+
+
+class SkillCreate(BaseModel):
+    name: str
+    category: Optional[str] = None
+
+class RoleSkillAssign(BaseModel):
+    skill_id: str
+    weight: int = 3
+
+class DecisionLogCreate(BaseModel):
+    action: str
+    comment: Optional[str] = None
+    metadata: Optional[dict] = None
+
+class OutcomeRecord(BaseModel):
+    campaign_candidate_id: str
+    interviewed: bool = False
+    hired: bool = False
+    performance_band: Optional[str] = None
+    notes: Optional[str] = None
+
+
+@router.post("/skills")
+async def create_skill(data: SkillCreate, user=Depends(get_current_user_dep)):
+    existing = fetch_one(
+        "SELECT id FROM skills WHERE LOWER(name) = LOWER(%s) AND (category = %s OR (%s IS NULL AND category IS NULL))",
+        (data.name, data.category, data.category)
+    )
+    if existing:
+        return existing
+
+    skill = execute_returning(
+        "INSERT INTO skills (name, category) VALUES (%s, %s) RETURNING *",
+        (data.name, data.category)
+    )
+    return skill
+
+
+@router.get("/skills")
+async def list_skills(category: str = None, q: str = None, user=Depends(get_current_user_dep)):
+    query = "SELECT * FROM skills WHERE 1=1"
+    params = []
+
+    if category:
+        query += " AND category = %s"
+        params.append(category)
+    if q:
+        query += " AND LOWER(name) LIKE LOWER(%s)"
+        params.append(f"%{q}%")
+
+    query += " ORDER BY category NULLS LAST, name"
+    return fetch_all(query, tuple(params) if params else None)
+
+
+@router.post("/{campaign_id}/roles/{role_id}/skills")
+async def assign_skill_to_role(campaign_id: str, role_id: str, data: RoleSkillAssign, user=Depends(get_current_user_dep)):
+    campaign = fetch_one(
+        "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    role = fetch_one("SELECT id FROM campaign_roles WHERE id = %s AND campaign_id = %s", (role_id, campaign_id))
+    if not role:
+        raise HTTPException(status_code=404, detail="Role not found")
+
+    rs = execute_returning(
+        """INSERT INTO role_skills (role_id, skill_id, weight)
+           VALUES (%s, %s, %s)
+           ON CONFLICT (role_id, skill_id) DO UPDATE SET weight = EXCLUDED.weight
+           RETURNING *""",
+        (role_id, data.skill_id, data.weight)
+    )
+    return rs
+
+
+@router.get("/{campaign_id}/roles/{role_id}/skills")
+async def list_role_skills(campaign_id: str, role_id: str, user=Depends(get_current_user_dep)):
+    campaign = fetch_one(
+        "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    skills = fetch_all(
+        """SELECT rs.*, s.name as skill_name, s.category as skill_category
+           FROM role_skills rs
+           JOIN skills s ON s.id = rs.skill_id
+           WHERE rs.role_id = %s
+           ORDER BY rs.weight DESC, s.name""",
+        (role_id,)
+    )
+    return skills
+
+
+@router.delete("/{campaign_id}/roles/{role_id}/skills/{skill_id}")
+async def remove_skill_from_role(campaign_id: str, role_id: str, skill_id: str, user=Depends(get_current_user_dep)):
+    campaign = fetch_one(
+        "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    execute("DELETE FROM role_skills WHERE role_id = %s AND skill_id = %s", (role_id, skill_id))
+    return {"success": True}
+
+
+@router.get("/{campaign_id}/candidates/{cc_id}/skill-profile")
+async def get_candidate_skill_profile(campaign_id: str, cc_id: str, user=Depends(get_current_user_dep)):
+    campaign = fetch_one(
+        "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    cc = fetch_one("SELECT * FROM campaign_candidates WHERE id = %s AND campaign_id = %s", (cc_id, campaign_id))
+    if not cc:
+        raise HTTPException(status_code=404, detail="Campaign candidate not found")
+
+    signals = fetch_all(
+        """SELECT css.*, s.name as skill_name, s.category as skill_category
+           FROM candidate_skill_signals css
+           JOIN skills s ON s.id = css.skill_id
+           WHERE css.candidate_id = %s
+           ORDER BY css.strength DESC""",
+        (str(cc["candidate_id"]),)
+    )
+
+    profile = fetch_all(
+        """SELECT csp.*, s.name as skill_name, s.category as skill_category
+           FROM candidate_skill_profiles csp
+           JOIN skills s ON s.id = csp.skill_id
+           WHERE csp.candidate_id = %s
+           ORDER BY csp.final_score DESC""",
+        (str(cc["candidate_id"]),)
+    )
+
+    role_skills = []
+    if cc.get("campaign_role_id"):
+        role_skills = fetch_all(
+            """SELECT rs.*, s.name as skill_name, s.category as skill_category
+               FROM role_skills rs
+               JOIN skills s ON s.id = rs.skill_id
+               WHERE rs.role_id = %s
+               ORDER BY rs.weight DESC""",
+            (str(cc["campaign_role_id"]),)
+        )
+
+    role_fit = None
+    if role_skills and cc.get("campaign_role_id"):
+        try:
+            from backend.services.skill_graph_service import compute_role_fit_score
+            role_fit = compute_role_fit_score(str(cc["candidate_id"]), str(cc["campaign_role_id"]))
+        except Exception:
+            pass
+
+    return {
+        "signals": signals,
+        "profile": profile,
+        "role_skills": role_skills,
+        "role_fit": role_fit
+    }
+
+
+@router.post("/{campaign_id}/candidates/{cc_id}/compute-skills")
+async def compute_candidate_skills(campaign_id: str, cc_id: str, user=Depends(get_current_user_dep)):
+    campaign = fetch_one(
+        "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    cc = fetch_one("SELECT * FROM campaign_candidates WHERE id = %s AND campaign_id = %s", (cc_id, campaign_id))
+    if not cc:
+        raise HTTPException(status_code=404, detail="Campaign candidate not found")
+
+    try:
+        from backend.services.skill_graph_service import normalize_cv_skills_to_ids, aggregate_skill_scores
+
+        profile = fetch_one(
+            "SELECT skills_json, tools_json FROM candidate_profiles WHERE candidate_id = %s",
+            (str(cc["candidate_id"]),)
+        )
+
+        skills_list = []
+        if profile:
+            for key in ["skills_json", "tools_json"]:
+                val = profile.get(key, [])
+                if isinstance(val, str):
+                    try:
+                        val = json.loads(val)
+                    except (json.JSONDecodeError, TypeError):
+                        val = []
+                if isinstance(val, list):
+                    skills_list.extend([s for s in val if isinstance(s, str)])
+
+        if skills_list:
+            normalize_cv_skills_to_ids(str(cc["candidate_id"]), skills_list)
+
+        aggregate_skill_scores(str(cc["candidate_id"]))
+        return {"success": True, "message": "Skill profile computed", "skills_found": len(skills_list)}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to compute skills: {str(e)}")
+
+
+@router.post("/{campaign_id}/candidates/{cc_id}/decision")
+async def log_decision(campaign_id: str, cc_id: str, data: DecisionLogCreate, user=Depends(get_current_user_dep)):
+    campaign = fetch_one(
+        "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    cc = fetch_one("SELECT * FROM campaign_candidates WHERE id = %s AND campaign_id = %s", (cc_id, campaign_id))
+    if not cc:
+        raise HTTPException(status_code=404, detail="Campaign candidate not found")
+
+    log = execute_returning(
+        """INSERT INTO decision_log (campaign_candidate_id, candidate_id, action, user_id, comment, metadata)
+           VALUES (%s, %s, %s, %s, %s, %s) RETURNING *""",
+        (cc_id, str(cc["candidate_id"]), data.action, str(user.id), data.comment, json.dumps(data.metadata or {}))
+    )
+
+    _log_audit(str(user.organization_id), str(user.id), "campaign_candidate", cc_id,
+               "decision_logged", {"action": data.action, "comment": data.comment})
+
+    return log
+
+
+@router.get("/{campaign_id}/candidates/{cc_id}/decisions")
+async def get_decisions(campaign_id: str, cc_id: str, user=Depends(get_current_user_dep)):
+    campaign = fetch_one(
+        "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    decisions = fetch_all(
+        """SELECT dl.*, u.name as user_name, u.email as user_email
+           FROM decision_log dl
+           LEFT JOIN users u ON u.id = dl.user_id
+           WHERE dl.campaign_candidate_id = %s
+           ORDER BY dl.created_at DESC""",
+        (cc_id,)
+    )
+    return decisions
+
+
+@router.post("/{campaign_id}/roles/{role_id}/bulk-upload")
+async def bulk_csv_upload(campaign_id: str, role_id: str, file: UploadFile = File(...), user=Depends(get_current_user_dep)):
+    campaign = fetch_one(
+        "SELECT * FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    role = fetch_one("SELECT * FROM campaign_roles WHERE id = %s AND campaign_id = %s", (role_id, campaign_id))
+    if not role:
+        raise HTTPException(status_code=404, detail="Role not found")
+
+    content = await file.read()
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="CSV file too large (max 5MB)")
+    text = content.decode("utf-8-sig")
+    reader = csv.DictReader(io.StringIO(text))
+
+    added = []
+    skipped = []
+
+    for row in reader:
+        name = (row.get("name") or row.get("Name") or "").strip()
+        email = (row.get("email") or row.get("Email") or "").strip()
+        phone = (row.get("phone") or row.get("Phone") or "").strip()
+
+        if not name or not email:
+            skipped.append({"name": name, "email": email, "reason": "missing name or email"})
+            continue
+
+        email = email.lower()
+
+        existing_candidate = fetch_one(
+            "SELECT id FROM candidates WHERE LOWER(email) = %s AND organization_id = %s",
+            (email, str(user.organization_id))
+        )
+
+        if existing_candidate:
+            cand_id = str(existing_candidate["id"])
+        else:
+            new_cand = execute_returning(
+                """INSERT INTO candidates (name, email, organization_id, job_posting_id, parsed_status)
+                   VALUES (%s, %s, %s, %s, 'pending') RETURNING id""",
+                (name, email, str(user.organization_id),
+                 str(role["job_posting_id"]) if role.get("job_posting_id") else None)
+            )
+            cand_id = str(new_cand["id"])
+
+        existing_cc = fetch_one(
+            "SELECT id FROM campaign_candidates WHERE campaign_role_id = %s AND candidate_id = %s",
+            (role_id, cand_id)
+        )
+
+        if existing_cc:
+            skipped.append({"name": name, "email": email, "reason": "already in campaign"})
+            continue
+
+        intake_token = secrets.token_urlsafe(32)
+
+        cc = execute_returning(
+            """INSERT INTO campaign_candidates (campaign_id, campaign_role_id, candidate_id, stage, status, intake_token)
+               VALUES (%s, %s, %s, 'sourced', 'active', %s) RETURNING id""",
+            (campaign_id, role_id, cand_id, intake_token)
+        )
+        added.append({
+            "campaign_candidate_id": str(cc["id"]),
+            "candidate_id": cand_id,
+            "name": name,
+            "email": email,
+            "intake_token": intake_token
+        })
+
+    _log_audit(str(user.organization_id), str(user.id), "campaign_role", role_id,
+               "bulk_csv_upload", {"added": len(added), "skipped": len(skipped)})
+
+    return {"added": len(added), "skipped": len(skipped), "candidates": added, "skipped_details": skipped}
+
+
+@router.get("/{campaign_id}/export-csv")
+async def export_campaign_csv(campaign_id: str, stage: str = None, user=Depends(require_permission("export_data"))):
+    campaign = fetch_one(
+        "SELECT * FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    query = """SELECT cc.stage, cc.screening_decision, cc.final_decision,
+               c.name, c.email,
+               cp.years_experience, cp.last_employer, cp.last_position,
+               ps.final_potential_score, ps.technical_score, ps.cognitive_score,
+               ps.behavioral_alignment, ps.experience_depth,
+               cr.title as role_title
+               FROM campaign_candidates cc
+               JOIN candidates c ON c.id = cc.candidate_id
+               LEFT JOIN candidate_profiles cp ON cp.candidate_id = c.id
+               LEFT JOIN potential_scores ps ON ps.candidate_id = c.id
+               LEFT JOIN campaign_roles cr ON cr.id = cc.campaign_role_id
+               WHERE cc.campaign_id = %s"""
+    params = [campaign_id]
+
+    if stage:
+        query += " AND cc.stage = %s"
+        params.append(stage)
+
+    query += " ORDER BY cr.title, COALESCE(ps.final_potential_score, 0) DESC"
+    candidates = fetch_all(query, tuple(params))
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "Name", "Email", "Role", "Stage", "Screening", "Final Decision",
+        "Years Exp", "Last Employer", "Last Position",
+        "Technical", "Cognitive", "Behavioral", "Experience", "Overall Score"
+    ])
+
+    for c in candidates:
+        writer.writerow([
+            c.get("name", ""),
+            c.get("email", ""),
+            c.get("role_title", ""),
+            c.get("stage", ""),
+            c.get("screening_decision", ""),
+            c.get("final_decision", ""),
+            c.get("years_experience", ""),
+            c.get("last_employer", ""),
+            c.get("last_position", ""),
+            c.get("technical_score", ""),
+            c.get("cognitive_score", ""),
+            c.get("behavioral_alignment", ""),
+            c.get("experience_depth", ""),
+            c.get("final_potential_score", ""),
+        ])
+
+    output.seek(0)
+    return StreamingResponse(
+        io.BytesIO(output.getvalue().encode("utf-8")),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=campaign_{campaign_id}_export.csv"}
+    )
+
+
+@router.post("/{campaign_id}/outcomes")
+async def record_outcome(campaign_id: str, data: OutcomeRecord, user=Depends(get_current_user_dep)):
+    campaign = fetch_one(
+        "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    cc = fetch_one(
+        "SELECT * FROM campaign_candidates WHERE id = %s AND campaign_id = %s",
+        (data.campaign_candidate_id, campaign_id)
+    )
+    if not cc:
+        raise HTTPException(status_code=404, detail="Campaign candidate not found")
+
+    outcome = execute_returning(
+        """INSERT INTO candidate_outcomes (campaign_candidate_id, candidate_id, campaign_id, interviewed, hired, performance_band, notes, recorded_by)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+           RETURNING *""",
+        (data.campaign_candidate_id, str(cc["candidate_id"]), campaign_id,
+         data.interviewed, data.hired, data.performance_band, data.notes, str(user.id))
+    )
+
+    predicted = cc.get("final_decision") or cc.get("screening_decision") or "unknown"
+    final = "hired" if data.hired else ("interviewed" if data.interviewed else "not_progressed")
+    mismatch = (predicted in ("interview", "approve") and not data.interviewed) or \
+               (predicted in ("reject",) and data.hired)
+
+    execute_returning(
+        """INSERT INTO calibration_log (campaign_id, candidate_id, predicted_decision, final_decision, mismatch_flag)
+           VALUES (%s, %s, %s, %s, %s) RETURNING id""",
+        (campaign_id, str(cc["candidate_id"]), predicted, final, mismatch)
+    )
+
+    _log_audit(str(user.organization_id), str(user.id), "campaign_candidate", data.campaign_candidate_id,
+               "outcome_recorded", {"hired": data.hired, "interviewed": data.interviewed})
+
+    return outcome
+
+
+@router.get("/{campaign_id}/outcomes")
+async def list_outcomes(campaign_id: str, user=Depends(get_current_user_dep)):
+    campaign = fetch_one(
+        "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    outcomes = fetch_all(
+        """SELECT co.*, c.name as candidate_name, c.email as candidate_email,
+           u.name as recorded_by_name
+           FROM candidate_outcomes co
+           JOIN campaign_candidates cc ON cc.id = co.campaign_candidate_id
+           JOIN candidates c ON c.id = cc.candidate_id
+           LEFT JOIN users u ON u.id = co.recorded_by
+           WHERE co.campaign_id = %s
+           ORDER BY co.created_at DESC""",
+        (campaign_id,)
+    )
+    return outcomes
+
+
+@router.get("/{campaign_id}/calibration")
+async def get_calibration(campaign_id: str, user=Depends(get_current_user_dep)):
+    campaign = fetch_one(
+        "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    logs = fetch_all(
+        """SELECT cl.*, c.name as candidate_name
+           FROM calibration_log cl
+           LEFT JOIN candidates c ON c.id = cl.candidate_id
+           WHERE cl.campaign_id = %s
+           ORDER BY cl.created_at DESC""",
+        (campaign_id,)
+    )
+
+    total = len(logs)
+    mismatches = sum(1 for l in logs if l.get("mismatch_flag"))
+    mismatch_rate = (mismatches / total * 100) if total > 0 else 0
+
+    hired_count = sum(1 for l in logs if l.get("final_decision") == "hired")
+    interviewed_count = sum(1 for l in logs if l.get("final_decision") == "interviewed")
+
+    return {
+        "logs": logs,
+        "summary": {
+            "total_outcomes": total,
+            "mismatches": mismatches,
+            "mismatch_rate": round(mismatch_rate, 1),
+            "hired": hired_count,
+            "interviewed": interviewed_count,
+            "model_version": "v1"
+        }
+    }

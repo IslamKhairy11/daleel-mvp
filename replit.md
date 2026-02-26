@@ -29,18 +29,23 @@ Forbidden Changes:
 - **Job Posting & Referral System**: Employers can create job postings, generate unique referral links for candidates, and manage the application flow.
 - **AI-assisted Job Post Creation**: Allows AI to generate job titles, descriptions, skills, and requirements from freeform prompts.
 - **Team Management & RBAC**: Centralized role-based access control (`backend/services/rbac.py`) with 4 roles: admin > hiring_manager > section_head > viewer. 13 permission categories control access to team management, campaigns, candidates, and data export. Job-level access filtering for restricted roles. Role escalation prevention. API endpoints: `/api/team/permissions` (user's permissions), `/api/team/roles` (assignable roles).
-- **Campaign Workflow Platform**: An enterprise layer for orchestrating hiring campaigns, including configurable pipeline stages (sourced, screened, assessed, shortlisted, etc.), candidate import, rule-based and AI screening, bulk scoring, auto-shortlisting, and approval governance with audit trails.
+- **Campaign Workflow Platform**: An enterprise layer for orchestrating hiring campaigns, including configurable pipeline stages (sourced, screened, assessed, shortlisted, etc.), candidate import (CSV file upload + paste), rule-based and AI screening, bulk scoring, auto-shortlisting, approval governance with audit trails, CSV/JSON export, decision logging, and feedback loop with calibration tracking.
 - **Self-Directed Skill Verification (Workera-style)**: Candidates applying without referral links get a personalized skill verification assessment. AI generates questions based on CV-detected skills, providing per-skill proficiency benchmarking. The flow: public-apply → profile-review (with skill generation step) → assessment (skill verification mode) → results.
 - **Career Development Report PDF**: Server-side PDF generation using fpdf2 with branded layout, multi-section report including scores, strengths, career paths, learning roadmap, and goals. Downloadable from the candidate results page.
 - **Frontend UI/UX**: Modern professional design with Inter + Plus Jakarta Sans typography, teal/emerald brand palette, dark navy sidebar (#1a1f2e), borderless shadow cards, and polished animations via framer-motion. Built with Shadcn/ui + Tailwind CSS.
 - **Email Services**: Express handles `/api/email/*` routes directly for Resend email integration (for invitations).
 
 ### Database Schema Highlights
-- Core tables for `organizations`, `users`, `candidates`, `job_postings`, and `referral_links`.
+- Core tables for `organizations` (with `plan_type`), `users`, `candidates`, `job_postings`, and `referral_links`.
 - Specialized tables for `assessment_questions`, `assessment_sessions`, `assessment_responses` for the IRT engine.
 - Embedding storage in `candidate_skill_embeddings` and `job_skill_embeddings`.
 - Tables for `ai_reports`, `behavior_scores`, `cognitive_scores`, and `potential_scores` for comprehensive candidate evaluation.
-- Campaign-specific tables: `campaigns`, `campaign_roles`, `workflow_configs`, `campaign_candidates`, `screening_results`, `approval_decisions`, `audit_log`.
+- Campaign-specific tables: `campaigns`, `campaign_roles`, `workflow_configs`, `campaign_candidates` (with `intake_token`), `screening_results`, `approval_decisions`, `audit_log`.
+- **Skill Graph tables** (V3): `skills` (name, category), `role_skills` (role_id, skill_id, weight 1-5), `candidate_skill_signals` (source: cv/scenario/assessment, strength 0-1), `candidate_skill_profiles` (aggregated final_score).
+- **Decision tracking**: `decision_log` (campaign_candidate_id, action, user_id, comment, metadata).
+- **Self-Assessment**: `self_assessments` (role_template, skills_assessed, skill_scores, overall_score, confidence_band, badge_level, is_public, public_token).
+- **Feedback Loop**: `candidate_outcomes` (interviewed, hired, performance_band), `calibration_log` (predicted_decision, final_decision, mismatch_flag, model_version).
+- Migration scripts: `backend/migrate_v2.py`, `backend/migrate_campaigns.py`, `backend/migrate_v3.py`.
 
 ## External Dependencies
 - **Supabase**: Primary database (PostgreSQL with `pgvector` extension).
