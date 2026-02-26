@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { LogOut, Settings, User, Brain, Target, Briefcase, ChevronDown, Shield, Sparkles, UserCircle, CheckCircle, Building2, Users } from "lucide-react";
 import { Link, useLocation } from "wouter";
-import daleel_logo_white from "@assets/white logo with tagline_1757544749495.png";
+import daleelLogoBlack from "@assets/black_logo_with_tagline_1772068844992.png";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -56,7 +56,7 @@ export default function Header({ user, profile, onSignOut, onShowAuth }: HeaderP
           <Link href="/">
             <div className="flex items-center space-x-3 cursor-pointer">
               <img 
-                src={daleel_logo_white} 
+                src={daleelLogoBlack} 
                 alt="daleel.ai" 
                 className="h-8 w-auto"
                 data-testid="img-logo"

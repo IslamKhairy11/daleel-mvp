@@ -7,6 +7,7 @@ import {
   Shield, CheckCircle2, Award, Calendar, Fingerprint,
   Target, BarChart3, Star, AlertCircle
 } from "lucide-react";
+import daleelLogoBlack from "@assets/black_logo_with_tagline_1772068844992.png";
 
 const BADGE_CONFIG: Record<string, { color: string; bgColor: string; icon: any; borderColor: string }> = {
   "Verified Exposure": { color: "text-blue-700", bgColor: "bg-blue-50", icon: Shield, borderColor: "border-blue-200" },
@@ -77,9 +78,13 @@ export default function VerifyBadge() {
     <div className="min-h-screen bg-[#f8f9fb] flex items-center justify-center p-4">
       <div className="w-full max-w-lg space-y-4">
         <div className="text-center mb-6">
-          <div className="inline-flex items-center gap-2 bg-white rounded-full px-4 py-2 shadow-sm border border-slate-100 mb-4">
-            <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-            <span className="text-sm font-semibold text-emerald-700">Verified by Daleel.ai</span>
+          <div className="inline-flex items-center gap-3 bg-white rounded-full px-5 py-2.5 shadow-sm border border-slate-100 mb-4">
+            <img src={daleelLogoBlack} alt="Daleel.ai" className="h-5 object-contain" />
+            <div className="w-px h-4 bg-slate-200" />
+            <div className="flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+              <span className="text-sm font-semibold text-emerald-700">Verified</span>
+            </div>
           </div>
           <h1 className="text-2xl font-bold text-slate-900" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
             Capability Verification

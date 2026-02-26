@@ -25,7 +25,7 @@ import {
   ChevronRight
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
-import daleelLogo from "@assets/daleel.ai_-_black_logo_1766957726297.png";
+import daleelLogo from "@assets/daleel.ai_-_black_logo_1772068844992.png";
 
 interface Message {
   id: string;

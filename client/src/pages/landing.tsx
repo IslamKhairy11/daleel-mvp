@@ -2,7 +2,9 @@ import { Link } from "wouter";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Shield, ArrowRight, BarChart3, Brain, Users, FileText, Zap, Target, Sparkles, CheckCircle2, ChevronRight, TrendingUp, Award, Lock, ArrowUpRight, Star } from "lucide-react";
-import daleelLogo from "@assets/black_logo_with_tagline_1771187586356.png";
+import daleelLogoBlack from "@assets/black_logo_with_tagline_1772068844992.png";
+import daleelLogoWhite from "@assets/enlarged-Photoroom_1772068844991.png";
+import daleelIconBlack from "@assets/daleel.ai_-_black_logo_1772068844992.png";
 import { useRef } from "react";
 
 const fadeUp = {
@@ -53,11 +55,8 @@ export default function LandingPage() {
         className="border-b border-gray-100 bg-white/90 backdrop-blur-xl sticky top-0 z-50"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center shadow-sm">
-              <span className="text-white font-bold text-sm">D</span>
-            </div>
-            <span className="text-lg font-bold text-gray-900 tracking-tight">Daleel.ai</span>
+          <div className="flex items-center gap-1">
+            <img src={daleelLogoBlack} alt="Daleel.ai" className="h-8 object-contain" />
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
             <Link href="/apply">
@@ -476,11 +475,8 @@ export default function LandingPage() {
       <footer className="bg-gray-900 border-t border-gray-800 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-6 h-6 rounded-md bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center">
-                <span className="text-white font-bold text-[10px]">D</span>
-              </div>
-              <span className="text-sm font-semibold text-gray-400">Daleel.ai</span>
+            <div className="flex items-center">
+              <img src={daleelLogoWhite} alt="Daleel.ai" className="h-6 object-contain" />
             </div>
             <div className="flex items-center gap-6 text-xs text-gray-500">
               <Link href="/privacy"><span className="hover:text-gray-300 transition-colors cursor-pointer">Privacy</span></Link>

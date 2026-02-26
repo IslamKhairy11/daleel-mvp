@@ -14,7 +14,7 @@ import {
   Radar, RadarChart, PolarGrid, PolarAngleAxis, 
   PolarRadiusAxis, ResponsiveContainer 
 } from "recharts";
-import logoPath from "@assets/daleel.ai_-_black_logo_1766957726297.png";
+import logoPath from "@assets/daleel.ai_-_black_logo_1772068844992.png";
 
 export default function PublicProfilePage() {
   const { username } = useParams<{ username: string }>();

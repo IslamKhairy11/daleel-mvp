@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { clearToken } from "@/lib/queryClient";
 import { useQuery } from "@tanstack/react-query";
+import daleelLogoWhite from "@assets/white_logo_1772068844992.png";
 
 interface EmployerLayoutProps {
   children: React.ReactNode;
@@ -57,12 +58,10 @@ export default function EmployerLayout({ children }: EmployerLayoutProps) {
         )}>
           {!collapsed && (
             <Link href="/">
-              <div className="flex items-center gap-2.5 cursor-pointer group">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center shadow-lg shadow-teal-500/20">
-                  <span className="text-white font-bold text-sm">D</span>
-                </div>
+              <div className="flex items-center gap-2.5 cursor-pointer group" data-testid="logo-employer">
+                <img src={daleelLogoWhite} alt="Daleel.ai" className="h-9 w-9 object-contain" />
                 <div>
-                  <span className="text-[15px] font-semibold text-white tracking-tight" data-testid="logo-employer">
+                  <span className="text-[15px] font-semibold text-white tracking-tight">
                     Daleel.ai
                   </span>
                   <span className="block text-[10px] text-slate-400 -mt-0.5 font-medium tracking-wide uppercase">Talent Engine</span>
@@ -71,9 +70,9 @@ export default function EmployerLayout({ children }: EmployerLayoutProps) {
             </Link>
           )}
           {collapsed && (
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center shadow-lg shadow-teal-500/20">
-              <span className="text-white font-bold text-sm">D</span>
-            </div>
+            <Link href="/">
+              <img src={daleelLogoWhite} alt="Daleel.ai" className="h-8 w-8 object-contain cursor-pointer" />
+            </Link>
           )}
         </div>
 

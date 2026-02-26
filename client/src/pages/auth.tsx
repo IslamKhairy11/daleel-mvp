@@ -14,6 +14,7 @@ import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, ArrowLeft } from "lucide-react";
 import { SiGoogle, SiLinkedin } from "react-icons/si";
+import daleelLogoBlack from "@assets/black_logo_with_tagline_1772068844992.png";
 
 const loginSchema = z.object({
   email: z.string().email("Valid email required"),
@@ -158,11 +159,8 @@ export default function AuthPage({ mode = "login" }: { mode?: "login" | "registe
               <ArrowLeft className="w-3.5 h-3.5" /> Back to home
             </div>
           </Link>
-          <div className="flex items-center justify-center gap-2.5 mb-1">
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center shadow-sm">
-              <span className="text-white font-bold text-base">D</span>
-            </div>
-            <span className="text-xl font-bold text-gray-900 tracking-tight">Daleel.ai</span>
+          <div className="flex items-center justify-center mb-1">
+            <img src={daleelLogoBlack} alt="Daleel.ai" className="h-10 object-contain" />
           </div>
           <p className="text-xs text-gray-400 mt-1">AI-Powered Talent Justification Engine</p>
         </div>
