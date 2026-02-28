@@ -1,0 +1,78 @@
+Upgrade Daleel.ai architecture to include a multi-layer capability intelligence engine inspired by Workera. Also enhance and use modern UI elements & fonts used to something like Monserrat or Poppins. 
+
+Maintain current system components:
+- CV parsing
+- Skill graph
+- IRT adaptive testing
+- Behavioral assessment
+- Campaign orchestration
+
+Add the following advanced layers:
+
+1) Skill Classification Framework:
+Implement four skill states:
+- Verified Skill (directly assessed, above mastery threshold)
+- Verified Gap (directly assessed, below mastery threshold)
+- Potential Skill (inferred via adjacency using Deep Knowledge Tracing)
+- Potential Gap (inferred weakness via prerequisite graph signals)
+
+Each skill node must store:
+- direct_score
+- inferred_score
+- mastery_probability
+- classification
+- confidence_band
+- evidence_sources
+
+2) Deep Knowledge Tracing Layer:
+Implement Bayesian or RNN-based knowledge tracing to infer skill mastery evolution across related skills.
+Use skill dependency graph for adjacency inference.
+
+3) Domain Proficiency Aggregation:
+Aggregate skills into domains.
+Generate standardized domain scores (1–300 scale).
+Map into proficiency bands:
+1–100 Beginning
+101–200 Developing
+201–300 Accomplished
+Attach confidence intervals using IRT standard error + exposure count.
+
+4) Role Fit Modeling:
+Compute weighted role fit score based on:
+- required skills
+- skill weights
+- minimum mastery thresholds
+- behavioral modifiers
+
+Output:
+- fit_score
+- skill coverage %
+- risk flags
+- narrative justification grounded strictly in graph signals
+
+5) Psychometric Monitoring Module:
+Track:
+- item difficulty drift
+- discrimination index
+- exposure rate
+- bias across segments
+- reliability coefficient
+
+6) Feedback Loop:
+After hiring outcomes:
+- compare predicted fit vs actual performance
+- compute mismatch rate
+- recalibrate skill weight priors
+
+Preserve UI structure.
+Do not simplify candidate journey.
+Enhance backend modeling and database schema accordingly.
+
+Ensure modular architecture:
+- Graph layer
+- Inference layer (IRT + DKT)
+- Aggregation layer
+- Monitoring layer
+- Matching layer
+
+Optimize for scalability and future fairness auditing.

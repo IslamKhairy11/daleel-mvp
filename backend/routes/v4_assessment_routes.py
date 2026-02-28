@@ -375,3 +375,145 @@ def _count_by(items: list[dict], key: str) -> dict:
         val = str(item.get(key, "unknown"))
         counts[val] = counts.get(val, 0) + 1
     return counts
+
+
+class SkillDependencyRequest(BaseModel):
+    skill_id: str
+    prerequisite_skill_id: str
+    relationship_strength: float = 0.5
+    relationship_type: str = "prerequisite"
+
+
+class CompareCandidatesRequest(BaseModel):
+    candidate_ids: list[str]
+    role_id: str
+
+
+@router.post("/skill-dependencies")
+async def create_skill_dependency(data: SkillDependencyRequest):
+    try:
+        result = execute_returning(
+            """INSERT INTO skill_dependencies (skill_id, prerequisite_skill_id, relationship_strength, relationship_type)
+               VALUES (%s, %s, %s, %s)
+               ON CONFLICT (skill_id, prerequisite_skill_id) DO UPDATE SET relationship_strength = %s, relationship_type = %s
+               RETURNING id, skill_id, prerequisite_skill_id, relationship_strength""",
+            (data.skill_id, data.prerequisite_skill_id, data.relationship_strength, data.relationship_type,
+             data.relationship_strength, data.relationship_type)
+        )
+        return result
+    except Exception as e:
+        logger.error(f"Error creating skill dependency: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/skill-dependencies/{skill_id}")
+async def get_skill_dependencies(skill_id: str):
+    deps = fetch_all(
+        """SELECT sd.*, s1.name as skill_name, s2.name as prerequisite_name
+           FROM skill_dependencies sd
+           JOIN skills s1 ON sd.skill_id = s1.id
+           JOIN skills s2 ON sd.prerequisite_skill_id = s2.id
+           WHERE sd.skill_id = %s OR sd.prerequisite_skill_id = %s""",
+        (skill_id, skill_id)
+    )
+    return {"skill_id": skill_id, "dependencies": deps}
+
+
+@router.get("/candidates/{candidate_id}/classify-skills")
+async def classify_skills(candidate_id: str):
+    from backend.services.skill_classifier import classify_candidate_skills, get_skill_classification_summary
+    try:
+        summary = get_skill_classification_summary(candidate_id)
+        return summary
+    except Exception as e:
+        logger.error(f"Error classifying skills: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/candidates/{candidate_id}/knowledge-trace")
+async def knowledge_trace(candidate_id: str):
+    from backend.services.knowledge_tracing import trace_all_skills
+    try:
+        result = trace_all_skills(candidate_id)
+        return {"candidate_id": candidate_id, "traced_skills": result}
+    except Exception as e:
+        logger.error(f"Error tracing knowledge: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/candidates/{candidate_id}/knowledge-trace/{skill_id}")
+async def knowledge_trace_skill(candidate_id: str, skill_id: str):
+    from backend.services.knowledge_tracing import trace_candidate_mastery
+    try:
+        result = trace_candidate_mastery(candidate_id, skill_id)
+        return result
+    except Exception as e:
+        logger.error(f"Error tracing skill mastery: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/candidates/{candidate_id}/domain-proficiency")
+async def domain_proficiency(candidate_id: str):
+    from backend.services.domain_proficiency import compute_domain_proficiency
+    try:
+        domains = compute_domain_proficiency(candidate_id)
+        return {"candidate_id": candidate_id, "domains": domains}
+    except Exception as e:
+        logger.error(f"Error computing domain proficiency: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/candidates/{candidate_id}/domain-proficiency/{domain_name}")
+async def domain_breakdown(candidate_id: str, domain_name: str):
+    from backend.services.domain_proficiency import get_domain_breakdown
+    try:
+        result = get_domain_breakdown(candidate_id, domain_name)
+        return result
+    except Exception as e:
+        logger.error(f"Error getting domain breakdown: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/candidates/{candidate_id}/role-fit/{role_id}")
+async def role_fit(candidate_id: str, role_id: str):
+    from backend.services.role_fit_engine import compute_role_fit
+    try:
+        result = compute_role_fit(candidate_id, role_id)
+        return result
+    except Exception as e:
+        logger.error(f"Error computing role fit: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/candidates/compare-role-fit")
+async def compare_role_fit(data: CompareCandidatesRequest):
+    from backend.services.role_fit_engine import compare_candidates_for_role
+    try:
+        result = compare_candidates_for_role(data.candidate_ids, data.role_id)
+        return {"role_id": data.role_id, "rankings": result}
+    except Exception as e:
+        logger.error(f"Error comparing candidates: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/roles/{role_id}/psychometrics")
+async def role_psychometrics(role_id: str):
+    from backend.services.psychometric_monitor import compute_item_analytics, compute_assessment_reliability
+    try:
+        items = compute_item_analytics(role_id)
+        reliability = compute_assessment_reliability(role_id)
+        return {"role_id": role_id, "item_analytics": items, "reliability": reliability}
+    except Exception as e:
+        logger.error(f"Error computing psychometrics: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/roles/{role_id}/flagged-questions")
+async def flagged_questions(role_id: str):
+    from backend.services.psychometric_monitor import get_flagged_questions
+    try:
+        flagged = get_flagged_questions(role_id)
+        return {"role_id": role_id, "flagged_questions": flagged, "total_flagged": len(flagged)}
+    except Exception as e:
+        logger.error(f"Error getting flagged questions: {e}")
+        raise HTTPException(status_code=500, detail=str(e))

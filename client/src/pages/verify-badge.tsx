@@ -86,7 +86,7 @@ export default function VerifyBadge() {
               <span className="text-sm font-semibold text-emerald-700">Verified</span>
             </div>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+          <h1 className="text-2xl font-bold text-slate-900" style={{ fontFamily: "'Poppins', sans-serif" }}>
             Capability Verification
           </h1>
         </div>
