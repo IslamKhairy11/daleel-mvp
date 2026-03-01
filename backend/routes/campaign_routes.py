@@ -249,7 +249,7 @@ async def update_campaign(campaign_id: str, data: CampaignUpdate, user=Depends(r
 
 
 @router.post("/{campaign_id}/roles")
-async def add_campaign_role(campaign_id: str, data: CampaignRoleCreate, user=Depends(get_current_user_dep)):
+async def add_campaign_role(campaign_id: str, data: CampaignRoleCreate, user=Depends(require_permission("manage_campaigns"))):
     campaign = fetch_one(
         "SELECT * FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -319,7 +319,7 @@ async def list_campaign_roles(campaign_id: str, user=Depends(get_current_user_de
 
 
 @router.put("/{campaign_id}/roles/{role_id}")
-async def update_campaign_role(campaign_id: str, role_id: str, data: CampaignRoleUpdate, user=Depends(get_current_user_dep)):
+async def update_campaign_role(campaign_id: str, role_id: str, data: CampaignRoleUpdate, user=Depends(require_permission("manage_campaigns"))):
     campaign = fetch_one(
         "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -362,7 +362,7 @@ async def update_campaign_role(campaign_id: str, role_id: str, data: CampaignRol
 
 
 @router.delete("/{campaign_id}/roles/{role_id}")
-async def delete_campaign_role(campaign_id: str, role_id: str, user=Depends(get_current_user_dep)):
+async def delete_campaign_role(campaign_id: str, role_id: str, user=Depends(require_permission("manage_campaigns"))):
     campaign = fetch_one(
         "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -391,7 +391,7 @@ async def delete_campaign_role(campaign_id: str, role_id: str, user=Depends(get_
 
 
 @router.put("/{campaign_id}/roles/{role_id}/workflow")
-async def update_workflow(campaign_id: str, role_id: str, data: WorkflowConfigUpdate, user=Depends(get_current_user_dep)):
+async def update_workflow(campaign_id: str, role_id: str, data: WorkflowConfigUpdate, user=Depends(require_permission("manage_campaigns"))):
     campaign = fetch_one(
         "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -419,7 +419,7 @@ async def update_workflow(campaign_id: str, role_id: str, data: WorkflowConfigUp
 
 
 @router.post("/{campaign_id}/roles/{role_id}/candidates")
-async def add_candidates_to_role(campaign_id: str, role_id: str, data: AddCandidatesRequest, user=Depends(get_current_user_dep)):
+async def add_candidates_to_role(campaign_id: str, role_id: str, data: AddCandidatesRequest, user=Depends(require_permission("manage_campaigns"))):
     campaign = fetch_one(
         "SELECT * FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -528,7 +528,7 @@ async def list_role_candidates(campaign_id: str, role_id: str, stage: str = None
 
 
 @router.put("/{campaign_id}/candidates/{cc_id}/stage")
-async def update_candidate_stage(campaign_id: str, cc_id: str, data: UpdateStageRequest, user=Depends(get_current_user_dep)):
+async def update_candidate_stage(campaign_id: str, cc_id: str, data: UpdateStageRequest, user=Depends(require_permission("manage_campaigns"))):
     campaign = fetch_one(
         "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -872,7 +872,7 @@ async def export_campaign(campaign_id: str, user=Depends(require_permission("exp
 
 
 @router.post("/{campaign_id}/score-candidates")
-async def score_campaign_candidates(campaign_id: str, data: BulkScreenRequest, user=Depends(get_current_user_dep)):
+async def score_campaign_candidates(campaign_id: str, data: BulkScreenRequest, user=Depends(require_permission("score_candidates"))):
     from backend.services.scoring_engine import compute_potential_score
 
     campaign = fetch_one(
@@ -922,7 +922,7 @@ async def score_campaign_candidates(campaign_id: str, data: BulkScreenRequest, u
 
 
 @router.post("/{campaign_id}/auto-shortlist")
-async def auto_shortlist(campaign_id: str, user=Depends(get_current_user_dep)):
+async def auto_shortlist(campaign_id: str, user=Depends(require_permission("manage_campaigns"))):
     campaign = fetch_one(
         "SELECT * FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -978,7 +978,7 @@ class OutcomeRecord(BaseModel):
 
 
 @router.post("/skills")
-async def create_skill(data: SkillCreate, user=Depends(get_current_user_dep)):
+async def create_skill(data: SkillCreate, user=Depends(require_permission("manage_campaigns"))):
     existing = fetch_one(
         "SELECT id FROM skills WHERE LOWER(name) = LOWER(%s) AND (category = %s OR (%s IS NULL AND category IS NULL))",
         (data.name, data.category, data.category)
@@ -1010,7 +1010,7 @@ async def list_skills(category: str = None, q: str = None, user=Depends(get_curr
 
 
 @router.post("/{campaign_id}/roles/{role_id}/skills")
-async def assign_skill_to_role(campaign_id: str, role_id: str, data: RoleSkillAssign, user=Depends(get_current_user_dep)):
+async def assign_skill_to_role(campaign_id: str, role_id: str, data: RoleSkillAssign, user=Depends(require_permission("manage_campaigns"))):
     campaign = fetch_one(
         "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -1053,7 +1053,7 @@ async def list_role_skills(campaign_id: str, role_id: str, user=Depends(get_curr
 
 
 @router.delete("/{campaign_id}/roles/{role_id}/skills/{skill_id}")
-async def remove_skill_from_role(campaign_id: str, role_id: str, skill_id: str, user=Depends(get_current_user_dep)):
+async def remove_skill_from_role(campaign_id: str, role_id: str, skill_id: str, user=Depends(require_permission("manage_campaigns"))):
     campaign = fetch_one(
         "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -1124,7 +1124,7 @@ async def get_candidate_skill_profile(campaign_id: str, cc_id: str, user=Depends
 
 
 @router.post("/{campaign_id}/candidates/{cc_id}/compute-skills")
-async def compute_candidate_skills(campaign_id: str, cc_id: str, user=Depends(get_current_user_dep)):
+async def compute_candidate_skills(campaign_id: str, cc_id: str, user=Depends(require_permission("score_candidates"))):
     campaign = fetch_one(
         "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -1166,7 +1166,7 @@ async def compute_candidate_skills(campaign_id: str, cc_id: str, user=Depends(ge
 
 
 @router.post("/{campaign_id}/candidates/{cc_id}/decision")
-async def log_decision(campaign_id: str, cc_id: str, data: DecisionLogCreate, user=Depends(get_current_user_dep)):
+async def log_decision(campaign_id: str, cc_id: str, data: DecisionLogCreate, user=Depends(require_permission("approve_candidates"))):
     campaign = fetch_one(
         "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -1211,7 +1211,7 @@ async def get_decisions(campaign_id: str, cc_id: str, user=Depends(get_current_u
 
 
 @router.post("/{campaign_id}/roles/{role_id}/bulk-upload")
-async def bulk_csv_upload(campaign_id: str, role_id: str, file: UploadFile = File(...), user=Depends(get_current_user_dep)):
+async def bulk_csv_upload(campaign_id: str, role_id: str, file: UploadFile = File(...), user=Depends(require_permission("manage_campaigns"))):
     campaign = fetch_one(
         "SELECT * FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))
@@ -1227,15 +1227,37 @@ async def bulk_csv_upload(campaign_id: str, role_id: str, file: UploadFile = Fil
     if len(content) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="CSV file too large (max 5MB)")
     text = content.decode("utf-8-sig")
-    reader = csv.DictReader(io.StringIO(text))
+
+    sample = text[:500]
+    if "\t" in sample and "," not in sample.split("\n")[0]:
+        delimiter = "\t"
+    elif ";" in sample and "," not in sample.split("\n")[0]:
+        delimiter = ";"
+    else:
+        delimiter = ","
+
+    reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
 
     added = []
     skipped = []
 
+    def _get_field(row, *keys):
+        for k in keys:
+            val = row.get(k)
+            if val and val.strip():
+                return val.strip()
+        for k in row:
+            for target in keys:
+                if k.strip().lower() == target.lower():
+                    val = row[k]
+                    if val and val.strip():
+                        return val.strip()
+        return ""
+
     for row in reader:
-        name = (row.get("name") or row.get("Name") or "").strip()
-        email = (row.get("email") or row.get("Email") or "").strip()
-        phone = (row.get("phone") or row.get("Phone") or "").strip()
+        name = _get_field(row, "name", "Name", "NAME", "full_name", "Full Name", "candidate_name", "Candidate Name")
+        email = _get_field(row, "email", "Email", "EMAIL", "email_address", "Email Address", "e-mail")
+        phone = _get_field(row, "phone", "Phone", "PHONE", "phone_number", "Phone Number", "mobile", "Mobile")
 
         if not name or not email:
             skipped.append({"name": name, "email": email, "reason": "missing name or email"})
@@ -1354,7 +1376,7 @@ async def export_campaign_csv(campaign_id: str, stage: str = None, user=Depends(
 
 
 @router.post("/{campaign_id}/outcomes")
-async def record_outcome(campaign_id: str, data: OutcomeRecord, user=Depends(get_current_user_dep)):
+async def record_outcome(campaign_id: str, data: OutcomeRecord, user=Depends(require_permission("manage_campaigns"))):
     campaign = fetch_one(
         "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
         (campaign_id, str(user.organization_id))

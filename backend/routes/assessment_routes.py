@@ -685,18 +685,23 @@ async def get_career_report_pdf(candidate_id: str):
     scores_row = fetch_one("SELECT * FROM potential_scores WHERE candidate_id = %s", (candidate_id,))
     scores = dict(scores_row) if scores_row else None
 
-    pdf_bytes = generate_career_report_pdf(
-        candidate_name=candidate["name"],
-        report=report_data,
-        scores=scores,
-        profile=profile_data if profile_data else None,
-    )
+    try:
+        pdf_bytes = generate_career_report_pdf(
+            candidate_name=candidate["name"],
+            report=report_data,
+            scores=scores,
+            profile=profile_data if profile_data else None,
+        )
+    except Exception as e:
+        logger.error(f"PDF generation failed for {candidate_id}: {e}")
+        raise HTTPException(status_code=500, detail=f"PDF generation failed: {str(e)}")
 
     safe_name = candidate["name"].replace(" ", "_").replace("/", "_")
+    safe_name = "".join(c for c in safe_name if c.isalnum() or c in "_-")
     return StreamingResponse(
         io.BytesIO(pdf_bytes),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="Career_Report_{safe_name}.pdf"'},
+        headers={"Content-Disposition": f'attachment; filename="Career_Report_{safe_name or "Report"}.pdf"'},
     )
 
 

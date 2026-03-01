@@ -8,6 +8,7 @@ from backend.database import fetch_one, fetch_all, execute_returning, execute
 from backend.deps import get_current_user_dep
 from backend.services.ai_service import ai_generate_questions, ai_generate_job_recommendations
 from backend.services.skill_matching import store_job_skill_embeddings
+from backend.services.rbac import require_permission
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
@@ -40,7 +41,7 @@ class AIJobPrompt(BaseModel):
 
 
 @router.post("")
-async def create_job_posting(data: JobPostingCreate, user=Depends(get_current_user_dep)):
+async def create_job_posting(data: JobPostingCreate, user=Depends(require_permission("manage_jobs"))):
     import json
     job = execute_returning(
         """INSERT INTO job_postings (organization_id, title, description, skills_required, experience_min, created_by)
@@ -121,7 +122,7 @@ async def get_job_posting(job_id: str, user=Depends(get_current_user_dep)):
 
 
 @router.post("/{job_id}/referral-link")
-async def create_referral_link(job_id: str, data: ReferralLinkCreate, user=Depends(get_current_user_dep)):
+async def create_referral_link(job_id: str, data: ReferralLinkCreate, user=Depends(require_permission("manage_referral_links"))):
     job = fetch_one(
         "SELECT * FROM job_postings WHERE id = %s AND organization_id = %s",
         (job_id, str(user.organization_id))
@@ -156,7 +157,7 @@ async def list_referral_links(job_id: str, user=Depends(get_current_user_dep)):
 
 
 @router.post("/{job_id}/generate-questions")
-async def generate_questions_for_job(job_id: str, regenerate: bool = False, user=Depends(get_current_user_dep)):
+async def generate_questions_for_job(job_id: str, regenerate: bool = False, user=Depends(require_permission("manage_jobs"))):
     import json
     import logging
     logger = logging.getLogger(__name__)

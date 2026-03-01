@@ -1,13 +1,29 @@
 import io
 import json
+import unicodedata
 from fpdf import FPDF
+
+
+def _safe_text(text) -> str:
+    if text is None:
+        return ""
+    s = str(text)
+    s = unicodedata.normalize("NFKD", s)
+    s = s.encode("latin-1", errors="replace").decode("latin-1")
+    return s
 
 
 class CareerReportPDF(FPDF):
     def __init__(self, candidate_name: str):
         super().__init__()
-        self.candidate_name = candidate_name
+        self.candidate_name = _safe_text(candidate_name)
         self.set_auto_page_break(auto=True, margin=20)
+
+    def cell(self, w=0, h=0, text="", *args, **kwargs):
+        return super().cell(w, h, _safe_text(text), *args, **kwargs)
+
+    def multi_cell(self, w=0, h=0, text="", *args, **kwargs):
+        return super().multi_cell(w, h, _safe_text(text), *args, **kwargs)
 
     def header(self):
         self.set_font("Helvetica", "B", 9)

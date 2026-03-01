@@ -35,6 +35,11 @@ Forbidden Changes:
 - **V5 Capability Intelligence Engine**: Multi-layer skill intelligence with 4-state skill classification (Verified Skill, Verified Gap, Potential Skill, Potential Gap), Bayesian Knowledge Tracing (BKT) for mastery inference, domain proficiency aggregation (1-300 scale with Beginning/Developing/Accomplished bands), enhanced role fit modeling (fit_score, coverage, risk flags, narrative justification), and psychometric monitoring (difficulty drift, discrimination index, exposure rate, Cronbach's alpha reliability). Services: `skill_classifier.py`, `knowledge_tracing.py`, `domain_proficiency.py`, `role_fit_engine.py`, `psychometric_monitor.py`. API routes under `/api/v4/assessment/`.
 - **Frontend UI/UX**: Modern professional design with Poppins (headings) + Montserrat (body) typography, teal/emerald brand palette, dark navy sidebar (#1a1f2e), borderless shadow cards, and polished animations via framer-motion. Built with Shadcn/ui + Tailwind CSS.
 - **Email Services**: Express handles `/api/email/*` routes directly for Resend email integration (for invitations).
+- **PDF Unicode Safety**: `CareerReportPDF` class in `pdf_service.py` uses `_safe_text()` to normalize unicode characters to latin-1 safe equivalents, preventing fpdf2 crashes on non-ASCII text.
+- **Candidate Badge/Verification**: `GET /api/candidates/{id}/badge` returns badge_level (Advanced Validation/Applied Competency/Verified Exposure), overall_score, confidence_band, validated skills, and verification URL. Displayed on candidate-results.tsx.
+- **CSV Import**: Supports multiple delimiters (comma, tab, semicolon), auto-detects headers, handles quoted fields. Both file upload and text-paste parsing.
+- **Team Data Isolation**: `original_organization_id` column on users tracks pre-team org. RBAC `require_permission` enforced on all write endpoints.
+- **Candidate Deletion**: Transactional cascade delete across all related tables (campaign_candidates, assessment_sessions, responses, scores, profiles, embeddings, skill data).
 
 ### Database Schema Highlights
 - Core tables for `organizations` (with `plan_type`), `users`, `candidates`, `job_postings`, and `referral_links`.

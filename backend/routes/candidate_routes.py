@@ -4,7 +4,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Depends
 from fastapi.responses import Response
 from backend.models import CandidateResponse, CandidateProfileResponse, PotentialScoreResponse
-from backend.database import fetch_one, fetch_all, execute_returning
+from backend.database import fetch_one, fetch_all, execute_returning, execute
 from backend.services.cv_parser import process_cv
 from backend.services.scoring_engine import compute_potential_score
 from backend.services.skill_matching import compute_skill_match
@@ -21,7 +21,7 @@ async def create_candidate(
     email: str = Form(...),
     organization_id: str = Form(None),
     cv_file: UploadFile = File(None),
-    user=Depends(get_current_user_dep),
+    user=Depends(require_permission("manage_jobs")),
 ):
     org_id = organization_id or (str(user.organization_id) if user.organization_id else None)
 
@@ -200,6 +200,54 @@ async def list_candidates(user=Depends(get_current_user_dep)):
     return result
 
 
+@router.delete("/{candidate_id}")
+async def delete_candidate(candidate_id: str, user=Depends(require_permission("manage_candidates"))):
+    candidate = fetch_one("SELECT id, organization_id FROM candidates WHERE id = %s", (candidate_id,))
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    if str(candidate["organization_id"]) != str(user.organization_id):
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    from backend.database import get_db
+    related_tables = [
+        "DELETE FROM screening_results WHERE campaign_candidate_id IN (SELECT id FROM campaign_candidates WHERE candidate_id = %s)",
+        "DELETE FROM approval_decisions WHERE campaign_candidate_id IN (SELECT id FROM campaign_candidates WHERE candidate_id = %s)",
+        "DELETE FROM campaign_candidates WHERE candidate_id = %s",
+        "DELETE FROM assessment_responses WHERE session_id IN (SELECT id FROM assessment_sessions WHERE candidate_id = %s)",
+        "DELETE FROM assessment_sessions WHERE candidate_id = %s",
+        "DELETE FROM ai_reports WHERE candidate_id = %s",
+        "DELETE FROM potential_scores WHERE candidate_id = %s",
+        "DELETE FROM behavior_scores WHERE candidate_id = %s",
+        "DELETE FROM cognitive_scores WHERE candidate_id = %s",
+        "DELETE FROM candidate_profiles WHERE candidate_id = %s",
+        "DELETE FROM candidate_skill_embeddings WHERE candidate_id = %s",
+        "DELETE FROM candidate_skill_scores WHERE candidate_id = %s",
+        "DELETE FROM candidate_skill_signals WHERE candidate_id = %s",
+        "DELETE FROM candidate_skill_profiles WHERE candidate_id = %s",
+        "DELETE FROM self_assessments WHERE candidate_id = %s",
+        "DELETE FROM domain_proficiency WHERE candidate_id = %s",
+    ]
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            for query in related_tables:
+                try:
+                    cur.execute(query, (candidate_id,))
+                except Exception:
+                    pass
+            cur.execute("DELETE FROM candidates WHERE id = %s", (candidate_id,))
+
+    return {"success": True, "message": "Candidate deleted"}
+
+
+@router.delete("/{candidate_id}/campaign/{campaign_candidate_id}")
+async def remove_from_campaign(candidate_id: str, campaign_candidate_id: str, user=Depends(require_permission("manage_candidates"))):
+    try:
+        execute("DELETE FROM campaign_candidates WHERE id = %s AND candidate_id = %s", (campaign_candidate_id, candidate_id))
+    except Exception:
+        pass
+    return {"success": True}
+
+
 @router.get("/{candidate_id}", response_model=CandidateResponse)
 async def get_candidate(candidate_id: str, user=Depends(get_current_user_dep)):
     from backend.database import CANDIDATE_COLS_PREFIXED
@@ -247,7 +295,7 @@ async def get_profile(candidate_id: str, user=Depends(get_current_user_dep)):
 
 
 @router.post("/{candidate_id}/score")
-async def score_candidate(candidate_id: str, user=Depends(get_current_user_dep)):
+async def score_candidate(candidate_id: str, user=Depends(require_permission("score_candidates"))):
     try:
         justification = await compute_potential_score(candidate_id)
         return justification
@@ -284,6 +332,88 @@ async def get_justification(candidate_id: str, user=Depends(get_current_user_dep
     if not score:
         raise HTTPException(status_code=404, detail="Score not found. Run scoring first.")
     return score
+
+
+@router.get("/{candidate_id}/badge")
+async def get_candidate_badge(candidate_id: str):
+    assessment = fetch_one(
+        """SELECT id, role_template, role_category, skills_assessed, skill_scores,
+                  overall_score, confidence_band, badge_level, public_token, created_at
+           FROM self_assessments
+           WHERE candidate_id = %s
+           ORDER BY created_at DESC LIMIT 1""",
+        (candidate_id,)
+    )
+
+    if not assessment:
+        score_row = fetch_one(
+            "SELECT final_potential_score, technical_score, cognitive_score, behavioral_alignment, experience_depth FROM potential_scores WHERE candidate_id = %s",
+            (candidate_id,)
+        )
+        session_row = fetch_one(
+            "SELECT score, job_posting_id FROM assessment_sessions WHERE candidate_id = %s AND status = 'completed' ORDER BY completed_at DESC LIMIT 1",
+            (candidate_id,)
+        )
+
+        if not score_row and not session_row:
+            raise HTTPException(status_code=404, detail="No assessment data found")
+
+        overall = float(score_row["final_potential_score"]) if score_row and score_row.get("final_potential_score") else (float(session_row["score"]) if session_row and session_row.get("score") else 0)
+
+        if overall >= 75:
+            badge_level = "Advanced Validation"
+        elif overall >= 50:
+            badge_level = "Applied Competency"
+        else:
+            badge_level = "Verified Exposure"
+
+        skills_from_profile = []
+        profile = fetch_one("SELECT skills_json FROM candidate_profiles WHERE candidate_id = %s", (candidate_id,))
+        if profile and profile.get("skills_json"):
+            sk = profile["skills_json"]
+            if isinstance(sk, str):
+                try:
+                    skills_from_profile = json.loads(sk)
+                except (json.JSONDecodeError, TypeError):
+                    skills_from_profile = []
+            elif isinstance(sk, list):
+                skills_from_profile = sk
+
+        return {
+            "badge_level": badge_level,
+            "overall_score": overall,
+            "confidence_band": "Medium" if overall >= 50 else "Low",
+            "skills": skills_from_profile[:10] if skills_from_profile else [],
+            "public_token": None,
+            "verification_url": None,
+        }
+
+    skill_scores = assessment.get("skill_scores", {})
+    if isinstance(skill_scores, str):
+        try:
+            skill_scores = json.loads(skill_scores)
+        except (json.JSONDecodeError, TypeError):
+            skill_scores = {}
+
+    skills_assessed = assessment.get("skills_assessed", [])
+    if isinstance(skills_assessed, str):
+        try:
+            skills_assessed = json.loads(skills_assessed)
+        except (json.JSONDecodeError, TypeError):
+            skills_assessed = []
+
+    public_token = assessment.get("public_token")
+    return {
+        "badge_level": assessment.get("badge_level", "Verified Exposure"),
+        "overall_score": float(assessment.get("overall_score", 0)),
+        "confidence_band": assessment.get("confidence_band", "Low"),
+        "skills": skills_assessed,
+        "skill_scores": skill_scores,
+        "role_template": assessment.get("role_template", ""),
+        "public_token": public_token,
+        "verification_url": f"/verify/{public_token}" if public_token else None,
+        "created_at": str(assessment.get("created_at", "")),
+    }
 
 
 @router.get("/{candidate_id}/cv/download")

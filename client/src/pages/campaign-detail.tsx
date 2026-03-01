@@ -268,14 +268,28 @@ export default function CampaignDetail() {
 
       const csvData: any[] = [];
       if (csvText.trim()) {
-        const lines = csvText.trim().split("\n");
-        for (const line of lines) {
-          const parts = line.split(",").map(s => s.trim());
+        const lines = csvText.trim().split("\n").map(l => l.trim()).filter(l => l);
+        let hasHeader = false;
+        const firstLine = lines[0]?.toLowerCase() || "";
+        if (firstLine.includes("name") && firstLine.includes("email")) {
+          hasHeader = true;
+        }
+        const dataLines = hasHeader ? lines.slice(1) : lines;
+        for (const line of dataLines) {
+          const delimiter = line.includes("\t") ? "\t" : line.includes(";") ? ";" : ",";
+          const parts = line.split(delimiter).map(s => s.trim().replace(/^["']|["']$/g, ""));
           if (parts.length >= 2) {
-            csvData.push({ name: parts[0], email: parts[1], phone: parts[2] || "" });
+            const name = parts[0];
+            const email = parts.find(p => p.includes("@")) || parts[1];
+            const phone = parts.length > 2 ? parts.find((p, i) => i > 0 && !p.includes("@")) || "" : "";
+            if (name && email && email.includes("@")) {
+              csvData.push({ name, email: email.toLowerCase(), phone: phone || "" });
+            }
           }
         }
       }
+
+      if (csvData.length === 0) throw new Error("No valid candidates found. Each line needs at least a name and email.");
 
       const res = await apiRequest("POST", `/api/campaigns/${campaignId}/roles/${roleId}/candidates`, {
         csv_data: csvData,
@@ -418,6 +432,18 @@ export default function CampaignDetail() {
     },
     onError: (e: Error) => {
       toast({ title: "Shortlisting failed", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const deleteCandidateMutation = useMutation({
+    mutationFn: async (candidateId: string) => {
+      const res = await apiRequest("DELETE", `/api/candidates/${candidateId}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId, "roles"] });
+      toast({ title: "Candidate deleted" });
     },
   });
 
@@ -1028,6 +1054,18 @@ export default function CampaignDetail() {
                                                 Reject Candidate
                                               </DropdownMenuItem>
                                             )}
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuItem
+                                              onClick={() => {
+                                                if (window.confirm("Are you sure you want to permanently delete this candidate? This cannot be undone.")) {
+                                                  deleteCandidateMutation.mutate(cc.candidate_id);
+                                                }
+                                              }}
+                                              className="text-xs text-red-600 focus:text-red-600"
+                                            >
+                                              <Trash2 className="w-3.5 h-3.5 mr-2" />
+                                              Delete Candidate
+                                            </DropdownMenuItem>
                                           </DropdownMenuContent>
                                         </DropdownMenu>
                                       </div>
@@ -1472,7 +1510,14 @@ export default function CampaignDetail() {
                 className="font-mono text-sm"
               />
               <p className="text-xs text-slate-400 mt-1">
-                {csvText.trim() ? `${csvText.trim().split("\n").filter(l => l.includes(",")).length} candidates detected` : "Paste comma-separated names and emails"}
+                {csvText.trim() ? (() => {
+                  const lines = csvText.trim().split("\n").map(l => l.trim()).filter(l => l);
+                  const firstLine = lines[0]?.toLowerCase() || "";
+                  const hasHeader = firstLine.includes("name") && firstLine.includes("email");
+                  const dataLines = hasHeader ? lines.slice(1) : lines;
+                  const count = dataLines.filter(l => l.includes(",") || l.includes("\t") || l.includes(";")).length;
+                  return `${count} candidate${count !== 1 ? "s" : ""} detected`;
+                })() : "Paste comma-separated names and emails"}
               </p>
             </div>
             <Button

@@ -12,7 +12,7 @@ import {
   CheckCircle2, ArrowRight, Sparkles, Home,
   GraduationCap, Compass, BookOpen, Rocket, Lightbulb, MapPin,
   Download, FileText, Loader2, Linkedin, BarChart3, AlertTriangle,
-  Gauge, Zap, Shield, Eye
+  Gauge, Zap, Shield, Eye, Award, ExternalLink, Copy
 } from "lucide-react";
 
 function RadarChart({ values }: { values: { label: string; value: number }[] }) {
@@ -120,6 +120,12 @@ export default function CandidateResults() {
     enabled: !!params.candidateId,
     retry: 1,
     staleTime: 1000 * 60 * 10,
+  });
+
+  const { data: badgeData } = useQuery<any>({
+    queryKey: ["/api/candidates", params.candidateId, "badge"],
+    enabled: !!params.candidateId,
+    retry: false,
   });
 
   const isLoading = assessLoading || justLoading;
@@ -250,6 +256,78 @@ export default function CandidateResults() {
                       Share on LinkedIn
                     </Button>
                   </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
+          {badgeData && !badgeData.error && (
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.37 }} className="mb-6">
+              <Card className="border-0 shadow-xl bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
+                      badgeData.badge_level === "Advanced Validation" ? "bg-purple-100" :
+                      badgeData.badge_level === "Applied Competency" ? "bg-emerald-100" : "bg-amber-100"
+                    }`}>
+                      <Award className={`w-6 h-6 ${
+                        badgeData.badge_level === "Advanced Validation" ? "text-purple-600" :
+                        badgeData.badge_level === "Applied Competency" ? "text-emerald-600" : "text-amber-600"
+                      }`} />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-slate-900">Verification Badge</h3>
+                      <Badge className={`text-xs border-0 mt-1 ${
+                        badgeData.badge_level === "Advanced Validation" ? "bg-purple-100 text-purple-700" :
+                        badgeData.badge_level === "Applied Competency" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                      }`}>
+                        {badgeData.badge_level}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 mb-4">
+                    <div className="bg-white/70 rounded-xl p-3">
+                      <p className="text-xs text-slate-400 mb-1">Overall Score</p>
+                      <p className="text-lg font-bold text-slate-800">{badgeData.overall_score?.toFixed(1)}%</p>
+                    </div>
+                    <div className="bg-white/70 rounded-xl p-3">
+                      <p className="text-xs text-slate-400 mb-1">Confidence</p>
+                      <p className="text-lg font-bold text-slate-800">{badgeData.confidence_band}</p>
+                    </div>
+                  </div>
+                  {badgeData.skills?.length > 0 && (
+                    <div className="mb-4">
+                      <p className="text-xs font-semibold text-slate-500 mb-2">Validated Skills</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {badgeData.skills.slice(0, 8).map((skill: string, i: number) => (
+                          <Badge key={i} variant="outline" className="text-xs border-amber-200 text-amber-700 bg-white/70">{skill}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {badgeData.verification_url && (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 border-amber-200 text-amber-700 hover:bg-amber-50"
+                        onClick={() => window.open(badgeData.verification_url, "_blank")}
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 mr-1.5" /> View Badge
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 border-amber-200 text-amber-700 hover:bg-amber-50"
+                        onClick={() => {
+                          navigator.clipboard.writeText(window.location.origin + badgeData.verification_url);
+                          toast({ title: "Badge link copied!" });
+                        }}
+                      >
+                        <Copy className="w-3.5 h-3.5 mr-1.5" /> Copy Link
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </motion.div>

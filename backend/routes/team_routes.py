@@ -52,6 +52,9 @@ def ensure_team_tables():
             UNIQUE(user_id, job_posting_id)
         )
     """)
+    execute("""
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS original_organization_id UUID
+    """)
 
 
 try:
@@ -306,6 +309,16 @@ async def accept_invite(token: str, data: JoinRequest = JoinRequest()):
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
 
     if existing_user:
+        full_user = fetch_one("SELECT id, organization_id, original_organization_id FROM users WHERE id = %s", (str(existing_user["id"]),))
+        current_org = full_user.get("organization_id") if full_user else None
+        if current_org and str(current_org) != str(invitation["organization_id"]):
+            existing_original = full_user.get("original_organization_id") if full_user else None
+            if not existing_original:
+                execute(
+                    "UPDATE users SET original_organization_id = %s WHERE id = %s",
+                    (str(current_org), str(existing_user["id"]))
+                )
+                logger.info(f"Preserved original org {current_org} for user {existing_user['id']} before team join")
         execute(
             "UPDATE users SET organization_id = %s, role = %s WHERE id = %s",
             (str(invitation["organization_id"]), invitation["role"], str(existing_user["id"]))

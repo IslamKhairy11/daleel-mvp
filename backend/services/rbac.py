@@ -17,6 +17,7 @@ PERMISSIONS = {
     "create_campaigns": ["admin", "hiring_manager"],
     "manage_campaigns": ["admin", "hiring_manager"],
     "approve_candidates": ["admin", "hiring_manager", "section_head"],
+    "manage_candidates": ["admin", "hiring_manager"],
     "view_candidates": ["admin", "hiring_manager", "section_head", "viewer"],
     "view_reports": ["admin", "hiring_manager", "section_head", "viewer"],
     "score_candidates": ["admin", "hiring_manager", "section_head"],

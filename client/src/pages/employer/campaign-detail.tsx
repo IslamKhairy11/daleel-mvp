@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { 
   ArrowLeft, Copy, Search, Filter, CheckCircle, XCircle, 
-  ChevronUp, ChevronDown, FileText, Brain, Star, AlertTriangle, Loader2, Download
+  ChevronUp, ChevronDown, FileText, Brain, Star, AlertTriangle, Loader2, Download, Trash2
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
@@ -53,6 +53,17 @@ export default function CampaignDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/campaigns', id, 'candidates'] });
       toast({ title: "Candidate rejected" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (candidateId: string) => {
+      const res = await apiRequest("DELETE", `/api/candidates/${candidateId}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/campaigns', id, 'candidates'] });
+      toast({ title: "Candidate removed" });
     },
   });
 
@@ -291,6 +302,13 @@ export default function CampaignDetailPage() {
                           </Button>
                         </>
                       )}
+                      <Button size="sm" variant="ghost" className="text-red-500 hover:text-red-700 hover:bg-red-50" onClick={() => {
+                        if (window.confirm("Are you sure you want to permanently delete this candidate?")) {
+                          deleteMutation.mutate(c.id);
+                        }
+                      }}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </div>
                   </td>
                 </tr>
