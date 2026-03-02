@@ -476,6 +476,20 @@ export default function EmployerDashboard() {
     },
   });
 
+  const deleteCandidateMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("DELETE", `/api/candidates/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/candidates"] });
+      toast({ title: "Candidate deleted" });
+    },
+    onError: (e: Error) => {
+      toast({ title: "Delete failed", description: e.message, variant: "destructive" });
+    },
+  });
+
   const handleSort = (field: SortField) => {
     if (sortField === field) {
       setSortDir(sortDir === "asc" ? "desc" : "asc");
@@ -733,19 +747,35 @@ export default function EmployerDashboard() {
                             )}
                           </TableCell>
                           <TableCell>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="border-teal-200 text-teal-600 hover:bg-teal-50 text-xs"
-                              disabled={scoreMutation.isPending || c.parsed_status !== "parsed"}
-                              onClick={(e) => { e.stopPropagation(); scoreMutation.mutate(c.id); }}
-                            >
-                              {scoreMutation.isPending ? (
-                                <Loader2 className="w-3 h-3 animate-spin" />
-                              ) : (
-                                <><Sparkles className="w-3 h-3 mr-1" /> AI Score</>
-                              )}
-                            </Button>
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-teal-200 text-teal-600 hover:bg-teal-50 text-xs"
+                                disabled={scoreMutation.isPending || c.parsed_status !== "parsed"}
+                                onClick={(e) => { e.stopPropagation(); scoreMutation.mutate(c.id); }}
+                              >
+                                {scoreMutation.isPending ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <><Sparkles className="w-3 h-3 mr-1" /> AI Score</>
+                                )}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="text-slate-400 hover:text-red-600 hover:bg-red-50 px-2"
+                                disabled={deleteCandidateMutation.isPending}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (confirm(`Delete "${c.name}"? This will remove all their data and cannot be undone.`)) {
+                                    deleteCandidateMutation.mutate(c.id);
+                                  }
+                                }}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}
