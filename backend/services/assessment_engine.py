@@ -32,7 +32,12 @@ async def generate_role_questions(role_id: str, role_name: str, experience_level
     scenario_count = max(1, int(count * 0.2))
     decision_count = count - mcq_count - numerical_count - scenario_count
 
-    description_block = f"\nRole Description: {description}\n" if description else ""
+    description_block = ""
+    if description:
+        description_block = f"""
+Role Description (use this to understand daily tasks, tools, deliverables, and tailor questions to match):
+{description[:3000]}
+"""
 
     prompt = f"""Generate {count} assessment questions for the following role.
 
@@ -42,14 +47,22 @@ EXPERIENCE LEVEL: {experience_level}
 SKILLS TO ASSESS (these define the EXACT specialization — questions MUST be specific to these skills):
 {skills_detail}
 
-CRITICAL SPECIALIZATION RULE:
-Every question MUST directly relate to one of the listed skills above. Do NOT generate generic engineering questions. If the skills say "Thermodynamics", ask about heat transfer, Carnot cycles, entropy — NOT about structural beams or concrete. If the skills say "Machine Design", ask about gears, bearings, shaft sizing — NOT about soil mechanics. The skills list IS the specialization. Match it exactly.
+CRITICAL DOMAIN-SPECIFIC RULE:
+Every question MUST directly relate to one of the listed skills above AND test practical, on-the-job knowledge. Do NOT generate generic textbook questions. Questions should test what a competent {role_name} would need to know daily.
+
+KNOWLEDGE TRACING STRUCTURE (DKT-aware):
+For each skill, create questions at multiple difficulty tiers to trace exactly where the candidate's knowledge begins and ends:
+- Foundation (difficulty 1-2): Tests prerequisite concepts needed before applying the skill
+- Application (difficulty 3): Tests standard practice and correct usage of the skill
+- Analysis (difficulty 4): Tests troubleshooting, optimization, or non-standard situations
+- Expert (difficulty 5): Tests advanced judgment, edge cases, or integration of multiple skills
+This allows the adaptive system to pinpoint mastery boundaries precisely.
 
 Generate a MIX of question types:
-- {mcq_count} MCQ (multiple choice, 4 options)
-- {numerical_count} Numerical (single correct numeric answer with formula + deterministic solution)
-- {scenario_count} Scenario (short answer, realistic workplace situation)
-- {decision_count} Decision Reasoning (explain a professional decision with trade-offs)
+- {mcq_count} MCQ (multiple choice, 4 options) — reference real codes, standards, formulas, and tool-specific workflows
+- {numerical_count} Numerical (single correct numeric answer with formula + deterministic solution) — use real-world parameters and industry-standard calculations
+- {scenario_count} Scenario (short answer, realistic workplace situation) — describe actual project scenarios with specific constraints
+- {decision_count} Decision Reasoning (explain a professional decision with trade-offs) — present real engineering/professional dilemmas
 
 Each question MUST measure real job capability in the specific skill area, not generic textbook recall.
 
@@ -58,16 +71,19 @@ NUMERICAL QUESTIONS RULES:
 - Include the formula/calculation in solution_logic
 - expected_answer must be a single number (e.g., "42.5")
 - scoring_rubric must explain the exact calculation steps
-- The calculation must be specific to the skill domain (e.g., heat exchanger sizing for Thermodynamics, not generic math)
+- The calculation must be specific to the skill domain (e.g., heat exchanger sizing for Thermodynamics, beam deflection for Structural)
+- Use realistic parameters a professional would encounter
 
 SCENARIO QUESTIONS RULES:
 - Present a realistic workplace situation specific to the role's domain (3-5 sentences)
+- Include specific project details: type of project, constraints, timeline, stakeholders
 - Candidate writes a short answer (2-4 sentences expected)
 - scoring_rubric must list specific points to look for
 - Scenarios must reflect actual challenges a {role_name} would face
 
 DECISION REASONING RULES:
 - Present a decision with 2-3 viable options and trade-offs relevant to the specific skills
+- Include context about project constraints, budget, timeline, or safety considerations
 - Candidate must justify their choice
 - scoring_rubric must outline acceptable reasoning paths
 
@@ -92,7 +108,7 @@ Return ONLY valid JSON."""
         return client.chat.completions.create(
             model=MODEL,
             messages=[
-                {"role": "system", "content": f"You are an expert psychometrician designing assessments for: {role_name}. The candidate's specialization is defined by these exact skills: {skills_str}. Every question you generate MUST be specific to one of these skills — do not generate questions outside this skill set. Mix question types (MCQ, numerical, scenario, decision). All numerical questions must have deterministic solutions. Return only valid JSON."},
+                {"role": "system", "content": f"You are an expert psychometrician and domain specialist designing practical assessments for: {role_name}. The candidate's specialization is defined by these exact skills: {skills_str}. Every question MUST test real on-the-job knowledge specific to these skills — no generic or textbook questions. Design questions in DKT-aware difficulty tiers (foundation→application→analysis→expert) to trace knowledge boundaries. Reference real industry codes, standards, formulas, and tool workflows. Mix question types (MCQ, numerical, scenario, decision). All numerical questions must have deterministic solutions with realistic parameters. Return only valid JSON."},
                 {"role": "user", "content": prompt}
             ],
             response_format={"type": "json_object"},

@@ -27,7 +27,7 @@ import {
   Upload, MessageSquare, ArrowRight, BarChart3, ThumbsUp, ThumbsDown,
   Pause, MoreHorizontal, Settings, FileText, Pencil, Trash2,
   Link2, Copy, Check, ChevronDown, ChevronUp, UserCheck, Hand,
-  History, Activity, Search
+  History, Activity, Search, Sparkles
 } from "lucide-react";
 
 const fadeIn = {
@@ -66,6 +66,7 @@ export default function CampaignDetail() {
   const [csvText, setCsvText] = useState("");
   const [roleTitle, setRoleTitle] = useState("");
   const [roleDiscipline, setRoleDiscipline] = useState("");
+  const [roleDescription, setRoleDescription] = useState("");
   const [roleExpMin, setRoleExpMin] = useState(0);
   const [roleExpMax, setRoleExpMax] = useState(99);
   const [roleHiresNeeded, setRoleHiresNeeded] = useState(1);
@@ -73,12 +74,15 @@ export default function CampaignDetail() {
   const [roleSkills, setRoleSkills] = useState("");
   const [editTitle, setEditTitle] = useState("");
   const [editDiscipline, setEditDiscipline] = useState("");
+  const [editDescription, setEditDescription] = useState("");
   const [editExpMin, setEditExpMin] = useState(0);
   const [editExpMax, setEditExpMax] = useState(99);
   const [editHiresNeeded, setEditHiresNeeded] = useState(1);
   const [editAssessmentDepth, setEditAssessmentDepth] = useState("standard");
   const [editSkills, setEditSkills] = useState("");
   const [editStatus, setEditStatus] = useState("active");
+  const [generatingDesc, setGeneratingDesc] = useState(false);
+  const [generatingEditDesc, setGeneratingEditDesc] = useState(false);
   const [stageFilter, setStageFilter] = useState<string>("all");
   const [expandedRoleId, setExpandedRoleId] = useState<string | null>(null);
   const [governanceFilter, setGovernanceFilter] = useState<string>("all");
@@ -185,6 +189,7 @@ export default function CampaignDetail() {
     mutationFn: async () => {
       const res = await apiRequest("POST", `/api/campaigns/${campaignId}/roles`, {
         title: roleTitle,
+        description: roleDescription || undefined,
         discipline: roleDiscipline || undefined,
         experience_min: roleExpMin,
         experience_max: roleExpMax,
@@ -198,7 +203,7 @@ export default function CampaignDetail() {
       queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId] });
       toast({ title: "Role added to campaign" });
       setAddRoleOpen(false);
-      setRoleTitle(""); setRoleDiscipline(""); setRoleSkills("");
+      setRoleTitle(""); setRoleDiscipline(""); setRoleSkills(""); setRoleDescription("");
       setRoleExpMin(0); setRoleExpMax(99); setRoleHiresNeeded(1);
     },
     onError: (e: Error) => {
@@ -211,6 +216,7 @@ export default function CampaignDetail() {
       if (!editingRole) throw new Error("No role selected");
       const res = await apiRequest("PUT", `/api/campaigns/${campaignId}/roles/${editingRole.id}`, {
         title: editTitle,
+        description: editDescription || undefined,
         discipline: editDiscipline || undefined,
         experience_min: editExpMin,
         experience_max: editExpMax,
@@ -250,6 +256,7 @@ export default function CampaignDetail() {
   const openEditRole = (role: any) => {
     setEditingRole(role);
     setEditTitle(role.title || "");
+    setEditDescription(role.description || "");
     setEditDiscipline(role.discipline || "");
     setEditExpMin(role.experience_min ?? 0);
     setEditExpMax(role.experience_max ?? 99);
@@ -1315,7 +1322,7 @@ export default function CampaignDetail() {
             <DialogTitle>Add Role to Campaign</DialogTitle>
             <DialogDescription>Define a role with requirements and screening criteria</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 mt-2">
+          <div className="space-y-4 mt-2 max-h-[70vh] overflow-y-auto pr-1">
             <div>
               <Label>Role Title *</Label>
               <Input value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} placeholder="e.g., Senior Structural Engineer" />
@@ -1337,6 +1344,8 @@ export default function CampaignDetail() {
                     <SelectItem value="geotechnical">Geotechnical Engineering</SelectItem>
                     <SelectItem value="water">Water & Wastewater</SelectItem>
                     <SelectItem value="transportation">Transportation Engineering</SelectItem>
+                    <SelectItem value="software">Software Engineering</SelectItem>
+                    <SelectItem value="data_science">Data Science / AI</SelectItem>
                     <SelectItem value="other">Other</SelectItem>
                   </SelectContent>
                 </Select>
@@ -1371,6 +1380,47 @@ export default function CampaignDetail() {
               <Label>Required Skills (comma-separated)</Label>
               <Input value={roleSkills} onChange={(e) => setRoleSkills(e.target.value)} placeholder="e.g., AutoCAD, ETABS, SAP2000, Steel Design" />
             </div>
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <Label>Job Description</Label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs text-teal-600 hover:text-teal-700 h-7 px-2"
+                  disabled={!roleTitle.trim() || generatingDesc}
+                  onClick={async () => {
+                    setGeneratingDesc(true);
+                    try {
+                      const res = await apiRequest("POST", "/api/campaigns/generate-role-description", {
+                        title: roleTitle,
+                        discipline: roleDiscipline || undefined,
+                        skills: roleSkills.split(",").map(s => s.trim()).filter(Boolean),
+                        experience_min: roleExpMin,
+                        experience_max: roleExpMax,
+                      });
+                      const data = await res.json();
+                      if (data.description) setRoleDescription(data.description);
+                    } catch (e: any) {
+                      toast({ title: "Generation failed", description: e.message, variant: "destructive" });
+                    } finally {
+                      setGeneratingDesc(false);
+                    }
+                  }}
+                >
+                  {generatingDesc ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                  {generatingDesc ? "Generating..." : "AI Generate"}
+                </Button>
+              </div>
+              <Textarea
+                value={roleDescription}
+                onChange={(e) => setRoleDescription(e.target.value)}
+                placeholder="Describe the role responsibilities, technical requirements, and expected deliverables. This helps AI generate more relevant assessment questions."
+                rows={4}
+                className="text-sm"
+              />
+              <p className="text-xs text-slate-400 mt-1">This description tailors the assessment questions to the role</p>
+            </div>
             <Button
               className="w-full bg-gradient-to-r from-teal-600 to-emerald-600"
               onClick={() => addRoleMutation.mutate()}
@@ -1389,7 +1439,7 @@ export default function CampaignDetail() {
             <DialogTitle>Edit Role</DialogTitle>
             <DialogDescription>Update role details and requirements</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 mt-2">
+          <div className="space-y-4 mt-2 max-h-[70vh] overflow-y-auto pr-1">
             <div>
               <Label>Role Title *</Label>
               <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="e.g., Senior Structural Engineer" />
@@ -1411,6 +1461,8 @@ export default function CampaignDetail() {
                     <SelectItem value="geotechnical">Geotechnical Engineering</SelectItem>
                     <SelectItem value="water">Water & Wastewater</SelectItem>
                     <SelectItem value="transportation">Transportation Engineering</SelectItem>
+                    <SelectItem value="software">Software Engineering</SelectItem>
+                    <SelectItem value="data_science">Data Science / AI</SelectItem>
                     <SelectItem value="other">Other</SelectItem>
                   </SelectContent>
                 </Select>
@@ -1444,6 +1496,47 @@ export default function CampaignDetail() {
             <div>
               <Label>Required Skills (comma-separated)</Label>
               <Input value={editSkills} onChange={(e) => setEditSkills(e.target.value)} placeholder="e.g., AutoCAD, ETABS, SAP2000" />
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <Label>Job Description</Label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs text-teal-600 hover:text-teal-700 h-7 px-2"
+                  disabled={!editTitle.trim() || generatingEditDesc}
+                  onClick={async () => {
+                    setGeneratingEditDesc(true);
+                    try {
+                      const res = await apiRequest("POST", "/api/campaigns/generate-role-description", {
+                        title: editTitle,
+                        discipline: editDiscipline || undefined,
+                        skills: editSkills.split(",").map(s => s.trim()).filter(Boolean),
+                        experience_min: editExpMin,
+                        experience_max: editExpMax,
+                      });
+                      const data = await res.json();
+                      if (data.description) setEditDescription(data.description);
+                    } catch (e: any) {
+                      toast({ title: "Generation failed", description: e.message, variant: "destructive" });
+                    } finally {
+                      setGeneratingEditDesc(false);
+                    }
+                  }}
+                >
+                  {generatingEditDesc ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                  {generatingEditDesc ? "Generating..." : "AI Generate"}
+                </Button>
+              </div>
+              <Textarea
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                placeholder="Describe the role responsibilities, technical requirements, and expected deliverables."
+                rows={4}
+                className="text-sm"
+              />
+              <p className="text-xs text-slate-400 mt-1">This description tailors the assessment questions to the role</p>
             </div>
             <div>
               <Label>Status</Label>

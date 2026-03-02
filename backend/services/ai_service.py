@@ -139,59 +139,58 @@ async def ai_generate_questions(job_title: str, skills: list, count: int = 20, j
     specialization_context = ""
     if job_description:
         specialization_context = f"""
-Job Description (use this to identify the exact specialization and tailor questions accordingly):
+Job Description (use this to identify the exact specialization, daily tasks, tools, and deliverables — tailor ALL questions to match these responsibilities):
 {job_description[:3000]}
 """
 
     prompt = f"""Generate {count} multiple-choice assessment questions for a **{job_title}** position.
 
-CRITICAL — SPECIALIZATION REQUIREMENT:
-Identify the candidate's exact discipline and specialization from the job title and description. Questions MUST be deeply specialized to the specific field, NOT generic.
-
-Examples of how to specialize:
-- "Civil Engineer" → ask about structural analysis, soil mechanics, concrete design codes, load calculations
-- "Mechanical Engineer" → ask about thermodynamics, machine design, materials science, HVAC systems
-- "Electrical Engineer" → ask about circuit design, power systems, control theory, PLC programming
-- "Architectural Engineer" → ask about building codes, envelope design, MEP coordination, sustainable design
-- "Infrastructure Engineer" → ask about highway design, drainage systems, traffic engineering, earthwork
-- "GIS Engineer" → ask about spatial analysis, coordinate systems, remote sensing, geodatabases
-- "Structural Engineer" → ask about steel/concrete design, seismic analysis, foundation engineering, FEA
-- "Software Engineer" → ask about data structures, system design, algorithms, specific frameworks
-- For non-engineering roles, similarly identify the exact specialization and tailor deeply
-
-The questions should test these specific skills: {skills_str}
+CRITICAL — DOMAIN-SPECIFIC SPECIALIZATION:
+Analyze the job title, description, and skills to determine the EXACT domain. Every question must test practical, on-the-job knowledge that a competent professional in this specific role would need daily. NO generic questions allowed.
 {specialization_context}
 
+SKILLS TO ASSESS (each question must map to one of these): {skills_str}
+
+KNOWLEDGE TRACING STRUCTURE (DKT-aware):
+Design questions that form skill prerequisite chains. For each skill area, include questions at multiple difficulty tiers:
+- Foundation (difficulty -2 to -1): Tests prerequisite knowledge needed before applying the skill (e.g., for "Steel Design" → test understanding of stress-strain relationships first)
+- Application (difficulty -0.5 to 0.5): Tests the ability to apply the skill in standard practice (e.g., selecting appropriate beam sizes for given loads)
+- Analysis (difficulty 1 to 2): Tests troubleshooting, optimization, or handling non-standard situations (e.g., diagnosing unexpected deflection in a composite beam)
+- Expert (difficulty 2 to 3): Tests advanced judgment, edge cases, or integration of multiple skills (e.g., redesigning a connection detail to meet both seismic and fire resistance requirements)
+
+This tiered approach allows the system to trace exactly what the candidate knows and where knowledge gaps begin.
+
 Mix question categories (distribute across all {count} questions):
-- Technical knowledge specific to the specialization (30%)
-- Problem solving / applied reasoning in the domain (20%)
-- Mini case study / scenario analysis (25%) — these MUST present a realistic workplace situation in 3-5 sentences describing a project challenge, constraint, or decision point. The candidate must analyze the scenario and choose the best course of action. Examples: a budget conflict on a project, a technical failure mid-deployment, a design trade-off with competing stakeholder requirements, a resource allocation dilemma, or a quality vs. deadline tension.
-- Situational judgment (15%) — present a realistic interpersonal or professional dilemma the candidate might face on the job (e.g., disagreeing with a supervisor's approach, handling a missed deadline by a team member, prioritizing competing urgent requests, navigating client pushback). The candidate must choose the most effective professional response.
-- Deep domain expertise and industry standards (10%)
+- Technical knowledge specific to the specialization (30%) — Test actual formulas, codes, standards, methods, and tools used in this exact role. Reference real industry standards (e.g., AISC, ACI, IEEE, ISO, ASHRAE, OSHA, specific software workflows).
+- Problem solving / applied reasoning in the domain (20%) — Present a technical problem the candidate would encounter on a real project. Require calculations, analysis, or method selection.
+- Mini case study / scenario analysis (25%) — 3-5 sentences describing a realistic project scenario with specific details (project type, timeline, budget, constraints, stakeholder concerns). The candidate must analyze trade-offs and choose the best approach.
+- Situational judgment (15%) — Present a realistic interpersonal or professional dilemma specific to this role (e.g., disagreeing with a senior engineer's approach, handling a code violation discovery mid-construction, managing scope creep from a client).
+- Deep domain expertise and industry standards (10%) — Test knowledge of regulations, codes, best practices, and emerging trends specific to this field.
 
 QUESTION FORMAT REQUIREMENTS:
 1. Each question MUST be detailed and scenario-based (2-4 sentences providing context, not just a single-line question)
-2. Mini case study questions MUST be 3-5 sentences long, painting a vivid, realistic workplace scenario with specific details (project names, timelines, constraints, stakeholder concerns) before asking the question
-3. Situational judgment questions must describe a specific professional situation with enough context for the candidate to evaluate trade-offs
+2. Mini case study questions MUST be 3-5 sentences long, painting a vivid, realistic workplace scenario with specific details before asking the question
+3. For technical roles: include questions that require understanding of real calculations, design standards, material properties, or tool-specific workflows
 4. Each answer option MUST be substantive (a full phrase or sentence, not just a single word or number)
 5. The explanation MUST be thorough (3-5 sentences explaining WHY the correct answer is right, WHY alternatives are wrong, and the underlying principle)
+6. Include the "prerequisite_skills" field to indicate what foundational knowledge is needed to answer this question correctly
 
 ANTI-GUESSING REQUIREMENTS (CRITICAL):
-- ALL 4 answer options MUST be similar in length, detail, and specificity. Never make the correct answer noticeably longer or more detailed than distractors.
-- Distractors must be plausible and use correct terminology from the domain. They should sound professional and convincing.
-- Include at least one distractor that represents a common misconception or a partially correct approach.
-- Vary the correct_index across questions (distribute 0,1,2,3 roughly equally). Do NOT always put the correct answer at index 0.
-- Avoid patterns like "all of the above" or "none of the above".
-- Each distractor should be a realistic wrong answer that someone with partial knowledge might choose.
+- ALL 4 answer options MUST be similar in length, detail, and specificity
+- Distractors must be plausible, use correct domain terminology, and represent common misconceptions
+- Vary the correct_index across questions (distribute 0,1,2,3 roughly equally)
+- Avoid "all/none of the above" patterns
+- Each distractor should be a realistic wrong answer that someone with partial knowledge might choose
 
 For each question provide:
 - question_text: a detailed, scenario-based question (2-4 sentences with context)
-- options: array of exactly 4 substantive answer choices (each a complete phrase or sentence, ALL similar in length and detail level)
+- options: array of exactly 4 substantive answer choices (ALL similar in length and detail level)
 - correct_index: index (0-3) of the correct answer (vary across questions)
-- difficulty: IRT difficulty parameter (-3 to 3, where 0 is medium)
-- discrimination: IRT discrimination parameter (0.5 to 2.5, how well it differentiates)
+- difficulty: IRT difficulty parameter (-3 to 3, following the DKT tier structure above)
+- discrimination: IRT discrimination parameter (0.5 to 2.5)
 - category: one of "technical", "reasoning", "case_study", "situational", "domain"
-- skill_tags: array of relevant skill tags
+- skill_tags: array of relevant skill tags from the provided skills list
+- prerequisite_skills: array of foundational skills needed to answer this question (for knowledge tracing)
 - explanation: thorough explanation (3-5 sentences) of why the correct answer is right, what principles apply, and why other options fall short
 
 Return a JSON object with a "questions" array containing all questions."""
@@ -201,7 +200,7 @@ Return a JSON object with a "questions" array containing all questions."""
             return client.chat.completions.create(
                 model=MODEL,
                 messages=[
-                    {"role": "system", "content": f"You are an expert psychometrician and assessment designer specializing in {job_title} evaluation. Create high-quality, deeply specialized assessment questions with accurate IRT parameters. You excel at writing realistic mini case studies and situational judgment scenarios drawn from actual workplace challenges in the field. Each question must be scenario-based with rich context and each explanation must teach the candidate something valuable. Ensure questions are varied in difficulty and discriminating. Return only valid JSON."},
+                    {"role": "system", "content": f"You are an expert psychometrician and domain specialist in {job_title} evaluation. Create practical, deeply specialized assessment questions that test real on-the-job knowledge — not generic textbook recall. Design questions in DKT-aware difficulty tiers (foundation→application→analysis→expert) to trace knowledge boundaries precisely. Reference real industry codes, standards, formulas, and tool workflows. Write realistic mini case studies and situational judgment scenarios drawn from actual workplace challenges. Each question must be scenario-based with rich context and each explanation must teach the candidate something valuable. Ensure questions are varied in difficulty and discriminating. Return only valid JSON."},
                     {"role": "user", "content": prompt}
                 ],
                 response_format={"type": "json_object"},

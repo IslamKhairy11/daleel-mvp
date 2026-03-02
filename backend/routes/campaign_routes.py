@@ -34,6 +34,7 @@ class CampaignUpdate(BaseModel):
 
 class CampaignRoleCreate(BaseModel):
     title: str
+    description: Optional[str] = ""
     discipline: Optional[str] = None
     experience_min: int = 0
     experience_max: int = 99
@@ -45,6 +46,7 @@ class CampaignRoleCreate(BaseModel):
 
 class CampaignRoleUpdate(BaseModel):
     title: Optional[str] = None
+    description: Optional[str] = None
     discipline: Optional[str] = None
     experience_min: Optional[int] = None
     experience_max: Optional[int] = None
@@ -257,19 +259,21 @@ async def add_campaign_role(campaign_id: str, data: CampaignRoleCreate, user=Dep
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
 
+    role_description = data.description or f"Campaign role: {data.discipline or 'General'} - {data.title}"
+
     job = execute_returning(
         """INSERT INTO job_postings (organization_id, title, description, skills_required, experience_min, created_by)
            VALUES (%s, %s, %s, %s, %s, %s) RETURNING *""",
         (str(user.organization_id), data.title,
-         f"Campaign role: {data.discipline or 'General'} - {data.title}",
+         role_description,
          json.dumps(data.skills_required), data.experience_min, str(user.id))
     )
 
     role = execute_returning(
-        """INSERT INTO campaign_roles (campaign_id, job_posting_id, title, discipline, experience_min, experience_max,
+        """INSERT INTO campaign_roles (campaign_id, job_posting_id, title, description, discipline, experience_min, experience_max,
            hires_needed, assessment_depth, skills_required, skills_preferred, screening_thresholds)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
-        (campaign_id, str(job["id"]), data.title, data.discipline, data.experience_min, data.experience_max,
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
+        (campaign_id, str(job["id"]), data.title, role_description, data.discipline, data.experience_min, data.experience_max,
          data.hires_needed, data.assessment_depth,
          json.dumps(data.skills_required), json.dumps(data.skills_preferred),
          json.dumps(data.screening_thresholds or {}))
@@ -333,7 +337,7 @@ async def update_campaign_role(campaign_id: str, role_id: str, data: CampaignRol
 
     updates = []
     params = []
-    for field in ["title", "discipline", "experience_min", "experience_max", "hires_needed", "assessment_depth", "status"]:
+    for field in ["title", "description", "discipline", "experience_min", "experience_max", "hires_needed", "assessment_depth", "status"]:
         val = getattr(data, field, None)
         if val is not None:
             updates.append(f"{field} = %s")
@@ -358,6 +362,24 @@ async def update_campaign_role(campaign_id: str, role_id: str, data: CampaignRol
         f"UPDATE campaign_roles SET {', '.join(updates)} WHERE id = %s AND campaign_id = %s RETURNING *",
         tuple(params)
     )
+
+    job_posting_id = existing.get("job_posting_id")
+    if job_posting_id:
+        jp_updates = []
+        jp_params = []
+        if data.title is not None:
+            jp_updates.append("title = %s")
+            jp_params.append(data.title)
+        if data.description is not None:
+            jp_updates.append("description = %s")
+            jp_params.append(data.description)
+        if data.skills_required is not None:
+            jp_updates.append("skills_required = %s")
+            jp_params.append(json.dumps(data.skills_required))
+        if jp_updates:
+            jp_params.append(str(job_posting_id))
+            execute(f"UPDATE job_postings SET {', '.join(jp_updates)} WHERE id = %s", tuple(jp_params))
+
     return result
 
 
@@ -388,6 +410,59 @@ async def delete_campaign_role(campaign_id: str, role_id: str, user=Depends(requ
                "role_deleted", {"campaign_id": campaign_id, "title": existing.get("title", "")})
 
     return {"success": True}
+
+
+class GenerateDescriptionRequest(BaseModel):
+    title: str
+    discipline: Optional[str] = None
+    skills: list[str] = []
+    experience_min: int = 0
+    experience_max: int = 99
+
+@router.post("/generate-role-description")
+async def generate_role_description(data: GenerateDescriptionRequest, user=Depends(get_current_user_dep)):
+    import os
+    from openai import OpenAI
+
+    ai_client = OpenAI(
+        api_key=os.environ.get("AI_INTEGRATIONS_OPENAI_API_KEY", ""),
+        base_url=os.environ.get("AI_INTEGRATIONS_OPENAI_BASE_URL", "https://api.openai.com/v1"),
+    )
+
+    skills_str = ", ".join(data.skills) if data.skills else "general professional skills"
+    exp_range = f"{data.experience_min}-{data.experience_max}" if data.experience_max < 99 else f"{data.experience_min}+"
+
+    prompt = f"""Generate a detailed job description for the following role. Focus on responsibilities, required competencies, and expected deliverables.
+
+Role Title: {data.title}
+Discipline: {data.discipline or 'General'}
+Experience: {exp_range} years
+Key Skills: {skills_str}
+
+Write a clear, professional job description in 3-5 paragraphs that covers:
+1. Role overview and purpose
+2. Key responsibilities and day-to-day activities
+3. Technical competencies and tools required
+4. Expected outcomes and deliverables
+
+The description should be specific enough that assessment questions can be generated from it to test domain expertise. Focus on practical, real-world tasks rather than generic requirements. Write in professional but accessible language. Return ONLY the description text, no headers or formatting."""
+
+    try:
+        import asyncio
+        def _call():
+            return ai_client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": f"You are an expert technical recruiter specializing in {data.discipline or 'professional'} roles. Write practical, domain-specific job descriptions that clearly define the technical expectations."},
+                    {"role": "user", "content": prompt}
+                ],
+                max_tokens=2048,
+            )
+        response = await asyncio.to_thread(_call)
+        description = response.choices[0].message.content.strip()
+        return {"description": description}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"AI generation failed: {str(e)}")
 
 
 @router.put("/{campaign_id}/roles/{role_id}/workflow")
