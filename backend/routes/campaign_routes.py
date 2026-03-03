@@ -1550,3 +1550,42 @@ async def get_calibration(campaign_id: str, user=Depends(get_current_user_dep)):
             "model_version": "v1"
         }
     }
+
+
+@router.post("/{campaign_id}/roles/{role_id}/sync-candidates")
+async def sync_role_candidates(campaign_id: str, role_id: str, user=Depends(require_permission("manage_campaigns"))):
+    campaign = fetch_one(
+        "SELECT id FROM campaigns WHERE id = %s AND organization_id = %s",
+        (campaign_id, str(user.organization_id))
+    )
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    role = fetch_one(
+        "SELECT id, job_posting_id FROM campaign_roles WHERE id = %s AND campaign_id = %s",
+        (role_id, campaign_id)
+    )
+    if not role or not role.get("job_posting_id"):
+        raise HTTPException(status_code=404, detail="Role not found or has no job posting")
+
+    from backend.database import CANDIDATE_COLS
+    candidates = fetch_all(
+        f"SELECT {CANDIDATE_COLS} FROM candidates WHERE job_posting_id = %s AND organization_id = %s",
+        (str(role["job_posting_id"]), str(user.organization_id))
+    )
+
+    synced = 0
+    for c in candidates:
+        existing = fetch_one(
+            "SELECT id FROM campaign_candidates WHERE campaign_role_id = %s AND candidate_id = %s",
+            (role_id, str(c["id"]))
+        )
+        if not existing:
+            execute(
+                """INSERT INTO campaign_candidates (campaign_id, campaign_role_id, candidate_id, stage, status)
+                   VALUES (%s, %s, %s, 'sourced', 'active')""",
+                (campaign_id, role_id, str(c["id"]))
+            )
+            synced += 1
+
+    return {"synced": synced, "total_found": len(candidates)}

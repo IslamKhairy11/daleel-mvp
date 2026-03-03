@@ -41,6 +41,7 @@ Forbidden Changes:
 - **CSV Import**: Supports multiple delimiters (comma, tab, semicolon), auto-detects headers, handles quoted fields. Both file upload and text-paste parsing.
 - **Team Data Isolation**: `original_organization_id` column on users tracks pre-team org. RBAC `require_permission` enforced on all write endpoints.
 - **Candidate Deletion**: Transactional cascade delete across all related tables (campaign_candidates, assessment_sessions, responses, scores, profiles, embeddings, skill data).
+- **Auto-link Campaign Candidates**: When candidates apply via assessment/referral links, they are automatically inserted into `campaign_candidates` for the matching campaign role. A "Sync" button (`POST /api/campaigns/{id}/roles/{role_id}/sync-candidates`) retroactively links existing candidates to the pipeline. Candidate detail dialog shows profile, skills, 4-dimension AI scores, justification report with strengths/gaps/recommendation. Per-candidate "AI Score & Analyze" action triggers `POST /api/candidates/{id}/score`.
 
 ### Database Schema Highlights
 - Core tables for `organizations` (with `plan_type`), `users`, `candidates`, `job_postings`, and `referral_links`.

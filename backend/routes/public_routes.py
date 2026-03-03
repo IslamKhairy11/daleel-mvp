@@ -4,7 +4,7 @@ import asyncio
 import logging
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form, BackgroundTasks
 from typing import Optional
-from backend.database import execute_returning, execute, fetch_one
+from backend.database import execute_returning, execute, fetch_one, fetch_all
 from backend.services.cv_parser import process_cv
 from backend.services.ai_service import ai_parse_cv
 from backend.services.skill_matching import store_candidate_skill_embeddings
@@ -101,6 +101,12 @@ async def public_apply(
             if not organization_id and link.get("job_org_id"):
                 organization_id = str(link["job_org_id"])
 
+    if job_posting_id and not ref_link_id:
+        jp = fetch_one("SELECT organization_id FROM job_postings WHERE id = %s", (job_posting_id,))
+        if not jp:
+            raise HTTPException(status_code=400, detail="Invalid job posting")
+        organization_id = str(jp["organization_id"])
+
     candidate = execute_returning(
         """INSERT INTO candidates (name, email, organization_id, job_posting_id, referral_link_id, parsed_status)
            VALUES (%s, %s, %s, %s, %s, 'pending')
@@ -113,6 +119,23 @@ async def public_apply(
             "UPDATE referral_links SET uses_count = uses_count + 1 WHERE id = %s",
             (ref_link_id,)
         )
+
+    if job_posting_id:
+        campaign_roles = fetch_all(
+            "SELECT cr.id as role_id, cr.campaign_id FROM campaign_roles cr WHERE cr.job_posting_id = %s",
+            (job_posting_id,)
+        )
+        for cr in campaign_roles:
+            existing_cc = fetch_one(
+                "SELECT id FROM campaign_candidates WHERE campaign_role_id = %s AND candidate_id = %s",
+                (str(cr["role_id"]), str(candidate["id"]))
+            )
+            if not existing_cc:
+                execute(
+                    """INSERT INTO campaign_candidates (campaign_id, campaign_role_id, candidate_id, stage, status)
+                       VALUES (%s, %s, %s, 'sourced', 'active')""",
+                    (str(cr["campaign_id"]), str(cr["role_id"]), str(candidate["id"]))
+                )
 
     ext = os.path.splitext(cv_file.filename)[1] if cv_file.filename else ".pdf"
     original_filename = cv_file.filename or f"cv{ext}"

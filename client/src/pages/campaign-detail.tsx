@@ -86,6 +86,12 @@ export default function CampaignDetail() {
   const [stageFilter, setStageFilter] = useState<string>("all");
   const [expandedRoleId, setExpandedRoleId] = useState<string | null>(null);
   const [governanceFilter, setGovernanceFilter] = useState<string>("all");
+  const [candidateDetailOpen, setCandidateDetailOpen] = useState(false);
+  const [selectedCandidate, setSelectedCandidate] = useState<any>(null);
+  const [candidateProfile, setCandidateProfile] = useState<any>(null);
+  const [candidateJustification, setCandidateJustification] = useState<any>(null);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [loadingJustification, setLoadingJustification] = useState(false);
 
   const { data: campaign, isLoading } = useQuery<any>({
     queryKey: ["/api/campaigns", campaignId],
@@ -439,6 +445,60 @@ export default function CampaignDetail() {
     },
     onError: (e: Error) => {
       toast({ title: "Shortlisting failed", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const openCandidateDetail = async (cc: any) => {
+    setSelectedCandidate(cc);
+    setCandidateDetailOpen(true);
+    setCandidateProfile(null);
+    setCandidateJustification(null);
+
+    setLoadingProfile(true);
+    try {
+      const res = await fetch(`/api/candidates/${cc.candidate_id}/profile`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("daleel_token")}` },
+      });
+      if (res.ok) setCandidateProfile(await res.json());
+    } catch {}
+    setLoadingProfile(false);
+
+    try {
+      const res = await fetch(`/api/candidates/${cc.candidate_id}/justification`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("daleel_token")}` },
+      });
+      if (res.ok) setCandidateJustification(await res.json());
+    } catch {}
+  };
+
+  const scoreCandidateMutation = useMutation({
+    mutationFn: async (candidateId: string) => {
+      const res = await apiRequest("POST", `/api/candidates/${candidateId}/score`);
+      return res.json();
+    },
+    onSuccess: (data, candidateId) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId, "roles"] });
+      setCandidateJustification(data);
+      toast({ title: "AI scoring complete" });
+    },
+    onError: (e: Error) => {
+      toast({ title: "Scoring failed", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const syncCandidatesMutation = useMutation({
+    mutationFn: async (roleId: string) => {
+      const res = await apiRequest("POST", `/api/campaigns/${campaignId}/roles/${roleId}/sync-candidates`);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaignId, "roles"] });
+      toast({ title: data.synced > 0 ? `Synced ${data.synced} candidates from ${data.total_found} applicants` : `All ${data.total_found} candidates already in pipeline` });
+    },
+    onError: (e: Error) => {
+      toast({ title: "Sync failed", description: e.message, variant: "destructive" });
     },
   });
 
@@ -891,6 +951,23 @@ export default function CampaignDetail() {
                           }}>
                             <UserPlus className="w-3.5 h-3.5 mr-1" /> Add
                           </Button>
+                          {activeRoleId && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-xs"
+                              onClick={() => syncCandidatesMutation.mutate(activeRoleId)}
+                              disabled={syncCandidatesMutation.isPending}
+                              title="Sync candidates who applied via assessment link"
+                            >
+                              {syncCandidatesMutation.isPending ? (
+                                <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
+                              ) : (
+                                <Activity className="w-3.5 h-3.5 mr-1" />
+                              )}
+                              Sync
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             className="bg-amber-500 hover:bg-amber-600 text-xs"
@@ -938,8 +1015,11 @@ export default function CampaignDetail() {
                                 return (
                                   <TableRow key={cc.id} className="border-slate-50">
                                     <TableCell>
-                                      <div>
-                                        <p className="text-sm font-medium text-slate-900">{cc.name}</p>
+                                      <div
+                                        className="cursor-pointer group"
+                                        onClick={() => openCandidateDetail(cc)}
+                                      >
+                                        <p className="text-sm font-medium text-slate-900 group-hover:text-teal-700 transition-colors">{cc.name}</p>
                                         <p className="text-xs text-slate-400">{cc.email}</p>
                                       </div>
                                     </TableCell>
@@ -1001,6 +1081,26 @@ export default function CampaignDetail() {
                                             </Button>
                                           </DropdownMenuTrigger>
                                           <DropdownMenuContent align="end" className="w-52">
+                                            <DropdownMenuItem
+                                              onClick={() => openCandidateDetail(cc)}
+                                              className="text-xs"
+                                            >
+                                              <FileText className="w-3.5 h-3.5 mr-2 text-teal-500" />
+                                              View Full Profile
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem
+                                              onClick={() => scoreCandidateMutation.mutate(cc.candidate_id)}
+                                              disabled={scoreCandidateMutation.isPending}
+                                              className="text-xs"
+                                            >
+                                              {scoreCandidateMutation.isPending ? (
+                                                <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin text-purple-500" />
+                                              ) : (
+                                                <Brain className="w-3.5 h-3.5 mr-2 text-purple-500" />
+                                              )}
+                                              AI Score & Analyze
+                                            </DropdownMenuItem>
+                                            <DropdownMenuSeparator />
                                             <DropdownMenuLabel className="text-xs text-slate-400">Hiring Actions</DropdownMenuLabel>
                                             {(() => {
                                               const nextStage = getNextStage(cc.stage);
@@ -1663,6 +1763,240 @@ export default function CampaignDetail() {
               Submit Decision
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={candidateDetailOpen} onOpenChange={setCandidateDetailOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-teal-500 to-emerald-500 flex items-center justify-center text-white text-lg font-bold">
+                {selectedCandidate?.name?.charAt(0)?.toUpperCase() || "?"}
+              </div>
+              <div>
+                <p className="text-lg font-semibold">{selectedCandidate?.name}</p>
+                <p className="text-sm font-normal text-slate-500">{selectedCandidate?.email}</p>
+              </div>
+            </DialogTitle>
+            <DialogDescription className="sr-only">Candidate detail view</DialogDescription>
+          </DialogHeader>
+
+          {selectedCandidate && (
+            <div className="space-y-4 mt-2">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="bg-slate-50 rounded-lg p-3 text-center">
+                  <p className="text-[10px] font-medium text-slate-400 uppercase mb-1">Stage</p>
+                  {(() => {
+                    const si = STAGES.find(s => s.key === selectedCandidate.stage);
+                    return (
+                      <Badge className={`text-xs ${si?.bgLight || "bg-slate-100"} ${si?.textColor || "text-slate-600"} border-0`}>
+                        {si?.label || selectedCandidate.stage}
+                      </Badge>
+                    );
+                  })()}
+                </div>
+                <div className="bg-slate-50 rounded-lg p-3 text-center">
+                  <p className="text-[10px] font-medium text-slate-400 uppercase mb-1">Experience</p>
+                  <p className="text-lg font-bold text-slate-900">
+                    {selectedCandidate.years_experience != null ? `${Number(selectedCandidate.years_experience).toFixed(0)}y` : "--"}
+                  </p>
+                </div>
+                <div className="bg-slate-50 rounded-lg p-3 text-center">
+                  <p className="text-[10px] font-medium text-slate-400 uppercase mb-1">Technical</p>
+                  <p className="text-lg font-bold text-slate-900">
+                    {selectedCandidate.technical_score != null ? Number(selectedCandidate.technical_score).toFixed(0) : "--"}
+                  </p>
+                </div>
+                <div className="bg-gradient-to-br from-teal-50 to-emerald-50 rounded-lg p-3 text-center">
+                  <p className="text-[10px] font-medium text-teal-600 uppercase mb-1">Overall Score</p>
+                  <p className="text-lg font-bold bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent">
+                    {selectedCandidate.final_potential_score != null ? Number(selectedCandidate.final_potential_score).toFixed(1) : "--"}
+                  </p>
+                </div>
+              </div>
+
+              {loadingProfile ? (
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-20 w-full" />
+                </div>
+              ) : candidateProfile && (
+                <Card className="border border-slate-100 shadow-sm">
+                  <CardHeader className="py-3 px-4">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <Briefcase className="w-4 h-4 text-slate-400" />
+                      Profile & Skills
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="px-4 pb-4 space-y-3">
+                    {(candidateProfile.last_position || candidateProfile.last_employer) && (
+                      <div>
+                        <p className="text-xs text-slate-400 mb-1">Current/Last Role</p>
+                        <p className="text-sm font-medium text-slate-900">
+                          {candidateProfile.last_position}{candidateProfile.last_employer ? ` at ${candidateProfile.last_employer}` : ""}
+                        </p>
+                      </div>
+                    )}
+                    {(() => {
+                      const skills = candidateProfile.skills_json || selectedCandidate.skills_json;
+                      const parsed = typeof skills === "string" ? (() => { try { return JSON.parse(skills); } catch { return []; } })() : (skills || []);
+                      return parsed.length > 0 ? (
+                        <div>
+                          <p className="text-xs text-slate-400 mb-1.5">Skills</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {parsed.slice(0, 20).map((s: string, i: number) => (
+                              <Badge key={i} variant="secondary" className="text-[10px] bg-teal-50 text-teal-700 border-teal-200">
+                                {s}
+                              </Badge>
+                            ))}
+                            {parsed.length > 20 && (
+                              <Badge variant="outline" className="text-[10px]">+{parsed.length - 20} more</Badge>
+                            )}
+                          </div>
+                        </div>
+                      ) : null;
+                    })()}
+                    {(() => {
+                      const tools = candidateProfile.tools_json || selectedCandidate.tools_json;
+                      const parsed = typeof tools === "string" ? (() => { try { return JSON.parse(tools); } catch { return []; } })() : (tools || []);
+                      return parsed.length > 0 ? (
+                        <div>
+                          <p className="text-xs text-slate-400 mb-1.5">Tools & Software</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {parsed.slice(0, 15).map((t: string, i: number) => (
+                              <Badge key={i} variant="secondary" className="text-[10px] bg-indigo-50 text-indigo-700 border-indigo-200">
+                                {t}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null;
+                    })()}
+                  </CardContent>
+                </Card>
+              )}
+
+              {candidateJustification && (
+                <Card className="border border-slate-100 shadow-sm">
+                  <CardHeader className="py-3 px-4">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <Brain className="w-4 h-4 text-purple-500" />
+                      AI Analysis
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="px-4 pb-4 space-y-3">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                      {[
+                        { label: "Technical", value: candidateJustification.technical_score, color: "text-blue-600" },
+                        { label: "Cognitive", value: candidateJustification.cognitive_score, color: "text-purple-600" },
+                        { label: "Behavioral", value: candidateJustification.behavioral_alignment, color: "text-amber-600" },
+                        { label: "Experience", value: candidateJustification.experience_depth, color: "text-emerald-600" },
+                      ].map((dim, i) => (
+                        <div key={i} className="text-center bg-slate-50 rounded-lg p-2">
+                          <p className="text-[10px] text-slate-400 uppercase">{dim.label}</p>
+                          <p className={`text-sm font-bold ${dim.color}`}>
+                            {dim.value != null ? Number(dim.value).toFixed(1) : "--"}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                    {(() => {
+                      const j = candidateJustification.justification_json;
+                      const parsed = typeof j === "string" ? (() => { try { return JSON.parse(j); } catch { return null; } })() : j;
+                      if (!parsed) return null;
+                      return (
+                        <div className="space-y-2">
+                          {parsed.summary && (
+                            <div>
+                              <p className="text-xs font-medium text-slate-500 mb-1">Summary</p>
+                              <p className="text-sm text-slate-700 leading-relaxed">{parsed.summary}</p>
+                            </div>
+                          )}
+                          {parsed.strengths && parsed.strengths.length > 0 && (
+                            <div>
+                              <p className="text-xs font-medium text-emerald-600 mb-1">Strengths</p>
+                              <ul className="space-y-1">
+                                {parsed.strengths.map((s: string, i: number) => (
+                                  <li key={i} className="text-xs text-slate-600 flex items-start gap-1.5">
+                                    <CheckCircle2 className="w-3 h-3 text-emerald-500 mt-0.5 shrink-0" />
+                                    {s}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {parsed.gaps && parsed.gaps.length > 0 && (
+                            <div>
+                              <p className="text-xs font-medium text-amber-600 mb-1">Areas for Development</p>
+                              <ul className="space-y-1">
+                                {parsed.gaps.map((g: string, i: number) => (
+                                  <li key={i} className="text-xs text-slate-600 flex items-start gap-1.5">
+                                    <AlertTriangle className="w-3 h-3 text-amber-500 mt-0.5 shrink-0" />
+                                    {g}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {parsed.recommendation && (
+                            <div className="bg-gradient-to-r from-teal-50 to-emerald-50 rounded-lg p-3">
+                              <p className="text-xs font-medium text-teal-700 mb-1">Recommendation</p>
+                              <p className="text-sm text-teal-800">{parsed.recommendation}</p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </CardContent>
+                </Card>
+              )}
+
+              <div className="flex gap-2 pt-2">
+                <Button
+                  className="flex-1 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700"
+                  onClick={() => {
+                    if (selectedCandidate) scoreCandidateMutation.mutate(selectedCandidate.candidate_id);
+                  }}
+                  disabled={scoreCandidateMutation.isPending}
+                >
+                  {scoreCandidateMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <Brain className="w-4 h-4 mr-2" />
+                  )}
+                  {candidateJustification ? "Re-run AI Analysis" : "Run AI Analysis"}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    if (selectedCandidate) setLocation(`/employer/candidates/${selectedCandidate.candidate_id}`);
+                  }}
+                >
+                  <Eye className="w-4 h-4 mr-2" />
+                  Full View
+                </Button>
+              </div>
+
+              {selectedCandidate.screening_decision && (
+                <div className={`rounded-lg p-3 ${
+                  selectedCandidate.screening_decision === "pass" ? "bg-green-50 border border-green-200" :
+                  selectedCandidate.screening_decision === "conditional" ? "bg-amber-50 border border-amber-200" :
+                  "bg-red-50 border border-red-200"
+                }`}>
+                  <p className={`text-xs font-medium mb-1 ${
+                    selectedCandidate.screening_decision === 'pass' ? 'text-green-700' :
+                    selectedCandidate.screening_decision === 'conditional' ? 'text-amber-700' :
+                    'text-red-700'
+                  }`}>
+                    Screening: <span className="capitalize">{selectedCandidate.screening_decision}</span>
+                  </p>
+                  {selectedCandidate.screening_notes && (
+                    <p className="text-xs text-slate-600">{selectedCandidate.screening_notes}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
